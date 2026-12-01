@@ -72,6 +72,8 @@ export default function Navbar() {
                 href={link.href}
                 className="relative px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150"
                 style={{ color: active ? "var(--ex-fg)" : "var(--ex-fg-muted)" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--item-hover-bg)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = active ? "var(--ex-fg)" : "var(--ex-fg-muted)"; }}
               >
                 {active && (
                   <span
@@ -177,7 +179,9 @@ export default function Navbar() {
           ) : (
             <div className="flex items-center gap-2">
               <Link href="/login"
-                className="px-3 py-1.5 text-sm transition-colors rounded-lg" style={{ color: "var(--ex-fg-muted)" }}>
+                className="px-3 py-1.5 text-sm transition-colors rounded-lg" style={{ color: "var(--ex-fg-muted)" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--item-hover-bg)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)"; }}>
                 {t("login")}
               </Link>
               <Link href="/register"
