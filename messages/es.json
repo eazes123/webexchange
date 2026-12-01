@@ -625,7 +625,13 @@
     "faq9_a": "Después del 31 de diciembre, los $50,000 aparecen en tu saldo disponible. Ve a Billetera → Retirar, ingresa tu dirección TRON y envía una solicitud de retiro. Se aplica la tarifa estándar de red de 1 USDT.",
     "faq10_q": "¿Qué es USDT TRC20? ¿Puedo enviar ERC20?",
     "faq10_a": "USDT TRC20 es Tether en la blockchain TRON. DEBES usar TRC20. Enviar ERC20 o BEP20 resultará en pérdida permanente de fondos. Siempre verifica la red antes de enviar.",
-    "per_eligible_user": "Por usuario elegible"
+    "per_eligible_user": "Por usuario elegible",
+    "hero_title_rich": "Obtén <amount>$50,000</amount> USDT<br></br>Préstamo Sin Intereses",
+    "hero_desc": "Haz stake con solo 500 USDT, completa el KYC y recibe un préstamo de $50,000 USDT el 31 de diciembre de 2026. Opera libremente o retira. Sin intereses.",
+    "staked_active_sub": "En stake y activo",
+    "interest_free_sub": "Sin intereses, 10 años",
+    "available_label": "Disponible:",
+    "current_label": "Actual:"
   },
   "loan": {
     "title": "Mi préstamo",

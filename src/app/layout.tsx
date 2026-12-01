@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ChatWidget from "@/components/ChatWidget";
 import GTMProvider from "@/components/GTMProvider";
-import { Toaster } from "sonner";
+import ThemedToaster from "@/components/ThemedToaster";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { rtlLocales } from "@/i18n-config";
@@ -137,8 +137,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const dir = (rtlLocales as readonly string[]).includes(locale) ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} className={inter.variable}>
+    <html lang={locale} dir={dir} className={inter.variable} suppressHydrationWarning>
       <head>
+        {/* Anti-flash: apply saved theme before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();` }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -175,12 +177,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <main id="main-content" className="flex-1">{children}</main>
           <Footer />
           <ChatWidget />
-          <Toaster
-            theme="dark"
-            toastOptions={{
-              style: { background: "#0d0d0d", border: "1px solid #1e1e1e", color: "white" },
-            }}
-          />
+          <ThemedToaster />
         </NextIntlClientProvider>
       </body>
     </html>

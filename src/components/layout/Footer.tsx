@@ -37,7 +37,7 @@ export default function Footer() {
   ];
 
   return (
-    <footer aria-label="Site footer" style={{ background: "#080808", borderTop: "1px solid #141414", marginTop: "0" }}>
+    <footer aria-label="Site footer" style={{ background: "var(--ex-card2)", borderTop: "1px solid var(--ex-border)", marginTop: "0" }}>
       <div style={{ maxWidth: "1280px", margin: "0 auto", padding: "56px 16px 0" }}>
 
         {/* Top grid */}
@@ -49,11 +49,11 @@ export default function Footer() {
               <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "#f0b90b", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <TrendingUp style={{ width: "16px", height: "16px", color: "#000" }} />
               </div>
-              <span style={{ fontWeight: 900, fontSize: "15px", color: "#fff", letterSpacing: "-0.02em" }}>
+              <span style={{ fontWeight: 900, fontSize: "15px", color: "var(--ex-fg)", letterSpacing: "-0.02em" }}>
                 GROX<span style={{ color: "#f0b90b" }}>change</span>
               </span>
             </div>
-            <p style={{ fontSize: "12px", color: "#555", lineHeight: 1.7, maxWidth: "220px" }}>
+            <p style={{ fontSize: "12px", color: "var(--ex-fg-muted)", lineHeight: 1.7, maxWidth: "220px" }}>
               {t("brand_desc")}
             </p>
           </div>
@@ -61,16 +61,16 @@ export default function Footer() {
           {/* Link columns */}
           {LINKS.map(({ heading, items }) => (
             <nav key={heading} aria-label={heading}>
-              <h4 style={{ fontSize: "10px", fontWeight: 700, color: "#444", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "16px" }}>
+              <h4 style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: "16px" }}>
                 {heading}
               </h4>
               <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "10px" }}>
                 {items.map(({ label, href }) => (
                   <li key={label}>
                     <Link href={href}
-                      style={{ fontSize: "12px", color: "#444", textDecoration: "none", transition: "color 0.15s" }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#888")}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#444")}
+                      style={{ fontSize: "12px", color: "var(--ex-fg-muted)", textDecoration: "none", transition: "color 0.15s" }}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)")}
                     >
                       {label}
                     </Link>
@@ -82,22 +82,22 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div style={{ borderTop: "1px solid #111", padding: "20px 0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-          <p style={{ fontSize: "11px", color: "#333", margin: 0, letterSpacing: "0.02em" }}>
+        <div style={{ borderTop: "1px solid var(--ex-border)", padding: "20px 0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
+          <p style={{ fontSize: "11px", color: "var(--ex-fg-dim)", margin: 0, letterSpacing: "0.02em" }}>
             {t("copyright")}
           </p>
           <div style={{ display: "flex", gap: "24px" }}>
             <Link href="/privacy"
-              style={{ fontSize: "11px", color: "#333", textDecoration: "none", transition: "color 0.15s" }}
-              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#666")}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#333")}
+              style={{ fontSize: "11px", color: "var(--ex-fg-dim)", textDecoration: "none", transition: "color 0.15s" }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-dim)")}
             >
               {t("privacy_policy")}
             </Link>
             <Link href="/terms"
-              style={{ fontSize: "11px", color: "#333", textDecoration: "none", transition: "color 0.15s" }}
-              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#666")}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#333")}
+              style={{ fontSize: "11px", color: "var(--ex-fg-dim)", textDecoration: "none", transition: "color 0.15s" }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-dim)")}
             >
               {t("terms_of_service")}
             </Link>

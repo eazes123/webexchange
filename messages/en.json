@@ -621,7 +621,13 @@
     "faq9_a": "After December 31, the $50,000 appears in your available balance. Go to Wallet → Withdraw, enter your TRON wallet address, and submit a withdrawal request. Standard 1 USDT network fee applies.",
     "faq10_q": "What is USDT TRC20? Can I send ERC20?",
     "faq10_a": "USDT TRC20 is Tether on the TRON blockchain. You MUST use TRC20. Sending ERC20 or BEP20 will result in permanent loss of funds. Always double-check the network before sending.",
-    "per_eligible_user": "Per eligible user"
+    "per_eligible_user": "Per eligible user",
+    "hero_title_rich": "Get <amount>$50,000</amount> USDT<br></br>Interest-Free Loan",
+    "hero_desc": "Stake just 500 USDT, complete KYC, and receive a $50,000 USDT loan on December 31, 2026. Trade freely or withdraw. Zero interest.",
+    "staked_active_sub": "Staked & active",
+    "interest_free_sub": "Zero interest, 10 years",
+    "available_label": "Available:",
+    "current_label": "Current:"
   },
   "loan": {
     "title": "My Loan",

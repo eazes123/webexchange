@@ -298,11 +298,11 @@ export default function ChatWidget() {
     <>
       {open && (
         <div
-          className="fixed bottom-20 right-4 z-50 w-[350px] max-w-[calc(100vw-2rem)] flex flex-col rounded-2xl overflow-hidden shadow-2xl border border-[#1e1e1e] bg-[#0d0d0d]"
+          className="fixed bottom-20 right-4 z-50 w-[350px] max-w-[calc(100vw-2rem)] flex flex-col rounded-2xl overflow-hidden shadow-2xl border border-ex-border bg-ex-card"
           style={{ height: "480px" }}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-[#080808] border-b border-[#1e1e1e]">
+          <div className="flex items-center justify-between px-4 py-3 bg-ex-card2 border-b border-ex-border">
             <div className="flex items-center gap-2.5">
               <div className={`w-8 h-8 rounded-full border flex items-center justify-center ${
                 supportStatus === "active"
@@ -352,7 +352,7 @@ export default function ChatWidget() {
                 <div className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5 ${
                   msg.role === "user"
                     ? "bg-[#f0b90b]/20 border border-[#f0b90b]/30"
-                    : "bg-[#111] border border-[#1e1e1e]"
+                    : "bg-ex-card2 border border-ex-border"
                 }`}>
                   {msg.role === "user"
                     ? <User className="w-3 h-3 text-[#f0b90b]" />
@@ -361,7 +361,7 @@ export default function ChatWidget() {
                 <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                   msg.role === "user"
                     ? "bg-[#f0b90b] text-black font-medium rounded-tr-sm"
-                    : "bg-[#111] text-gray-200 rounded-tl-sm"
+                    : "bg-ex-card2 text-gray-200 rounded-tl-sm"
                 }`}>
                   {msg.text}
                   {msg.agentRequested && (
@@ -376,10 +376,10 @@ export default function ChatWidget() {
 
             {loading && (
               <div className="flex gap-2">
-                <div className="w-6 h-6 rounded-full bg-[#111] border border-[#1e1e1e] flex items-center justify-center mt-0.5 flex-shrink-0">
+                <div className="w-6 h-6 rounded-full bg-ex-card2 border border-ex-border flex items-center justify-center mt-0.5 flex-shrink-0">
                   <Bot className="w-3 h-3 text-gray-400" />
                 </div>
-                <div className="bg-[#111] rounded-2xl rounded-tl-sm px-3 py-2.5">
+                <div className="bg-ex-card2 rounded-2xl rounded-tl-sm px-3 py-2.5">
                   <Loader2 className="w-4 h-4 text-gray-400 animate-spin" />
                 </div>
               </div>
@@ -389,14 +389,14 @@ export default function ChatWidget() {
             {inSupport && (
               <>
                 <div className="flex items-center gap-2 my-1">
-                  <div className="flex-1 h-px bg-[#1e1e1e]" />
+                  <div className="flex-1 h-px bg-ex-border" />
                   <span className="text-[10px] text-gray-500 flex items-center gap-1 px-1">
                     <Headset className="w-3 h-3" />
                     {supportStatus === "pending" ? "Connecting to live support" :
                      supportStatus === "active"  ? `Live: ${agentDisplay}` :
                      "Support session ended"}
                   </span>
-                  <div className="flex-1 h-px bg-[#1e1e1e]" />
+                  <div className="flex-1 h-px bg-ex-border" />
                 </div>
 
                 {supportStatus === "pending" && (
@@ -413,7 +413,7 @@ export default function ChatWidget() {
                     <div className="w-6 h-6 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mt-0.5 flex-shrink-0">
                       <Headset className="w-3 h-3 text-blue-400" />
                     </div>
-                    <div className="bg-[#0d1b2e] border border-blue-500/10 rounded-2xl rounded-tl-sm px-3 py-2 text-sm text-blue-100">
+                    <div className="bg-ex-card2 border border-blue-500/10 rounded-2xl rounded-tl-sm px-3 py-2 text-sm text-white">
                       Hi! I&apos;m {agentDisplay} from GROXchange Support. How can I help you today?
                     </div>
                   </div>
@@ -433,7 +433,7 @@ export default function ChatWidget() {
                     <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                       msg.sender === "user"
                         ? "bg-[#f0b90b] text-black font-medium rounded-tr-sm"
-                        : "bg-[#0d1b2e] border border-blue-500/10 text-blue-100 rounded-tl-sm"
+                        : "bg-ex-card2 border border-blue-500/10 text-white rounded-tl-sm"
                     }`}>
                       {msg.sender === "admin" && (
                         <div className="text-[10px] text-blue-400/70 mb-0.5 font-semibold">{agentDisplay}</div>
@@ -446,7 +446,7 @@ export default function ChatWidget() {
                 {supportStatus === "closed" && (
                   <div className="space-y-3">
                     <div className="flex justify-center">
-                      <span className="text-[10px] text-gray-500 bg-[#111] border border-[#1e1e1e] rounded-full px-3 py-1">
+                      <span className="text-[10px] text-gray-500 bg-ex-card2 border border-ex-border rounded-full px-3 py-1">
                         Chat ended{supportAgentName ? ` with ${supportAgentName}` : ""}
                       </span>
                     </div>
@@ -478,7 +478,7 @@ export default function ChatWidget() {
             <div className="px-3 pb-2 flex flex-wrap gap-1.5">
               {QUICK_QUESTIONS.map(q => (
                 <button key={q} onClick={() => send(q)}
-                  className="text-[11px] px-2.5 py-1 rounded-full bg-[#111] border border-[#1e1e1e] text-gray-300 hover:border-[#f0b90b]/40 hover:text-[#f0b90b] transition-colors">
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-ex-card2 border border-ex-border text-gray-300 hover:border-[#f0b90b]/40 hover:text-[#f0b90b] transition-colors">
                   {q}
                 </button>
               ))}
@@ -486,9 +486,9 @@ export default function ChatWidget() {
           )}
 
           {/* Input */}
-          <div className="px-3 pb-3 pt-1 border-t border-[#1e1e1e]">
-            <div className={`flex gap-2 items-center bg-[#080808] rounded-xl border px-3 py-2 transition-colors ${
-              inputDisabled ? "border-[#1e1e1e]" : "border-[#1e1e1e] focus-within:border-[#f0b90b]/40"
+          <div className="px-3 pb-3 pt-1 border-t border-ex-border">
+            <div className={`flex gap-2 items-center bg-ex-card2 rounded-xl border px-3 py-2 transition-colors ${
+              inputDisabled ? "border-ex-border" : "border-ex-border focus-within:border-[#f0b90b]/40"
             }`}>
               <input
                 ref={inputRef}
@@ -527,7 +527,7 @@ export default function ChatWidget() {
       <button
         onClick={() => setOpen(p => !p)}
         className="fixed bottom-4 right-4 z-50 rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105"
-        style={{ width: 52, height: 52, background: open ? "#111" : "#f0b90b", border: "2px solid", borderColor: open ? "#1e1e1e" : "transparent" }}
+        style={{ width: 52, height: 52, background: open ? "var(--ex-card2)" : "#f0b90b", border: "2px solid", borderColor: open ? "var(--ex-border)" : "transparent" }}
         aria-label="Chat with Groxi"
       >
         {open

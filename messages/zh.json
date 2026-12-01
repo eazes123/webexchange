@@ -625,7 +625,13 @@
     "faq9_a": "12月31日后，$50,000将出现在您的可用余额中。前往钱包→提款，输入您的TRON钱包地址并提交提款请求。适用标准1 USDT网络手续费。",
     "faq10_q": "什么是USDT TRC20？我可以发送ERC20吗？",
     "faq10_a": "USDT TRC20是TRON区块链上的Tether。您必须使用TRC20。发送ERC20或BEP20将导致资金永久丢失。发送前请务必仔细检查网络。",
-    "per_eligible_user": "每位合格用户"
+    "per_eligible_user": "每位合格用户",
+    "hero_title_rich": "获得 <amount>$50,000</amount> USDT<br></br>无息贷款",
+    "hero_desc": "只需质押 500 USDT，完成 KYC，即可在 2026 年 12 月 31 日获得 $50,000 USDT 贷款。自由交易或提款，零利息。",
+    "staked_active_sub": "已质押并活跃",
+    "interest_free_sub": "零利息，10年",
+    "available_label": "可用：",
+    "current_label": "当前："
   },
   "loan": {
     "title": "我的贷款",

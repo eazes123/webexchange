@@ -622,7 +622,13 @@
     "faq9_a": "31 Aralık'tan sonra, 50.000 USDT kullanılabilir bakiyenizde görünür. Cüzdan → Çek bölümüne gidin, TRON cüzdan adresinizi girin ve çekim talebini gönderin. Standart 1 USDT ağ ücreti uygulanır.",
     "faq10_q": "USDT TRC20 nedir? ERC20 gönderebilir miyim?",
     "faq10_a": "USDT TRC20, TRON blok zincirindeki Tether'dır. TRC20 KULLANMALISINIZ. ERC20 veya BEP20 göndermek fonların kalıcı kaybına neden olur. Göndermeden önce her zaman ağı iki kez kontrol edin.",
-    "per_eligible_user": "Her uygun kullanıcı başına"
+    "per_eligible_user": "Her uygun kullanıcı başına",
+    "hero_title_rich": "<amount>$50,000</amount> USDT<br></br>Faizsiz Kredi Alın",
+    "hero_desc": "Sadece 500 USDT stake edin, KYC'yi tamamlayın ve 31 Aralık 2026'da $50,000 USDT kredisi alın. Özgürce işlem yapın veya çekin. Sıfır faiz.",
+    "staked_active_sub": "Stake'de ve aktif",
+    "interest_free_sub": "Sıfır faiz, 10 yıl",
+    "available_label": "Mevcut:",
+    "current_label": "Güncel:"
   },
   "loan": {
     "title": "Kredim",

@@ -74,7 +74,7 @@ export default function LanguageSwitcher() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 transition-colors text-sm text-white/80 hover:text-white"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-ex-border bg-ex-card2 hover:bg-ex-border transition-colors text-sm text-gray-500"
         aria-label="Switch language"
       >
         <span className="text-base leading-none">{FLAG_EMOJIS[current]}</span>
@@ -91,13 +91,13 @@ export default function LanguageSwitcher() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 z-50 w-48 rounded-xl border border-white/10 bg-[#0d0d0d] shadow-2xl py-1 max-h-80 overflow-y-auto">
+        <div className="absolute right-0 top-full mt-1 z-50 w-48 rounded-xl border border-ex-border bg-ex-card shadow-2xl py-1 max-h-80 overflow-y-auto">
           {locales.map((locale) => (
             <button
               key={locale}
               onClick={() => switchLocale(locale)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-white/5 ${
-                current === locale ? "text-[#f0a500] font-medium" : "text-white/70 hover:text-white"
+              className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-ex-border ${
+                current === locale ? "text-[#f0a500] font-medium" : "text-gray-500"
               }`}
             >
               <span className="text-base">{FLAG_EMOJIS[locale]}</span>

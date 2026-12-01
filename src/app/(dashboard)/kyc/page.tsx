@@ -43,7 +43,7 @@ function UploadZone({
         className={`relative border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
           value
             ? "border-[#0ecb81]/50 bg-[#0ecb81]/5"
-            : "border-[#1e1e1e] hover:border-[#f0b90b]/40 hover:bg-[#f0b90b]/3"
+            : "border-ex-border hover:border-[#f0b90b]/40 hover:bg-[#f0b90b]/3"
         }`}
       >
         {value ? (
@@ -58,14 +58,14 @@ function UploadZone({
             <button
               type="button"
               onClick={e => { e.stopPropagation(); onChange(null); }}
-              className="ml-auto w-7 h-7 rounded-full bg-[#1e1e1e] flex items-center justify-center hover:bg-[#f6465d]/20 transition-colors"
+              className="ml-auto w-7 h-7 rounded-full bg-ex-card2 flex items-center justify-center hover:bg-[#f6465d]/20 transition-colors"
             >
               <X className="w-3.5 h-3.5 text-gray-400" />
             </button>
           </div>
         ) : (
           <>
-            <div className="w-12 h-12 rounded-2xl bg-[#131313] border border-[#1e1e1e] flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl bg-ex-card2 border border-ex-border flex items-center justify-center mx-auto mb-3">
               <Upload className="w-5 h-5 text-gray-500" />
             </div>
             <p className="text-sm font-semibold text-white mb-1">{t("click_to_upload")}</p>
@@ -283,7 +283,7 @@ export default function KycPage() {
           {t("mobile_submitted_desc")}
         </p>
       </div>
-      <div className="flex items-center gap-2 bg-[#0d0d0d] border border-[#1e1e1e] rounded-xl px-4 py-2.5 text-xs text-gray-500">
+      <div className="flex items-center gap-2 bg-ex-card border border-ex-border rounded-xl px-4 py-2.5 text-xs text-gray-500">
         <Monitor className="w-4 h-4 text-[#58a6ff] shrink-0" />
         {t("continue_on_pc")}
       </div>
@@ -294,7 +294,7 @@ export default function KycPage() {
   if (demoUser.kycStatus === "approved") return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-4">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#1e1e1e] bg-gradient-to-br from-[#080808] via-[#0d0d0d] to-[#080808]">
+      <div className="relative overflow-hidden rounded-3xl border border-ex-border bg-ex-card">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,_#0ecb8122_0%,_transparent_60%)] pointer-events-none" />
         <div className="relative p-8 text-center">
           <div className="inline-flex items-center gap-2 bg-[#0ecb81]/10 border border-[#0ecb81]/30 rounded-full px-4 py-1.5 text-xs font-bold text-[#0ecb81] mb-5">
@@ -316,7 +316,7 @@ export default function KycPage() {
           { label: t("verified_on"),      value: new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}), icon: Clock },
           { label: t("id_type_label"),    value: t("government_id"),                   icon: FileText },
         ].map(r => (
-          <div key={r.label} className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-2xl p-4">
+          <div key={r.label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
             <div className="flex items-center gap-2 text-gray-500 text-xs font-semibold uppercase tracking-wide mb-2">
               <r.icon className="w-3.5 h-3.5" /> {r.label}
             </div>
@@ -341,7 +341,7 @@ export default function KycPage() {
   // ── Rejected state ──────────────────────────────────────────────────────────
   if (demoUser.kycStatus === "rejected" && !resubmitting) return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-4">
-      <div className="relative overflow-hidden rounded-3xl border border-red-500/20 bg-gradient-to-br from-[#080808] via-[#0d0d0d] to-[#080808]">
+      <div className="relative overflow-hidden rounded-3xl border border-red-500/20 bg-ex-card">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,_#ef444415_0%,_transparent_60%)] pointer-events-none" />
         <div className="relative p-8 text-center">
           <div className="inline-flex items-center gap-2 bg-red-500/10 border border-red-500/30 rounded-full px-4 py-1.5 text-xs font-bold text-red-400 mb-5">
@@ -354,7 +354,7 @@ export default function KycPage() {
           <p className="text-gray-400 text-sm max-w-sm mx-auto">{t("verification_failed_desc")}</p>
         </div>
       </div>
-      <div className="bg-[#0d0d0d] border border-red-500/20 rounded-2xl p-4 flex items-start gap-3">
+      <div className="bg-ex-card border border-red-500/20 rounded-2xl p-4 flex items-start gap-3">
         <Info className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
         <div>
           <p className="text-sm text-gray-300 font-semibold">{t("rejection_reasons_title")}</p>
@@ -377,7 +377,7 @@ export default function KycPage() {
   // ── Under review / pending state ────────────────────────────────────────────
   if (demoUser.kycStatus === "under_review" || demoUser.kycStatus === "pending") return (
     <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-4">
-      <div className="relative overflow-hidden rounded-3xl border border-[#1e1e1e] bg-gradient-to-br from-[#080808] via-[#0d0d0d] to-[#080808]">
+      <div className="relative overflow-hidden rounded-3xl border border-ex-border bg-ex-card">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,_#f0b90b15_0%,_transparent_60%)] pointer-events-none" />
         <div className="relative p-8 text-center">
           <div className="inline-flex items-center gap-2 bg-[#f0b90b]/10 border border-[#f0b90b]/30 rounded-full px-4 py-1.5 text-xs font-bold text-[#f0b90b] mb-5">
@@ -390,7 +390,7 @@ export default function KycPage() {
           <p className="text-gray-400 text-sm max-w-sm mx-auto">{t("kyc_under_review_desc")}</p>
         </div>
       </div>
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-2xl p-4 flex items-center gap-3">
+      <div className="bg-ex-card border border-ex-border rounded-2xl p-4 flex items-center gap-3">
         <Info className="w-5 h-5 text-gray-500 shrink-0" />
         <p className="text-sm text-gray-400">{t("no_further_action")}</p>
       </div>
@@ -405,7 +405,7 @@ export default function KycPage() {
     <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-6">
 
       {/* Hero header */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#1e1e1e] bg-gradient-to-br from-[#080808] via-[#0d0d0d] to-[#080808]">
+      <div className="relative overflow-hidden rounded-3xl border border-ex-border bg-ex-card">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_0%,_#f0b90b18_0%,_transparent_60%)] pointer-events-none" />
         <div className="relative p-6 sm:p-8">
           <div className="inline-flex items-center gap-1.5 bg-[#f0b90b]/10 border border-[#f0b90b]/30 rounded-full px-3 py-1 text-xs font-bold text-[#f0b90b] mb-4">
@@ -420,7 +420,7 @@ export default function KycPage() {
               <span>{t("step_of", { step, total: STEPS.length })}</span>
               <span>{t("pct_complete", { pct })}</span>
             </div>
-            <div className="h-1.5 bg-[#111] rounded-full overflow-hidden">
+            <div className="h-1.5 bg-ex-card2 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#f0b90b] to-[#f0b90b]/70 rounded-full transition-all duration-500"
                 style={{ width: `${pct}%` }}
@@ -441,7 +441,7 @@ export default function KycPage() {
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
                   done   ? "bg-[#0ecb81] text-black"
                   : active ? "bg-[#f0b90b] text-black ring-4 ring-[#f0b90b]/20"
-                  : "bg-[#111] border border-[#1e1e1e] text-gray-500"
+                  : "bg-ex-card2 border border-ex-border text-gray-500"
                 }`}>
                   {done ? <CheckCircle className="w-4 h-4" /> : s.id}
                 </div>
@@ -452,7 +452,7 @@ export default function KycPage() {
                 </span>
               </div>
               {i < STEPS.length - 1 && (
-                <div className={`h-0.5 flex-1 mx-1 transition-colors ${step > s.id + 1 || (step > s.id) ? "bg-[#0ecb81]/40" : "bg-[#1e1e1e]"}`} />
+                <div className={`h-0.5 flex-1 mx-1 transition-colors ${step > s.id + 1 || (step > s.id) ? "bg-[#0ecb81]/40" : "bg-ex-card2"}`} />
               )}
             </div>
           );
@@ -460,18 +460,18 @@ export default function KycPage() {
       </div>
 
       {/* Security badge */}
-      <div className="flex items-center gap-2 bg-[#0d0d0d] border border-[#1e1e1e] rounded-xl px-4 py-2.5 text-xs text-gray-500">
+      <div className="flex items-center gap-2 bg-ex-card border border-ex-border rounded-xl px-4 py-2.5 text-xs text-gray-500">
         <Lock className="w-3.5 h-3.5 text-[#0ecb81] shrink-0" />
         {t("encrypted_note")}
       </div>
 
       {/* Desktop QR handoff */}
       {isDesktop && !qrDismissed && demoUser.kycStatus === "none" && !submitted && qrUrl && (
-        <div className="relative bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 overflow-hidden">
+        <div className="relative bg-ex-card border border-ex-border rounded-3xl p-5 overflow-hidden">
           <button
             type="button"
             onClick={() => setQrDismissed(true)}
-            className="absolute top-3 right-3 w-7 h-7 rounded-full bg-[#1a1a1a] border border-[#222] flex items-center justify-center text-gray-500 hover:text-white transition-colors"
+            className="absolute top-3 right-3 w-7 h-7 rounded-full bg-ex-card2 border border-ex-border flex items-center justify-center text-gray-500 hover:text-white transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -518,7 +518,7 @@ export default function KycPage() {
               </button>
             </div>
           </div>
-          <div className="mt-3 pt-3 border-t border-[#1a1a1a] flex items-center gap-2">
+          <div className="mt-3 pt-3 border-t border-ex-border flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-[#0ecb81] animate-pulse" />
             <span className="text-xs text-gray-600">{t("watching_mobile")}</span>
           </div>
@@ -526,11 +526,11 @@ export default function KycPage() {
       )}
 
       {/* Step content card */}
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 sm:p-6">
+      <div className="bg-ex-card border border-ex-border rounded-3xl p-5 sm:p-6">
         {/* Card header */}
-        <div className="flex items-center gap-3 mb-6 pb-5 border-b border-[#1e1e1e]">
+        <div className="flex items-center gap-3 mb-6 pb-5 border-b border-ex-border">
           <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
-            step === 5 ? "bg-[#f0b90b]/15" : "bg-[#131313] border border-[#1e1e1e]"
+            step === 5 ? "bg-[#f0b90b]/15" : "bg-ex-card2 border border-ex-border"
           }`}>
             {(() => { const Icon = STEPS[step - 1].icon; return <Icon className={`w-5 h-5 ${step === 5 ? "text-[#f0b90b]" : "text-gray-400"}`} />; })()}
           </div>
@@ -639,7 +639,7 @@ export default function KycPage() {
 
                 {/* Liveness launch card */}
                 {livenessMode === "idle" && (
-                  <div className="bg-[#131313] border border-[#1e1e1e] rounded-2xl p-4 space-y-3">
+                  <div className="bg-ex-card2 border border-ex-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#f0b90b]/10 border border-[#f0b90b]/20 flex items-center justify-center shrink-0 mt-0.5">
                         <Shield className="w-5 h-5 text-[#f0b90b]" />
@@ -655,7 +655,7 @@ export default function KycPage() {
                         { icon: "👁",  label: t("blink_detection") },
                         { icon: "📸",  label: t("auto_selfie") },
                       ].map(f => (
-                        <div key={f.label} className="bg-[#0d0d0d] rounded-xl p-2.5 text-center border border-[#222]">
+                        <div key={f.label} className="bg-ex-card rounded-xl p-2.5 text-center border border-ex-border">
                           <div className="text-lg mb-1">{f.icon}</div>
                           <div className="text-[10px] text-gray-500 leading-tight">{f.label}</div>
                         </div>
@@ -695,7 +695,7 @@ export default function KycPage() {
         {/* ── Step 4: Proof of Address ── */}
         {step === 4 && (
           <div className="space-y-5">
-            <div className="bg-[#131313] border border-[#1e1e1e] rounded-2xl p-4 space-y-2">
+            <div className="bg-ex-card2 border border-ex-border rounded-2xl p-4 space-y-2">
               <p className="text-xs font-bold text-white uppercase tracking-wide mb-2">{t("accepted_docs_title")}</p>
               {[t("utility_bill"), t("bank_statement"), t("government_letter"), t("within_3_months")].map(item => (
                 <div key={item} className="flex items-start gap-2 text-xs text-gray-400">
@@ -723,7 +723,7 @@ export default function KycPage() {
                 { label: t("proof_of_address"),      value: formData.addressDoc  ? t("review_uploaded") : t("review_missing"), ok: !!formData.addressDoc },
                 { label: t("home_address_field"),    value: formData.address     || "-", ok: !!formData.address },
               ].map(r => (
-                <div key={r.label} className={`bg-[#131313] border rounded-xl p-3 ${r.ok ? "border-[#1e1e1e]" : "border-[#f6465d]/40 bg-[#f6465d]/5"}`}>
+                <div key={r.label} className={`bg-ex-card2 border rounded-xl p-3 ${r.ok ? "border-ex-border" : "border-[#f6465d]/40 bg-[#f6465d]/5"}`}>
                   <div className="text-[10px] text-gray-500 font-semibold uppercase tracking-wide mb-1">{r.label}</div>
                   <div className={`text-sm font-semibold truncate ${r.ok ? "text-white" : "text-[#f6465d]"}`}>{r.value}</div>
                 </div>
@@ -747,7 +747,7 @@ export default function KycPage() {
         <div className="flex gap-3 mt-8">
           {step > 1 && (
             <button onClick={() => setStep(s => s - 1)}
-              className="flex-1 py-3 rounded-2xl bg-[#131313] border border-[#1e1e1e] text-sm font-semibold text-gray-300 hover:bg-[#1a1a1a] transition-colors">
+              className="flex-1 py-3 rounded-2xl bg-ex-card2 border border-ex-border text-sm font-semibold text-gray-300 hover:bg-ex-card2 transition-colors">
               {t("back_btn")}
             </button>
           )}

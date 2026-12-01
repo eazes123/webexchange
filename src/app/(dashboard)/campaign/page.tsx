@@ -20,7 +20,7 @@ function CountdownBlock({ value, label, prev }: { value: number; label: string; 
   }, [value, prev]);
   return (
     <div className="flex flex-col items-center">
-      <div className={`relative w-16 sm:w-20 h-16 sm:h-20 bg-[#0d0d0d] border border-[#1e1e1e] rounded-2xl flex items-center justify-center overflow-hidden transition-transform ${flip ? "scale-95" : "scale-100"}`}>
+      <div className={`relative w-16 sm:w-20 h-16 sm:h-20 bg-ex-card border border-ex-border rounded-2xl flex items-center justify-center overflow-hidden transition-transform ${flip ? "scale-95" : "scale-100"}`}>
         <div className="absolute inset-0 bg-gradient-to-b from-[#f0b90b]/5 to-transparent pointer-events-none" />
         <span className="text-2xl sm:text-3xl font-black font-mono text-[#f0b90b] tabular-nums select-none">
           {String(value).padStart(2, "0")}
@@ -36,7 +36,7 @@ function StatTile({ icon: Icon, label, value, sub, color = "text-white" }: {
   icon: React.ElementType; label: string; value: string; sub?: string; color?: string;
 }) {
   return (
-    <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-2xl p-4 flex flex-col gap-1">
+    <div className="bg-ex-card border border-ex-border rounded-2xl p-4 flex flex-col gap-1">
       <div className="flex items-center gap-2 text-gray-500 text-xs font-semibold uppercase tracking-wide">
         <Icon className="w-3.5 h-3.5" />
         {label}
@@ -55,12 +55,12 @@ function StepRow({ n, done, active, label, sub, action }: {
     <div className={`flex items-start gap-4 p-4 rounded-2xl border transition-all ${
       done    ? "bg-[#0ecb81]/5 border-[#0ecb81]/20"
       : active ? "bg-[#f0b90b]/5 border-[#f0b90b]/30 ring-1 ring-[#f0b90b]/20"
-      : "bg-[#0d0d0d] border-[#1e1e1e] opacity-60"
+      : "bg-ex-card border-ex-border opacity-60"
     }`}>
       <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-sm transition-all ${
         done    ? "bg-[#0ecb81] text-black"
         : active ? "bg-[#f0b90b] text-black"
-        : "bg-[#111] border border-[#1e1e1e] text-gray-500"
+        : "bg-ex-card2 border border-ex-border text-gray-500"
       }`}>
         {done ? <CheckCircle className="w-5 h-5" /> : active ? <Zap className="w-4 h-4" /> : n}
       </div>
@@ -79,14 +79,14 @@ function StepRow({ n, done, active, label, sub, action }: {
 function FaqItem({ q, a }: { q: string; a: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border border-[#1e1e1e] rounded-xl overflow-hidden">
+    <div className="border border-ex-border rounded-xl overflow-hidden">
       <button onClick={() => setOpen(p => !p)}
-        className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-[#0d0d0d]/60 transition-colors">
+        className="w-full flex items-center justify-between px-4 py-3.5 text-left hover:bg-ex-card/60 transition-colors">
         <span className="text-sm font-semibold text-white pr-4">{q}</span>
         {open ? <ChevronUp className="w-4 h-4 text-gray-500 shrink-0" /> : <ChevronDown className="w-4 h-4 text-gray-500 shrink-0" />}
       </button>
       {open && (
-        <div className="px-4 pb-4 text-sm text-gray-400 leading-relaxed border-t border-[#1e1e1e]/50">
+        <div className="px-4 pb-4 text-sm text-gray-400 leading-relaxed border-t border-ex-border/50">
           <div className="pt-3">{a}</div>
         </div>
       )}
@@ -188,7 +188,7 @@ export default function CampaignPage() {
   if (isRewarded) {
     return (
       <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full">
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#0ecb81]/10 via-[#0d0d0d] to-[#f0b90b]/5 border border-[#0ecb81]/30 rounded-3xl p-8 text-center">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#0ecb81]/10 via-ex-card to-[#f0b90b]/5 border border-[#0ecb81]/30 rounded-3xl p-8 text-center">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_#0ecb81_0%,_transparent_60%)] opacity-5 pointer-events-none" />
           <div className="text-5xl mb-4">🎉</div>
           <div className="inline-flex items-center gap-2 bg-[#0ecb81]/10 border border-[#0ecb81]/30 rounded-full px-3 py-1 text-xs font-bold text-[#0ecb81] mb-4">
@@ -214,7 +214,7 @@ export default function CampaignPage() {
     <div className="p-4 sm:p-6 max-w-3xl mx-auto w-full space-y-6">
 
       {/* -- Hero -- */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#1e1e1e] bg-gradient-to-br from-[#080808] via-[#0d0d0d] to-[#080808]">
+      <div className="relative overflow-hidden rounded-3xl border border-ex-border bg-ex-card">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,_#f0b90b22_0%,_transparent_60%)] pointer-events-none" />
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#f0b90b]/5 rounded-full blur-3xl pointer-events-none" />
 
@@ -225,17 +225,19 @@ export default function CampaignPage() {
                 <Sparkles className="w-3 h-3" /> {t("hero_badge")}
               </div>
               <h1 className="text-3xl sm:text-4xl font-black leading-tight mb-2">
-                Get <span className="text-[#f0b90b]">$50,000</span> USDT<br />Interest-Free Loan
+                {t.rich("hero_title_rich", {
+                  amount: (chunks) => <span className="text-[#f0b90b]">{chunks}</span>,
+                  br: () => <br />,
+                })}
               </h1>
               <p className="text-gray-400 text-sm max-w-sm">
-                Stake just 500 USDT, complete KYC, and receive a $50,000 USDT loan on December 31, 2026.
-                Trade freely or withdraw. Zero interest.
+                {t("hero_desc")}
               </p>
             </div>
 
             {/* Queue badge */}
             {displayedQueue > 0 && (
-              <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-2xl px-4 py-3 text-center min-w-[100px]">
+              <div className="bg-ex-card border border-ex-border rounded-2xl px-4 py-3 text-center min-w-[100px]">
                 <div className="text-[10px] text-gray-500 uppercase tracking-wide font-semibold mb-0.5">Queue #</div>
                 <div className="text-2xl font-black text-[#f0b90b] font-mono">{displayedQueue.toLocaleString()}</div>
                 <div className="text-[10px] text-gray-500">of {maxSpots.toLocaleString()}</div>
@@ -266,7 +268,7 @@ export default function CampaignPage() {
               <span className="text-gray-500 font-semibold">{t("spots_progress_label")}</span>
               <span className="text-[#f0b90b] font-bold">{displayFilled} / {maxSpots.toLocaleString()}</span>
             </div>
-            <div className="h-2 bg-[#111] rounded-full overflow-hidden">
+            <div className="h-2 bg-ex-card2 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#f0b90b] to-[#f0b90b]/70 rounded-full transition-all duration-700"
                 style={{ width: `${Math.max(2, fillPct)}%` }}
@@ -282,9 +284,9 @@ export default function CampaignPage() {
 
       {/* -- Stats row -- */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatTile icon={Users}     label={t("participants")}        value={displayFilled.toLocaleString()} sub="Staked & active"         color="text-white" />
+        <StatTile icon={Users}     label={t("participants")}        value={displayFilled.toLocaleString()} sub={t("staked_active_sub")}   color="text-white" />
         <StatTile icon={Trophy}    label={t("loan_reward")}         value="$50,000"      sub={t("per_eligible_user")}  color="text-[#f0b90b]" />
-        <StatTile icon={Shield}    label={t("interest_rate_label")} value="0%"           sub="Zero interest, 10 years" color="text-[#0ecb81]" />
+        <StatTile icon={Shield}    label={t("interest_rate_label")} value="0%"           sub={t("interest_free_sub")}  color="text-[#0ecb81]" />
         <StatTile icon={Calendar}  label={t("disbursement_label")}  value="Dec 31"       sub="2026, 23:59 UTC"         color="text-white" />
       </div>
 
@@ -323,7 +325,7 @@ export default function CampaignPage() {
       )}
 
       {/* -- Main action card -- */}
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 sm:p-6">
+      <div className="bg-ex-card border border-ex-border rounded-3xl p-5 sm:p-6">
         <h2 className="font-black text-lg mb-5 flex items-center gap-2">
           <Star className="w-5 h-5 text-[#f0b90b]" />
           {isStaked ? t("your_status_title") : t("stake_now")}
@@ -339,7 +341,7 @@ export default function CampaignPage() {
                 { label: t("status_col"),      val: t("active_status_val"), color: "text-[#0ecb81]" },
                 { label: t("interest_col"),    val: t("interest_val"),      color: "text-white" },
               ].map(({ label, val, color }) => (
-                <div key={label} className="bg-[#080808] border border-[#1e1e1e] rounded-xl p-3">
+                <div key={label} className="bg-ex-card2 border border-ex-border rounded-xl p-3">
                   <div className="text-[11px] text-gray-500 font-semibold mb-1">{label}</div>
                   <div className={`text-sm font-bold font-mono ${color}`}>{val}</div>
                 </div>
@@ -347,12 +349,12 @@ export default function CampaignPage() {
             </div>
 
             {/* Progress to loan */}
-            <div className="bg-[#080808] border border-[#0ecb81]/20 rounded-2xl p-4">
+            <div className="bg-ex-card2 border border-[#0ecb81]/20 rounded-2xl p-4">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-semibold text-[#0ecb81]">{t("loan_disburse_progress")}</span>
                 <span className="text-xs text-gray-500">Dec 31, 2026</span>
               </div>
-              <div className="h-1.5 bg-[#111] rounded-full overflow-hidden mb-2">
+              <div className="h-1.5 bg-ex-card2 rounded-full overflow-hidden mb-2">
                 <div className="h-full bg-[#0ecb81] rounded-full" style={{ width: "100%" }} />
               </div>
               <div className="flex justify-between text-[11px] text-gray-500">
@@ -369,7 +371,7 @@ export default function CampaignPage() {
                 </p>
                 <div className="flex gap-2">
                   <button onClick={() => setUnstakeConfirm(false)}
-                    className="flex-1 py-2.5 bg-[#111] border border-[#1e1e1e] rounded-xl text-xs font-semibold text-gray-400 hover:text-white transition-colors">
+                    className="flex-1 py-2.5 bg-ex-card2 border border-ex-border rounded-xl text-xs font-semibold text-gray-400 hover:text-white transition-colors">
                     {t("keep_stake_btn")}
                   </button>
                   <button onClick={handleUnstake} disabled={loading}
@@ -380,7 +382,7 @@ export default function CampaignPage() {
               </div>
             ) : (
               <button onClick={() => setUnstakeConfirm(true)} disabled={loading}
-                className="w-full py-3 bg-[#111] border border-[#1e1e1e] rounded-xl text-sm font-semibold text-gray-400 hover:text-[#f6465d] hover:border-[#f6465d]/30 transition-all flex items-center justify-center gap-2 disabled:opacity-40">
+                className="w-full py-3 bg-ex-card2 border border-ex-border rounded-xl text-sm font-semibold text-gray-400 hover:text-[#f6465d] hover:border-[#f6465d]/30 transition-all flex items-center justify-center gap-2 disabled:opacity-40">
                 <Unlock className="w-4 h-4" />
                 {loading ? t("processing_btn") : t("exit_campaign_full_btn")}
               </button>
@@ -404,16 +406,16 @@ export default function CampaignPage() {
                 {
                   done: usdtAvailable + usdtLocked >= 500,
                   label: t("usdt_check_label"),
-                  sub: `Available: ${usdtAvailable.toFixed(2)} USDT`,
+                  sub: `${t("available_label")} ${usdtAvailable.toFixed(2)} USDT`,
                   link: (usdtAvailable + usdtLocked) < 500 ? "/wallet" : undefined,
                   linkLabel: t("deposit_now_btn"),
                 },
               ].map(({ done, label, sub, link, linkLabel }) => (
                 <div key={label} className={`flex items-center gap-3 p-3 rounded-xl border ${
-                  done ? "bg-[#0ecb81]/5 border-[#0ecb81]/20" : "bg-[#111] border-[#1e1e1e]"
+                  done ? "bg-[#0ecb81]/5 border-[#0ecb81]/20" : "bg-ex-card2 border-ex-border"
                 }`}>
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                    done ? "bg-[#0ecb81] text-black" : "bg-[#1e1e1e] text-gray-500"
+                    done ? "bg-[#0ecb81] text-black" : "bg-ex-border text-gray-500"
                   }`}>
                     {done ? <CheckCircle className="w-3.5 h-3.5" /> : <span className="text-xs font-bold">!</span>}
                   </div>
@@ -431,8 +433,8 @@ export default function CampaignPage() {
             </div>
 
             {/* Stake summary */}
-            <div className="bg-[#080808] border border-[#1e1e1e] rounded-2xl p-4">
-              <div className="flex items-center justify-between text-sm mb-3 pb-3 border-b border-[#1e1e1e]">
+            <div className="bg-ex-card2 border border-ex-border rounded-2xl p-4">
+              <div className="flex items-center justify-between text-sm mb-3 pb-3 border-b border-ex-border">
                 <span className="text-gray-500">{t("you_stake_label")}</span>
                 <span className="font-bold font-mono">500 USDT</span>
               </div>
@@ -464,7 +466,7 @@ export default function CampaignPage() {
       </div>
 
       {/* -- Steps -- */}
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 sm:p-6">
+      <div className="bg-ex-card border border-ex-border rounded-3xl p-5 sm:p-6">
         <h2 className="font-black text-lg mb-5 flex items-center gap-2">
           <TrendingUp className="w-5 h-5 text-[#f0b90b]" /> {t("steps_title")}
         </h2>
@@ -482,7 +484,7 @@ export default function CampaignPage() {
           <StepRow n={2} done={usdtAvailable + usdtLocked >= 500}
             active={kycApproved && (usdtAvailable + usdtLocked) < 500}
             label={t("step2_full_label")}
-            sub={`${t("step2_full_sub")} Current: ${(usdtAvailable + usdtLocked).toFixed(2)} USDT`}
+            sub={`${t("step2_full_sub")} ${t("current_label")} ${(usdtAvailable + usdtLocked).toFixed(2)} USDT`}
             action={kycApproved && (usdtAvailable + usdtLocked) < 500 ? (
               <Link href="/wallet" className="inline-flex items-center gap-1 text-xs font-bold bg-[#f0b90b] text-black px-3 py-1.5 rounded-lg hover:bg-[#f0b90b]/90 transition-colors">
                 {t("deposit_now_btn")} <ArrowRight className="w-3 h-3" />
@@ -539,7 +541,7 @@ export default function CampaignPage() {
       </div>
 
       {/* -- Loan terms table -- */}
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 sm:p-6">
+      <div className="bg-ex-card border border-ex-border rounded-3xl p-5 sm:p-6">
         <h2 className="font-black text-lg mb-5 flex items-center gap-2">
           <Gift className="w-5 h-5 text-[#f0b90b]" /> {t("loan_terms_title")}
         </h2>
@@ -565,7 +567,7 @@ export default function CampaignPage() {
       </div>
 
       {/* -- FAQ -- */}
-      <div className="bg-[#0d0d0d] border border-[#1e1e1e] rounded-3xl p-5 sm:p-6">
+      <div className="bg-ex-card border border-ex-border rounded-3xl p-5 sm:p-6">
         <h2 className="font-black text-lg mb-5 flex items-center gap-2">
           <Info className="w-5 h-5 text-[#f0b90b]" /> {t("faq_title")}
         </h2>

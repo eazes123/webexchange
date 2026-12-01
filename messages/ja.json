@@ -622,7 +622,13 @@
     "faq9_a": "12月31日以降、$50,000が利用可能残高に表示されます。ウォレット → 出金に進み、TRONウォレットアドレスを入力して出金リクエストを送信してください。標準1 USDTのネットワーク手数料が適用されます。",
     "faq10_q": "USDT TRC20とは？ERC20は送れますか？",
     "faq10_a": "USDT TRC20はTRONブロックチェーン上のTetherです。必ずTRC20を使用してください。ERC20またはBEP20を送金すると資金が永久に失われます。送金前に必ずネットワークを確認してください。",
-    "per_eligible_user": "対象ユーザー1人あたり"
+    "per_eligible_user": "対象ユーザー1人あたり",
+    "hero_title_rich": "<amount>$50,000</amount> USDT<br></br>無利子ローンを取得",
+    "hero_desc": "わずか500 USDTをステーク、KYCを完了し、2026年12月31日に$50,000 USDTの無利子ローンを受け取りましょう。自由に取引または出金。ゼロ金利。",
+    "staked_active_sub": "ステーク中・アクティブ",
+    "interest_free_sub": "ゼロ金利、10年",
+    "available_label": "利用可能:",
+    "current_label": "現在:"
   },
   "loan": {
     "title": "マイローン",

@@ -622,7 +622,13 @@
     "faq9_a": "Setelah 31 Desember, $50.000 muncul di saldo yang tersedia. Pergi ke Dompet → Tarik, masukkan alamat dompet TRON Anda, dan kirimkan permintaan penarikan. Biaya jaringan standar 1 USDT berlaku.",
     "faq10_q": "Apa itu USDT TRC20? Bisakah saya mengirim ERC20?",
     "faq10_a": "USDT TRC20 adalah Tether di blockchain TRON. Anda HARUS menggunakan TRC20. Mengirim ERC20 atau BEP20 akan mengakibatkan kehilangan dana permanen. Selalu periksa jaringan dua kali sebelum mengirim.",
-    "per_eligible_user": "Per pengguna yang memenuhi syarat"
+    "per_eligible_user": "Per pengguna yang memenuhi syarat",
+    "hero_title_rich": "Dapatkan <amount>$50,000</amount> USDT<br></br>Pinjaman Bebas Bunga",
+    "hero_desc": "Stake hanya 500 USDT, selesaikan KYC, dan terima pinjaman $50,000 USDT pada 31 Desember 2026. Perdagangkan atau tarik dengan bebas. Nol bunga.",
+    "staked_active_sub": "Di-stake & aktif",
+    "interest_free_sub": "Tanpa bunga, 10 tahun",
+    "available_label": "Tersedia:",
+    "current_label": "Saat ini:"
   },
   "loan": {
     "title": "Pinjaman Saya",

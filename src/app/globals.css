@@ -2,7 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================
+   THEME TOKENS — dark default, light opt-in
+   ========================================= */
 :root {
+  /* Surfaces */
+  --ex-bg:     #070707;
+  --ex-card:   #0d0d0d;
+  --ex-card2:  #131313;
+  --ex-border: #1e1e1e;
+
+  /* Text */
+  --ex-fg:           #e8e8e8;
+  --ex-fg-secondary: #888888;
+  --ex-fg-muted:     #555555;
+  --ex-fg-dim:       #333333;
+
+  /* Navbar */
+  --nav-bg:           rgba(7,7,7,0.80);
+  --nav-bg-scrolled:  rgba(7,7,7,0.92);
+  --nav-border:       rgba(255,255,255,0.05);
+  --drawer-bg:        #0a0a0a;
+  --dropdown-bg:      #0d0d0d;
+  --item-hover-bg:    #141414;
+  --item-active-text: #ffffff;
+  --item-idle-text:   #888888;
+
+  /* Controls */
+  --toggle-bg:   rgba(255,255,255,0.04);
+  --toggle-icon: #888888;
+  --input-bg:    #0a0a0a;
+  --input-border: #222222;
+
+  /* Legacy kept for compat */
   --bg:     #070707;
   --card:   #0d0d0d;
   --border: #1e1e1e;
@@ -11,25 +43,103 @@
   --red:    #f6465d;
 }
 
+[data-theme="light"] {
+  /* Surfaces */
+  --ex-bg:     #f5f4f1;
+  --ex-card:   #ffffff;
+  --ex-card2:  #f0ece8;
+  --ex-border: #e5e0d9;
+
+  /* Text */
+  --ex-fg:           #1a1611;
+  --ex-fg-secondary: #6b6560;
+  --ex-fg-muted:     #9d9690;
+  --ex-fg-dim:       #c4bdb4;
+
+  /* Navbar */
+  --nav-bg:           rgba(245,244,241,0.80);
+  --nav-bg-scrolled:  rgba(245,244,241,0.95);
+  --nav-border:       rgba(0,0,0,0.07);
+  --drawer-bg:        #ffffff;
+  --dropdown-bg:      #ffffff;
+  --item-hover-bg:    #f4f1ec;
+  --item-active-text: #1a1611;
+  --item-idle-text:   #6b6560;
+
+  /* Controls */
+  --toggle-bg:   rgba(0,0,0,0.04);
+  --toggle-icon: #6b6560;
+  --input-bg:    #faf9f7;
+  --input-border: #e0dbd4;
+
+  /* Legacy */
+  --bg:     #f5f4f1;
+  --card:   #ffffff;
+  --border: #e5e0d9;
+
+  color-scheme: light;
+}
+
+/* =========================================
+   BASE
+   ========================================= */
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; }
 
 body {
-  background-color: var(--bg);
-  color: #e8e8e8;
+  background-color: var(--ex-bg);
+  color: var(--ex-fg);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: #0d0d0d; }
-::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+/* Light mode — override Tailwind text-white used throughout */
+[data-theme="light"] .text-white {
+  color: var(--ex-fg) !important;
+}
 
-/* Number font */
+/* Light mode — hover:bg-white/5 becomes a subtle warm tint */
+[data-theme="light"] .hover\:bg-white\/5:hover {
+  background-color: var(--item-hover-bg) !important;
+}
+
+/* Light mode — text-gray-* overrides for legibility */
+[data-theme="light"] .text-gray-400,
+[data-theme="light"] .text-gray-500 {
+  color: var(--ex-fg-secondary) !important;
+}
+[data-theme="light"] .text-gray-300 {
+  color: var(--ex-fg) !important;
+}
+[data-theme="light"] .text-gray-200 {
+  color: var(--ex-fg-secondary) !important;
+}
+[data-theme="light"] .text-gray-600 {
+  color: var(--ex-fg-muted) !important;
+}
+/* hover:text-white → dark text in light mode */
+[data-theme="light"] .hover\:text-white:hover {
+  color: var(--ex-fg) !important;
+}
+[data-theme="light"] .hover\:text-gray-200:hover,
+[data-theme="light"] .hover\:text-gray-300:hover {
+  color: var(--ex-fg) !important;
+}
+
+/* =========================================
+   SCROLLBAR
+   ========================================= */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--ex-card); }
+::-webkit-scrollbar-thumb { background: var(--ex-border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--ex-fg-dim); }
+
+/* =========================================
+   UTILS
+   ========================================= */
 .font-num { font-variant-numeric: tabular-nums; }
 
 /* Demo banner pulse */
@@ -59,8 +169,17 @@ body {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .card-hover:hover {
-  background-color: #121212;
-  border-color: #2a2a2a;
+  background-color: var(--item-hover-bg);
+  border-color: var(--ex-fg-dim);
+}
+
+/* Partner logo images — theme-aware filter */
+.partner-logo-img {
+  filter: grayscale(1) invert(1) opacity(0.25);
+  transition: filter 0.3s ease;
+}
+[data-theme="light"] .partner-logo-img {
+  filter: grayscale(1) opacity(0.3);
 }
 
 /* Gradient text */
@@ -75,7 +194,14 @@ body {
 .glow-yellow { box-shadow: 0 0 24px rgba(240,185,11,0.25), 0 0 48px rgba(240,185,11,0.08); }
 .glow-green  { box-shadow: 0 0 20px rgba(14,203,129,0.25); }
 
-/* Premium noise grain overlay — adds tactile depth */
+[data-theme="light"] .glow-yellow {
+  box-shadow: 0 0 20px rgba(240,185,11,0.20), 0 0 40px rgba(240,185,11,0.06);
+}
+[data-theme="light"] .glow-green {
+  box-shadow: 0 0 16px rgba(14,203,129,0.20);
+}
+
+/* Premium noise grain overlay */
 .grain::after {
   content: "";
   position: absolute;
@@ -85,30 +211,36 @@ body {
   border-radius: inherit;
 }
 
-/* Table */
+/* =========================================
+   TABLE
+   ========================================= */
 .exchange-table th {
-  background-color: #0a0a0a;
-  color: #3a3a3a;
+  background-color: var(--ex-card2);
+  color: var(--ex-fg-muted);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   padding: 0.65rem 1rem;
 }
-.exchange-table td { padding: 0.75rem 1rem; border-bottom: 1px solid #141414; }
-.exchange-table tr:hover td { background-color: #0f0f0f; }
+.exchange-table td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--ex-border); }
+.exchange-table tr:hover td { background-color: var(--item-hover-bg); }
 .exchange-table tr:last-child td { border-bottom: none; }
 
-/* Step indicator */
+/* =========================================
+   STEP INDICATORS
+   ========================================= */
 .step-active  { background-color: #f0b90b; color: #000; }
 .step-done    { background-color: #0ecb81; color: #000; }
-.step-pending { background-color: #111; color: #444; border: 1px solid #1e1e1e; }
+.step-pending { background-color: var(--ex-card2); color: var(--ex-fg-muted); border: 1px solid var(--ex-border); }
 
-/* Input */
+/* =========================================
+   INPUT
+   ========================================= */
 .ex-input {
-  background-color: #0a0a0a;
-  border: 1px solid #222;
-  color: #e8e8e8;
+  background-color: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--ex-fg);
   border-radius: 0.5rem;
   padding: 0.65rem 0.875rem;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -120,9 +252,11 @@ body {
   border-color: #f0b90b;
   box-shadow: 0 0 0 3px rgba(240,185,11,0.08);
 }
-.ex-input::placeholder { color: #333; }
+.ex-input::placeholder { color: var(--ex-fg-dim); }
 
-/* Btn */
+/* =========================================
+   BUTTONS
+   ========================================= */
 .btn-primary {
   background-color: #f0b90b;
   color: #000;
@@ -156,19 +290,23 @@ body {
   border-color: rgba(240,185,11,0.6);
 }
 
-/* Premium divider */
+/* =========================================
+   SECTION DIVIDER
+   ========================================= */
 .section-divider {
   border: none;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #1e1e1e 20%, #1e1e1e 80%, transparent);
+  background: linear-gradient(90deg, transparent, var(--ex-border) 20%, var(--ex-border) 80%, transparent);
 }
 
-/* Stat card */
+/* =========================================
+   STAT CARD
+   ========================================= */
 .stat-card {
-  background: #0d0d0d;
-  border: 1px solid #1a1a1a;
+  background: var(--ex-card);
+  border: 1px solid var(--ex-border);
   border-radius: 12px;
   padding: 20px;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, background-color 0.2s;
 }
-.stat-card:hover { border-color: #2a2a2a; }
+.stat-card:hover { border-color: var(--ex-fg-dim); }

@@ -107,7 +107,7 @@ function PanelBody({ panel, onSend, onReplyChange, onClose, onToggleStealth }:
             <div className={`max-w-[78%] rounded-xl px-2.5 py-1.5 text-[11px] leading-relaxed break-words ${
               msg.sender === "admin"
                 ? "bg-blue-600/15 border border-blue-500/15 text-blue-100 rounded-tr-sm"
-                : "bg-[#111] border border-white/5 text-gray-200 rounded-tl-sm"
+                : "bg-ex-card2 border border-white/5 text-gray-200 rounded-tl-sm"
             }`}>
               {msg.content}
               <div className="text-[9px] opacity-40 mt-0.5">
@@ -394,7 +394,7 @@ export default function SupportPanels() {
     {visible.length > 0 && (
     <div className="fixed bottom-0 right-4 z-[200] flex items-end gap-2">
       {panels.length > 5 && (
-        <div className="self-end mb-1 px-2 py-1 text-[10px] text-gray-500 bg-[#111] border border-[#1e1e1e] rounded-lg">
+        <div className="self-end mb-1 px-2 py-1 text-[10px] text-gray-500 bg-ex-card2 border border-ex-border rounded-lg">
           +{panels.length - 5} more
         </div>
       )}
@@ -419,7 +419,7 @@ export default function SupportPanels() {
                   ? "bg-[#1a150a]"
                   : panel.chat.status === "active"
                   ? "bg-[#0a1a0e]"
-                  : "bg-[#111]"
+                  : "bg-ex-card2"
               }`}
               onClick={() => toggleMinimize(panel.id)}
             >

@@ -11,29 +11,29 @@ const EFFECTIVE_DATE = "November 24, 2026";
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen" style={{ background: "#080808" }}>
+    <div className="min-h-screen" style={{ background: "var(--ex-bg)" }}>
       <div style={{ maxWidth: "760px", margin: "0 auto", padding: "56px 20px 80px" }}>
 
         {/* Header */}
         <div style={{ marginBottom: "48px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "20px" }}>
-            <span style={{ fontWeight: 900, fontSize: "22px", color: "#fff", letterSpacing: "-0.03em" }}>
+            <span style={{ fontWeight: 900, fontSize: "22px", color: "var(--ex-fg)", letterSpacing: "-0.03em" }}>
               GROX<span style={{ color: "#f0b90b" }}>change</span>
             </span>
           </div>
-          <h1 style={{ fontSize: "36px", fontWeight: 900, color: "#fff", letterSpacing: "-0.03em", marginBottom: "12px" }}>
+          <h1 style={{ fontSize: "36px", fontWeight: 900, color: "var(--ex-fg)", letterSpacing: "-0.03em", marginBottom: "12px" }}>
             Terms of Service
           </h1>
-          <div style={{ display: "flex", gap: "24px", fontSize: "13px", color: "#555" }}>
+          <div style={{ display: "flex", gap: "24px", fontSize: "13px", color: "var(--ex-fg-muted)" }}>
             <span>Effective: {EFFECTIVE_DATE}</span>
             <span>Last updated: {LAST_UPDATED}</span>
           </div>
         </div>
 
-        <div style={{ color: "#999", lineHeight: 1.8, fontSize: "14px" }}>
+        <div style={{ color: "var(--ex-fg-secondary)", lineHeight: 1.8, fontSize: "14px" }}>
 
           {/* Intro */}
-          <p style={{ marginBottom: "32px", color: "#bbb" }}>
+          <p style={{ marginBottom: "32px", color: "var(--ex-fg-secondary)" }}>
             Please read these Terms of Service (&quot;Terms&quot;) carefully before using the GROXchange platform,
             website, mobile applications, or any associated services (collectively, the &quot;Service&quot;)
             operated by GROXchange (&quot;Company,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;).
@@ -92,12 +92,12 @@ export default function TermsPage() {
               in return. By participating in the Campaign, you acknowledge and agree to the following:
             </p>
             <ul>
-              <li><strong style={{ color: "#ddd" }}>Staking Requirement:</strong> Participation requires a stake of 500 USDT (or such other amount as we may specify from time to time). The staked amount is locked for the duration of the Campaign period.</li>
-              <li><strong style={{ color: "#ddd" }}>Loan Disbursement:</strong> Upon successful KYC approval and staking confirmation, you may become eligible to receive a loan disbursement of up to $50,000 USDT, subject to availability and campaign conditions.</li>
-              <li><strong style={{ color: "#ddd" }}>Activation Fee:</strong> An activation fee may be required prior to loan disbursement. This fee covers administrative processing and is non-refundable if you withdraw your application after payment.</li>
-              <li><strong style={{ color: "#ddd" }}>No Guarantee:</strong> Participation in the Campaign does not guarantee loan approval or disbursement. We reserve the right to modify, pause, or terminate the Campaign at any time without prior notice.</li>
-              <li><strong style={{ color: "#ddd" }}>Repayment:</strong> Loans disbursed under the Campaign are subject to repayment terms communicated at disbursement. Failure to repay may result in forfeiture of your staked collateral and other remedies available to us.</li>
-              <li><strong style={{ color: "#ddd" }}>Staking Risks:</strong> Cryptocurrency values are highly volatile. The value of staked assets may decrease significantly. You accept all market risk associated with your staked assets.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>Staking Requirement:</strong> Participation requires a stake of 500 USDT (or such other amount as we may specify from time to time). The staked amount is locked for the duration of the Campaign period.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>Loan Disbursement:</strong> Upon successful KYC approval and staking confirmation, you may become eligible to receive a loan disbursement of up to $50,000 USDT, subject to availability and campaign conditions.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>Activation Fee:</strong> An activation fee may be required prior to loan disbursement. This fee covers administrative processing and is non-refundable if you withdraw your application after payment.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>No Guarantee:</strong> Participation in the Campaign does not guarantee loan approval or disbursement. We reserve the right to modify, pause, or terminate the Campaign at any time without prior notice.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>Repayment:</strong> Loans disbursed under the Campaign are subject to repayment terms communicated at disbursement. Failure to repay may result in forfeiture of your staked collateral and other remedies available to us.</li>
+              <li><strong style={{ color: "var(--ex-fg)" }}>Staking Risks:</strong> Cryptocurrency values are highly volatile. The value of staked assets may decrease significantly. You accept all market risk associated with your staked assets.</li>
             </ul>
           </Section>
 
@@ -274,11 +274,11 @@ export default function TermsPage() {
         </div>
 
         {/* Footer nav */}
-        <div style={{ marginTop: "56px", paddingTop: "32px", borderTop: "1px solid #1a1a1a", display: "flex", gap: "24px", flexWrap: "wrap" }}>
+        <div style={{ marginTop: "56px", paddingTop: "32px", borderTop: "1px solid var(--ex-border)", display: "flex", gap: "24px", flexWrap: "wrap" }}>
           <Link href="/privacy" style={{ fontSize: "13px", color: "#f0b90b", textDecoration: "none" }}>
             Privacy Policy
           </Link>
-          <Link href="/" style={{ fontSize: "13px", color: "#555", textDecoration: "none" }}>
+          <Link href="/" style={{ fontSize: "13px", color: "var(--ex-fg-muted)", textDecoration: "none" }}>
             Back to Home
           </Link>
         </div>
@@ -290,7 +290,7 @@ export default function TermsPage() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: "40px" }}>
-      <h2 style={{ fontSize: "16px", fontWeight: 700, color: "#ddd", marginBottom: "16px", letterSpacing: "-0.01em" }}>
+      <h2 style={{ fontSize: "16px", fontWeight: 700, color: "var(--ex-fg)", marginBottom: "16px", letterSpacing: "-0.01em" }}>
         {title}
       </h2>
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>

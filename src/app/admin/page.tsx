@@ -12,10 +12,11 @@ import {
 import { toast } from "sonner";
 import SupportPanels from "@/components/SupportPanels";
 
-type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "deposits" | "support";
+type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support";
 
 interface AdminUser {
   id: string;
+  uid: number | null;
   fullName: string;
   email: string;
   phone: string;
@@ -147,6 +148,24 @@ interface AdminTransaction {
   txHash?: string;
 }
 
+interface AdminTransfer {
+  id: string;
+  asset: string;
+  amount: number;
+  status: string;
+  note: string | null;
+  createdAt: string;
+  sender: { id: string; fullName: string; email: string; uid: number | null };
+  recipient: { id: string; fullName: string; email: string; uid: number | null };
+}
+
+interface TransferStats {
+  count: number;
+  totalVolume: number;
+  uniqueSenders: number;
+  assetBreakdown: Record<string, number>;
+}
+
 interface AdminStats {
   totalUsers: number;
   kycApproved: number;
@@ -232,15 +251,17 @@ function StatCard({ icon: Icon, label, value, color, sub }: {
 
 function TxTypeBadge({ type }: { type: string }) {
   const map: Record<string, string> = {
-    deposit:        "text-ex-green",
-    withdrawal:     "text-ex-red",
-    stake:          "text-blue-400",
-    unstake:        "text-orange-400",
-    reward:         "text-ex-yellow",
-    loan_repayment: "text-purple-400",
+    deposit:        "text-ex-green  bg-ex-green/10  border-ex-green/20",
+    withdrawal:     "text-ex-red    bg-ex-red/10    border-ex-red/20",
+    stake:          "text-blue-400  bg-blue-400/10  border-blue-400/20",
+    unstake:        "text-orange-400 bg-orange-400/10 border-orange-400/20",
+    reward:         "text-ex-yellow bg-ex-yellow/10 border-ex-yellow/20",
+    loan_repayment: "text-purple-400 bg-purple-400/10 border-purple-400/20",
+    transfer_out:   "text-orange-300 bg-orange-300/10 border-orange-300/20",
+    transfer_in:    "text-teal-400  bg-teal-400/10  border-teal-400/20",
   };
   return (
-    <span className={`text-xs font-bold ${map[type] || "text-gray-400"}`}>
+    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${map[type] || "text-gray-400 bg-gray-800 border-gray-700"}`}>
       {type.replace(/_/g, " ")}
     </span>
   );
@@ -270,6 +291,12 @@ export default function AdminPage() {
   const [editingWdFees, setEditingWdFees] = useState(false);
   const [wdFeesForm, setWdFeesForm] = useState({ trc20: "1", bsc: "1" });
   const [transactions, setTransactions] = useState<AdminTransaction[]>([]);
+  const [transfers, setTransfers]       = useState<AdminTransfer[]>([]);
+  const [transferStats, setTransferStats] = useState<TransferStats | null>(null);
+  const [transferMigrationPending, setTransferMigrationPending] = useState(false);
+  const [transferSearch, setTransferSearch] = useState("");
+  const [transferAssetFilter, setTransferAssetFilter] = useState("all");
+  const [loadingTransfers, setLoadingTransfers] = useState(false);
   const [campaign, setCampaign]     = useState<CampaignData | null>(null);
   const [exchangeWallet, setExchangeWallet] = useState<string | null>(null);
 
@@ -389,6 +416,19 @@ export default function AdminPage() {
     } finally { setLoadingTx(false); }
   }, []);
 
+  const fetchTransfers = useCallback(async () => {
+    setLoadingTransfers(true);
+    try {
+      const r = await fetch("/api/admin/transfers");
+      if (r.ok) {
+        const d = await r.json();
+        if (d.error === "migration_pending") { setTransferMigrationPending(true); return; }
+        setTransfers(d.transfers ?? []);
+        setTransferStats(d.stats ?? null);
+      }
+    } finally { setLoadingTransfers(false); }
+  }, []);
+
   const fetchDeposits = useCallback(async () => {
     setLoadingDeposits(true);
     try {
@@ -487,6 +527,7 @@ export default function AdminPage() {
     if (tab === "kyc" && kycPendingList.length === 0 && kycCompletedList.length === 0) fetchKyc();
     if (tab === "campaign" && !campaign)             fetchCampaign();
     if (tab === "transactions" && transactions.length === 0) fetchTransactions();
+    if (tab === "transfers" && transfers.length === 0 && !transferMigrationPending) fetchTransfers();
     if (tab === "deposits" && !depositStats) { fetchDeposits(); fetchBalances(); }
     if (tab === "support") fetchSupport();
   }, [tab]);
@@ -504,6 +545,7 @@ export default function AdminPage() {
     if (tab === "kyc")          fetchKyc();
     if (tab === "campaign")     fetchCampaign();
     if (tab === "transactions") fetchTransactions();
+    if (tab === "transfers")    fetchTransfers();
     if (tab === "deposits")     fetchDeposits();
     if (tab === "support")      fetchSupport();
   };
@@ -642,6 +684,7 @@ export default function AdminPage() {
     { id: "deposits",     label: "Deposits",     icon: CreditCard,    badge: depositStats?.totalDeposits },
     { id: "withdrawals",  label: "Withdrawals",  icon: ArrowUpRight,  badge: pendingWdCount },
     { id: "transactions", label: "Transactions", icon: Activity },
+    { id: "transfers",    label: "Transfers",    icon: Send,          badge: transferStats?.count },
     { id: "support",      label: "Support",      icon: Headset,       badge: supportPending.length },
   ];
 
@@ -889,6 +932,7 @@ export default function AdminPage() {
                               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
                                 {[
                                   { label: "Full ID",          value: u.id },
+                                  { label: "UID",              value: u.uid ? `#${u.uid}` : "Pending" },
                                   { label: "Phone",            value: u.phone || "-" },
                                   { label: "Queue Position",   value: `#${u.queuePosition}` },
                                   { label: "TRC20 Address",    value: u.depositAddress ?? "Not assigned" },
@@ -954,10 +998,10 @@ export default function AdminPage() {
                           <a href={k.kycDetail.selfieUrl} target="_blank" rel="noreferrer" className="shrink-0">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={k.kycDetail.selfieUrl} alt="Selfie"
-                              className="w-12 h-12 rounded-xl object-cover border border-[#1e1e1e] hover:border-[#f0b90b]/50 transition-colors" />
+                              className="w-12 h-12 rounded-xl object-cover border border-ex-border hover:border-[#f0b90b]/50 transition-colors" />
                           </a>
                         ) : (
-                          <div className="w-12 h-12 shrink-0 rounded-xl bg-[#131313] border border-[#1e1e1e] flex items-center justify-center">
+                          <div className="w-12 h-12 shrink-0 rounded-xl bg-ex-card2 border border-ex-border flex items-center justify-center">
                             <span className="text-[9px] text-gray-700 font-semibold text-center leading-tight">NO<br/>PHOTO</span>
                           </div>
                         )}
@@ -977,7 +1021,7 @@ export default function AdminPage() {
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             onClick={() => setExpandedKyc(expandedKyc === k.userId ? null : k.userId)}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-[#1e1e1e] text-gray-300 text-xs rounded-lg hover:bg-[#2a2a2a] border border-[#2a2a2a] transition-colors">
+                            className="flex items-center gap-1 px-3 py-1.5 bg-ex-border text-gray-300 text-xs rounded-lg hover:bg-[#2a2a2a] border border-[#2a2a2a] transition-colors">
                             {expandedKyc === k.userId ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                             Details
                           </button>
@@ -1000,7 +1044,7 @@ export default function AdminPage() {
 
                       {/* Expanded detail panel */}
                       {expandedKyc === k.userId && k.kycDetail && (
-                        <div className="border-t border-[#1e1e1e] p-4 bg-[#0d0d0d]">
+                        <div className="border-t border-ex-border p-4 bg-ex-card">
                           {/* Documents row */}
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                             {[
@@ -1024,7 +1068,7 @@ export default function AdminPage() {
                                     </div>
                                   </a>
                                 ) : (
-                                  <div className="h-24 rounded-lg bg-[#131313] border border-[#1e1e1e] flex items-center justify-center">
+                                  <div className="h-24 rounded-lg bg-ex-card2 border border-ex-border flex items-center justify-center">
                                     <span className="text-[10px] text-gray-700 font-semibold">Not uploaded</span>
                                   </div>
                                 )}
@@ -1909,6 +1953,8 @@ export default function AdminPage() {
                 <option value="unstake">Unstake</option>
                 <option value="reward">Reward / Loan</option>
                 <option value="loan_repayment">Loan Repayment</option>
+                <option value="transfer_in">Transfer In</option>
+                <option value="transfer_out">Transfer Out</option>
               </select>
               <div className="text-xs text-gray-500 flex items-center">
                 {filteredTx.length} of {transactions.length} transactions
@@ -1958,6 +2004,135 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TRANSFERS ────────────────────────────────────────────────────── */}
+        {tab === "transfers" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-2">
+                <Send className="w-5 h-5 text-teal-400" />
+                <h2 className="text-lg font-black">Internal Transfers</h2>
+              </div>
+              <button onClick={fetchTransfers} className="ex-btn-ghost flex items-center gap-2 text-sm h-8 px-3">
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingTransfers ? "animate-spin" : ""}`} />
+                Refresh
+              </button>
+            </div>
+
+            {transferMigrationPending ? (
+              <div className="bg-ex-card border border-ex-yellow/30 rounded-2xl p-6 text-center space-y-2">
+                <AlertCircle className="w-8 h-8 mx-auto text-ex-yellow" />
+                <p className="font-bold text-ex-yellow">Migration Pending</p>
+                <p className="text-sm text-gray-400">The <code className="bg-black/40 px-1 rounded">internal_transfers</code> table does not exist yet. Run the SQL migration in Supabase to enable this feature.</p>
+              </div>
+            ) : (
+              <>
+                {/* Stats cards */}
+                {transferStats && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {[
+                      { label: "Total Transfers", value: transferStats.count, color: "text-teal-400" },
+                      { label: "Total Volume",    value: `$${transferStats.totalVolume.toLocaleString(undefined, { maximumFractionDigits: 2 })}`, color: "text-ex-green" },
+                      { label: "Unique Senders",  value: transferStats.uniqueSenders, color: "text-blue-400" },
+                      { label: "Top Asset",       value: Object.entries(transferStats.assetBreakdown).sort((a,b) => b[1]-a[1])[0]?.[0] ?? "-", color: "text-ex-yellow" },
+                    ].map(s => (
+                      <div key={s.label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
+                        <div className="text-xs text-gray-500 mb-1">{s.label}</div>
+                        <div className={`text-xl font-black ${s.color}`}>{s.value}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Filters */}
+                <div className="flex flex-wrap gap-3 items-center">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
+                    <input className="ex-input pl-9 h-9 text-sm w-full" placeholder="Search user, email..."
+                      value={transferSearch} onChange={e => setTransferSearch(e.target.value)} />
+                  </div>
+                  <select className="ex-input h-9 text-sm w-auto" value={transferAssetFilter}
+                    onChange={e => setTransferAssetFilter(e.target.value)}>
+                    <option value="all">All Assets</option>
+                    {Array.from(new Set(transfers.map(t => t.asset))).map(a => (
+                      <option key={a} value={a}>{a}</option>
+                    ))}
+                  </select>
+                  <div className="text-xs text-gray-500">
+                    {transfers.filter(t => {
+                      const q = transferSearch.toLowerCase();
+                      const matchSearch = !q || t.sender.fullName.toLowerCase().includes(q) || t.sender.email.toLowerCase().includes(q) || t.recipient.fullName.toLowerCase().includes(q) || t.recipient.email.toLowerCase().includes(q);
+                      const matchAsset = transferAssetFilter === "all" || t.asset === transferAssetFilter;
+                      return matchSearch && matchAsset;
+                    }).length} of {transfers.length} transfers
+                  </div>
+                </div>
+
+                {/* Table */}
+                {loadingTransfers ? (
+                  <div className="text-center py-12 text-gray-400"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2" /></div>
+                ) : transfers.length === 0 ? (
+                  <div className="text-center py-12 text-gray-500 bg-ex-card border border-ex-border rounded-2xl">
+                    <Send className="w-10 h-10 mx-auto mb-2 text-gray-700" />
+                    No internal transfers yet
+                  </div>
+                ) : (
+                  <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+                    <table className="w-full exchange-table">
+                      <thead>
+                        <tr>
+                          <th className="text-left">Sender</th>
+                          <th className="text-left">Recipient</th>
+                          <th className="text-left">Asset</th>
+                          <th className="text-right">Amount</th>
+                          <th className="text-left">Status</th>
+                          <th className="text-left">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {transfers.filter(t => {
+                          const q = transferSearch.toLowerCase();
+                          const matchSearch = !q || t.sender.fullName.toLowerCase().includes(q) || t.sender.email.toLowerCase().includes(q) || t.recipient.fullName.toLowerCase().includes(q) || t.recipient.email.toLowerCase().includes(q);
+                          const matchAsset = transferAssetFilter === "all" || t.asset === transferAssetFilter;
+                          return matchSearch && matchAsset;
+                        }).map(t => (
+                          <tr key={t.id}>
+                            <td>
+                              <div className="font-semibold text-sm">{t.sender.fullName}</div>
+                              <div className="text-xs text-gray-500">{t.sender.email}</div>
+                              {t.sender.uid && <div className="text-xs text-gray-600 font-mono">UID #{t.sender.uid}</div>}
+                            </td>
+                            <td>
+                              <div className="font-semibold text-sm">{t.recipient.fullName}</div>
+                              <div className="text-xs text-gray-500">{t.recipient.email}</div>
+                              {t.recipient.uid && <div className="text-xs text-gray-600 font-mono">UID #{t.recipient.uid}</div>}
+                            </td>
+                            <td>
+                              <span className="text-xs font-bold bg-ex-bg px-2 py-0.5 rounded-full border border-ex-border">{t.asset}</span>
+                            </td>
+                            <td className="text-right font-mono font-bold text-teal-400">
+                              {t.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })}
+                            </td>
+                            <td>
+                              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
+                                t.status === "completed" ? "text-ex-green bg-ex-green/10 border-ex-green/20" :
+                                t.status === "failed"    ? "text-ex-red bg-ex-red/10 border-ex-red/20" :
+                                "text-ex-yellow bg-ex-yellow/10 border-ex-yellow/20"
+                              }`}>{t.status}</span>
+                            </td>
+                            <td className="text-xs text-gray-400">
+                              {new Date(t.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -2112,7 +2287,7 @@ export default function AdminPage() {
                           <td className="p-3">
                             <button
                               onClick={() => openHistoryModal(chat)}
-                              className="text-xs text-gray-400 hover:text-white px-2.5 py-1 border border-[#1e1e1e] rounded-lg hover:border-gray-500 transition-colors"
+                              className="text-xs text-gray-400 hover:text-white px-2.5 py-1 border border-ex-border rounded-lg hover:border-gray-500 transition-colors"
                             >
                               View
                             </button>
@@ -2187,7 +2362,7 @@ export default function AdminPage() {
                 <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                   msg.sender === "admin"
                     ? "bg-blue-600/10 border border-blue-500/15 text-blue-100 rounded-tr-sm"
-                    : "bg-[#111] border border-[#1e1e1e] text-gray-200 rounded-tl-sm"
+                    : "bg-ex-card2 border border-ex-border text-gray-200 rounded-tl-sm"
                 }`}>
                   {msg.sender === "admin" && (
                     <div className="text-[10px] text-blue-400/60 mb-0.5">{historyModal.chat.agentName ?? "Agent"}</div>
@@ -2204,7 +2379,7 @@ export default function AdminPage() {
             <span className="text-xs text-gray-600">{historyModal.messages.length} messages</span>
             <button
               onClick={() => setHistoryModal(null)}
-              className="text-xs text-gray-400 hover:text-white px-3 py-1.5 border border-[#1e1e1e] rounded-lg hover:border-gray-500 transition-colors"
+              className="text-xs text-gray-400 hover:text-white px-3 py-1.5 border border-ex-border rounded-lg hover:border-gray-500 transition-colors"
             >
               Close
             </button>

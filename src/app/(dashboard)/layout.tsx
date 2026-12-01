@@ -131,7 +131,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
 
       {/* Mobile bottom nav */}
-      <nav aria-label="Dashboard navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#080808]/95 backdrop-blur-md border-t border-[#1e1e1e] flex">
+      <nav aria-label="Dashboard navigation" className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md flex" style={{ background: "var(--nav-bg-scrolled)", borderTop: "1px solid var(--ex-border)" }}>
         {BOTTOM_NAV.map(item => (
           <Link key={item.href} href={item.href}
             className={cn(

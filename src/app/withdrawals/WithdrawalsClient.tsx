@@ -72,7 +72,7 @@ export default function WithdrawalsClient() {
   });
 
   return (
-    <div style={{ background: "#080808", minHeight: "100vh", color: "#e5e5e5" }}>
+    <div style={{ background: "var(--ex-bg)", minHeight: "100vh", color: "var(--ex-fg)" }}>
 
       {/* Demo banner */}
       {/* <div style={{
@@ -98,7 +98,7 @@ export default function WithdrawalsClient() {
             }}>
               <TrendingUp size={18} color="#f0b90b" />
             </div>
-            <h1 style={{ fontSize: "22px", fontWeight: 700, color: "#fff", margin: 0, letterSpacing: "-0.02em" }}>
+            <h1 style={{ fontSize: "22px", fontWeight: 700, color: "var(--ex-fg)", margin: 0, letterSpacing: "-0.02em" }}>
               Campaign
             </h1>
             <span style={{
@@ -110,7 +110,7 @@ export default function WithdrawalsClient() {
               ENDED
             </span>
           </div>
-          <p style={{ color: "#666", fontSize: "13px", margin: "0 0 20px", lineHeight: 1.5 }}>
+          <p style={{ color: "var(--ex-fg-muted)", fontSize: "13px", margin: "0 0 20px", lineHeight: 1.5 }}>
             Verified TRC20 USDT disbursements · Every entry independently verifiable on TRONSCAN
           </p>
 
@@ -133,7 +133,7 @@ export default function WithdrawalsClient() {
                 <p style={{ margin: "0 0 4px", fontSize: "13px", fontWeight: 600, color: "#e5c76b", letterSpacing: "-0.01em" }}>
                   October 2026 Loan Campaign: Disbursement Records
                 </p>
-                <p style={{ margin: 0, fontSize: "12px", color: "#555", lineHeight: 1.6 }}>
+                <p style={{ margin: 0, fontSize: "12px", color: "var(--ex-fg-muted)", lineHeight: 1.6 }}>
                   The October 2026 staking campaign concluded successfully. The disbursements listed below represent the $50,000 USDT loan payouts made to all verified participants. Each transaction was processed on-chain via the TRON network and can be independently verified on TRONSCAN.
                 </p>
               </div>
@@ -150,20 +150,20 @@ export default function WithdrawalsClient() {
               { label: "Days Covered", value: data.days.length.toString(), icon: <Calendar size={14} color="#f0b90b" /> },
             ].map((s) => (
               <div key={s.label} style={{
-                background: "#0f0f0f",
-                border: "1px solid #1f1f1f",
+                background: "var(--ex-card)",
+                border: "1px solid var(--ex-border)",
                 borderRadius: "12px",
                 padding: "18px 20px",
               }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "10px" }}>
                   {s.icon}
-                  <span style={{ color: "#555", fontSize: "11px", fontWeight: 500, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                  <span style={{ color: "var(--ex-fg-muted)", fontSize: "11px", fontWeight: 500, letterSpacing: "0.06em", textTransform: "uppercase" }}>
                     {s.label}
                   </span>
                 </div>
                 <span style={{
                   fontSize: "24px", fontWeight: 700, letterSpacing: "-0.03em",
-                  color: s.accent ? "#f0b90b" : "#fff",
+                  color: s.accent ? "#f0b90b" : "var(--ex-fg)",
                 }}>
                   {s.value}
                 </span>
@@ -174,9 +174,9 @@ export default function WithdrawalsClient() {
 
         {/* Loading */}
         {loading && (
-          <div style={{ textAlign: "center", padding: "80px 0", color: "#333" }}>
+          <div style={{ textAlign: "center", padding: "80px 0", color: "var(--ex-fg-secondary)" }}>
             <div style={{
-              width: "32px", height: "32px", border: "2px solid #1f1f1f",
+              width: "32px", height: "32px", border: "2px solid var(--ex-border)",
               borderTopColor: "#f0b90b", borderRadius: "50%",
               margin: "0 auto 16px",
               animation: "spin 0.8s linear infinite",
@@ -194,7 +194,7 @@ export default function WithdrawalsClient() {
             <div style={{
               display: "flex", alignItems: "center", gap: "10px",
               marginBottom: "10px", paddingBottom: "10px",
-              borderBottom: "1px solid #141414",
+              borderBottom: "1px solid var(--ex-border)",
             }}>
               <span style={{
                 fontSize: "12px", fontWeight: 600, color: "#f0b90b",
@@ -203,18 +203,18 @@ export default function WithdrawalsClient() {
               }}>
                 {formatDate(day.date)}
               </span>
-              <span style={{ color: "#333", fontSize: "12px" }}>·</span>
-              <span style={{ color: "#444", fontSize: "12px" }}>{day.txns.length} transactions</span>
-              <div style={{ flex: 1, height: "1px", background: "#141414" }} />
-              <span style={{ color: "#333", fontSize: "12px", fontFamily: "monospace" }}>
+              <span style={{ color: "var(--ex-fg-muted)", fontSize: "12px" }}>·</span>
+              <span style={{ color: "var(--ex-fg-muted)", fontSize: "12px" }}>{day.txns.length} transactions</span>
+              <div style={{ flex: 1, height: "1px", background: "var(--ex-border)" }} />
+              <span style={{ color: "var(--ex-fg-muted)", fontSize: "12px", fontFamily: "monospace" }}>
                 {(day.txns.reduce((s, t) => s + t.amountRaw, 0) / 1_000_000).toLocaleString()} USDT
               </span>
             </div>
 
             {/* Table */}
             <div style={{
-              background: "#0a0a0a",
-              border: "1px solid #1a1a1a",
+              background: "var(--ex-card2)",
+              border: "1px solid var(--ex-border)",
               borderRadius: "12px",
               overflow: "hidden",
             }}>
@@ -224,12 +224,12 @@ export default function WithdrawalsClient() {
                 gridTemplateColumns: "160px 1fr 1fr 130px 90px 100px",
                 gap: "0",
                 padding: "10px 20px",
-                borderBottom: "1px solid #141414",
-                background: "#0d0d0d",
+                borderBottom: "1px solid var(--ex-border)",
+                background: "var(--ex-card)",
               }}>
                 {["Time (UTC)", "TX Hash", "From → To", "Amount", "Block", "Status"].map((h) => (
                   <span key={h} style={{
-                    fontSize: "10px", fontWeight: 600, color: "#3a3a3a",
+                    fontSize: "10px", fontWeight: 600, color: "var(--ex-fg-dim)",
                     letterSpacing: "0.08em", textTransform: "uppercase",
                   }}>
                     {h}
@@ -246,15 +246,15 @@ export default function WithdrawalsClient() {
                     gridTemplateColumns: "160px 1fr 1fr 130px 90px 100px",
                     gap: "0",
                     padding: "13px 20px",
-                    borderBottom: i < day.txns.length - 1 ? "1px solid #111" : "none",
+                    borderBottom: i < day.txns.length - 1 ? "1px solid var(--ex-border)" : "none",
                     transition: "background 0.1s",
                   }}
-                  onMouseEnter={e => (e.currentTarget.style.background = "#0f0f0f")}
+                  onMouseEnter={e => (e.currentTarget.style.background = "var(--item-hover-bg)")}
                   onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                 >
                   {/* Time */}
                   <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
-                    <span style={{ fontSize: "12px", color: "#aaa", fontFamily: "monospace" }}>
+                    <span style={{ fontSize: "12px", color: "var(--ex-fg-secondary)", fontFamily: "monospace" }}>
                       {formatTime(tx.timestamp)}
                     </span>
                   </div>
@@ -266,11 +266,11 @@ export default function WithdrawalsClient() {
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
-                        fontFamily: "monospace", fontSize: "12px", color: "#e5e5e5",
+                        fontFamily: "monospace", fontSize: "12px", color: "var(--ex-fg)",
                         textDecoration: "none", display: "flex", alignItems: "center", gap: "5px",
                       }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#fff")}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#e5e5e5")}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg)")}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg)")}
                     >
                       {shortHash(tx.txHash)}
                       <ExternalLink size={10} color="#444" />
@@ -283,20 +283,20 @@ export default function WithdrawalsClient() {
                       href={`https://tronscan.org/#/address/${tx.fromFull}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ fontFamily: "monospace", fontSize: "11px", color: "#777", textDecoration: "none" }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#aaa")}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#777")}
+                      style={{ fontFamily: "monospace", fontSize: "11px", color: "var(--ex-fg-muted)", textDecoration: "none" }}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)")}
                     >
                       {tx.from}
                     </a>
-                    <span style={{ color: "#2a2a2a", fontSize: "11px" }}>→</span>
+                    <span style={{ color: "var(--ex-fg-dim)", fontSize: "11px" }}>→</span>
                     <a
                       href={`https://tronscan.org/#/address/${tx.toFull}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ fontFamily: "monospace", fontSize: "11px", color: "#777", textDecoration: "none" }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#aaa")}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#777")}
+                      style={{ fontFamily: "monospace", fontSize: "11px", color: "var(--ex-fg-muted)", textDecoration: "none" }}
+                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)")}
                     >
                       {tx.to}
                     </a>
@@ -312,7 +312,7 @@ export default function WithdrawalsClient() {
 
                   {/* Block */}
                   <div style={{ display: "flex", alignItems: "center" }}>
-                    <span style={{ fontSize: "11px", color: "#333", fontFamily: "monospace" }}>
+                    <span style={{ fontSize: "11px", color: "var(--ex-fg-secondary)", fontFamily: "monospace" }}>
                       #{tx.block?.toLocaleString() ?? "-"}
                     </span>
                   </div>
@@ -339,24 +339,24 @@ export default function WithdrawalsClient() {
         {data && data.days.length === 0 && (
           <div style={{
             textAlign: "center", padding: "80px 0",
-            border: "1px solid #141414", borderRadius: "12px",
-            color: "#333", fontSize: "13px",
+            border: "1px solid var(--ex-border)", borderRadius: "12px",
+            color: "var(--ex-fg-secondary)", fontSize: "13px",
           }}>
             No transactions found.
           </div>
         )}
 
         {/* Footer */}
-        <div style={{ textAlign: "center", marginTop: "40px", paddingTop: "20px", borderTop: "1px solid #111" }}>
-          <p style={{ color: "#2a2a2a", fontSize: "11px", letterSpacing: "0.04em" }}>
+        <div style={{ textAlign: "center", marginTop: "40px", paddingTop: "20px", borderTop: "1px solid var(--ex-border)" }}>
+          <p style={{ color: "var(--ex-fg-dim)", fontSize: "11px", letterSpacing: "0.04em" }}>
             ALL TRANSACTIONS INDEPENDENTLY VERIFIABLE ON{" "}
             <a
               href="https://tronscan.org"
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: "#3a3a3a", textDecoration: "none" }}
-              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#555")}
-              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "#3a3a3a")}
+              style={{ color: "var(--ex-fg-muted)", textDecoration: "none" }}
+              onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)")}
+              onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)")}
             >
               TRONSCAN.ORG
             </a>

@@ -9,10 +9,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        "ex-bg":     "#070707",
-        "ex-card":   "#0d0d0d",
-        "ex-card2":  "#131313",
-        "ex-border": "#1e1e1e",
+        "ex-bg":     "var(--ex-bg)",
+        "ex-card":   "var(--ex-card)",
+        "ex-card2":  "var(--ex-card2)",
+        "ex-border": "var(--ex-border)",
         "ex-yellow": "#f0b90b",
         "ex-green":  "#0ecb81",
         "ex-red":    "#f6465d",

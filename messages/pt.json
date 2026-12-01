@@ -622,7 +622,13 @@
     "faq9_a": "Após 31 de dezembro, os $50.000 aparecem no seu saldo disponível. Vá para Carteira → Sacar, insira seu endereço de carteira TRON e envie uma solicitação de saque. Taxa de rede padrão de 1 USDT se aplica.",
     "faq10_q": "O que é USDT TRC20? Posso enviar ERC20?",
     "faq10_a": "USDT TRC20 é Tether na blockchain TRON. Você DEVE usar TRC20. Enviar ERC20 ou BEP20 resultará em perda permanente de fundos. Sempre verifique a rede antes de enviar.",
-    "per_eligible_user": "Por usuário elegível"
+    "per_eligible_user": "Por usuário elegível",
+    "hero_title_rich": "Obtenha <amount>$50,000</amount> USDT<br></br>Empréstimo Sem Juros",
+    "hero_desc": "Faça stake de apenas 500 USDT, complete o KYC e receba um empréstimo de $50,000 USDT em 31 de dezembro de 2026. Negocie livremente ou saque. Zero juros.",
+    "staked_active_sub": "Em stake e ativo",
+    "interest_free_sub": "Sem juros, 10 anos",
+    "available_label": "Disponível:",
+    "current_label": "Atual:"
   },
   "loan": {
     "title": "Meu Empréstimo",

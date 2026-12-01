@@ -53,7 +53,7 @@ function UploadBtn({
             <button
               type="button"
               onClick={e => { e.stopPropagation(); onChange(null); }}
-              className="w-6 h-6 rounded-full bg-[#1e1e1e] flex items-center justify-center"
+              className="w-6 h-6 rounded-full bg-ex-border flex items-center justify-center"
             >
               <X className="w-3 h-3 text-gray-400" />
             </button>
@@ -183,14 +183,14 @@ export default function KycMobilePage() {
 
   // ── Validating ──────────────────────────────────────────────────────────────
   if (validating) return (
-    <div className="min-h-screen bg-[#080808] flex items-center justify-center">
+    <div className="min-h-screen bg-ex-bg flex items-center justify-center">
       <Loader2 className="w-8 h-8 text-[#f0b90b] animate-spin" />
     </div>
   );
 
   // ── Expired / invalid ───────────────────────────────────────────────────────
   if (expired) return (
-    <div className="min-h-screen bg-[#080808] flex flex-col items-center justify-center p-6 text-center">
+    <div className="min-h-screen bg-ex-bg flex flex-col items-center justify-center p-6 text-center">
       <div className="w-16 h-16 rounded-full bg-red-500/10 border-2 border-red-500/20 flex items-center justify-center mb-4">
         <AlertCircle className="w-8 h-8 text-red-400" />
       </div>
@@ -203,7 +203,7 @@ export default function KycMobilePage() {
 
   // ── Done ────────────────────────────────────────────────────────────────────
   if (done) return (
-    <div className="min-h-screen bg-[#080808] flex flex-col items-center justify-center p-6 text-center space-y-5">
+    <div className="min-h-screen bg-ex-bg flex flex-col items-center justify-center p-6 text-center space-y-5">
       <div className="w-20 h-20 rounded-full bg-[#0ecb81]/15 border-2 border-[#0ecb81]/30 flex items-center justify-center">
         <CheckCircle className="w-10 h-10 text-[#0ecb81]" />
       </div>
@@ -213,7 +213,7 @@ export default function KycMobilePage() {
           Your documents are under review. You can close this tab and go back to your computer. The page there will update automatically.
         </p>
       </div>
-      <div className="flex items-center gap-2 bg-[#0d0d0d] border border-[#1e1e1e] rounded-xl px-4 py-3 text-xs text-gray-500">
+      <div className="flex items-center gap-2 bg-ex-card border border-ex-border rounded-xl px-4 py-3 text-xs text-gray-500">
         <Monitor className="w-4 h-4 text-[#58a6ff] shrink-0" />
         Continue on your PC or laptop
       </div>
@@ -224,7 +224,7 @@ export default function KycMobilePage() {
   const pct = Math.round(((step - 1) / STEPS.length) * 100);
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div className="min-h-screen bg-ex-bg text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
       {/* Toast */}
       {toast && (
         <div className="fixed top-4 left-4 right-4 z-50 bg-[#f6465d] text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg text-center">
@@ -244,7 +244,7 @@ export default function KycMobilePage() {
       {/* Progress bar */}
       <div className="px-4 pb-2">
         <div className="flex items-center gap-2 mb-2">
-          <div className="flex-1 h-1.5 bg-[#1e1e1e] rounded-full overflow-hidden">
+          <div className="flex-1 h-1.5 bg-ex-border rounded-full overflow-hidden">
             <div
               className="h-full bg-[#f0b90b] rounded-full transition-all duration-500"
               style={{ width: `${pct}%` }}
@@ -256,7 +256,7 @@ export default function KycMobilePage() {
         <div className="flex gap-1">
           {STEPS.map(s => (
             <div key={s.id} className={`flex-1 h-1 rounded-full transition-colors ${
-              step > s.id ? "bg-[#0ecb81]" : step === s.id ? "bg-[#f0b90b]" : "bg-[#1e1e1e]"
+              step > s.id ? "bg-[#0ecb81]" : step === s.id ? "bg-[#f0b90b]" : "bg-ex-border"
             }`} />
           ))}
         </div>
@@ -283,7 +283,7 @@ export default function KycMobilePage() {
                   placeholder={f.ph}
                   value={(form as unknown as Record<string, string>)[f.key]}
                   onChange={e => setForm(d => ({ ...d, [f.key]: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-[#111] border border-[#1e1e1e] text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
+                  className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
                 />
               </div>
             ))}
@@ -292,7 +292,7 @@ export default function KycMobilePage() {
               <select
                 value={form.nationality}
                 onChange={e => setForm(d => ({ ...d, nationality: e.target.value }))}
-                className="w-full px-4 py-3 rounded-xl bg-[#111] border border-[#1e1e1e] text-white text-sm outline-none focus:border-[#f0b90b]/50 appearance-none"
+                className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white text-sm outline-none focus:border-[#f0b90b]/50 appearance-none"
               >
                 <option value="">Select nationality</option>
                 {COUNTRIES.map(c => (
@@ -309,7 +309,7 @@ export default function KycMobilePage() {
                 placeholder="123 Main St, New York"
                 value={form.address}
                 onChange={e => setForm(d => ({ ...d, address: e.target.value }))}
-                className="w-full px-4 py-3 rounded-xl bg-[#111] border border-[#1e1e1e] text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
+                className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
               />
             </div>
           </div>
@@ -323,7 +323,7 @@ export default function KycMobilePage() {
               <select
                 value={form.docType}
                 onChange={e => setForm(d => ({ ...d, docType: e.target.value }))}
-                className="w-full px-4 py-3 rounded-xl bg-[#111] border border-[#1e1e1e] text-white text-sm outline-none"
+                className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white text-sm outline-none"
               >
                 {DOC_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -368,7 +368,7 @@ export default function KycMobilePage() {
 
                 {/* Info card when idle */}
                 {livenessMode === "idle" && (
-                  <div className="bg-[#131313] border border-[#1e1e1e] rounded-2xl p-4 space-y-3">
+                  <div className="bg-ex-card2 border border-ex-border rounded-2xl p-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#f0b90b]/10 border border-[#f0b90b]/20 flex items-center justify-center shrink-0 mt-0.5">
                         <Shield className="w-5 h-5 text-[#f0b90b]" />
@@ -384,7 +384,7 @@ export default function KycMobilePage() {
                         { icon: "👁",  label: "Blink detection" },
                         { icon: "📸",  label: "Auto selfie" },
                       ].map(f => (
-                        <div key={f.label} className="bg-[#0d0d0d] rounded-xl p-2.5 text-center border border-[#222]">
+                        <div key={f.label} className="bg-ex-card rounded-xl p-2.5 text-center border border-ex-border">
                           <div className="text-lg mb-1">{f.icon}</div>
                           <div className="text-[10px] text-gray-500 leading-tight">{f.label}</div>
                         </div>
@@ -424,7 +424,7 @@ export default function KycMobilePage() {
         {/* Step 4: Proof of Address */}
         {step === 4 && (
           <div className="space-y-4">
-            <div className="bg-[#111] border border-[#1e1e1e] rounded-2xl p-4 space-y-1.5">
+            <div className="bg-ex-card2 border border-ex-border rounded-2xl p-4 space-y-1.5">
               <p className="text-xs font-bold text-white uppercase tracking-wide mb-2">Accepted documents</p>
               {[
                 "Utility bill (electricity, water, gas)",
@@ -457,7 +457,7 @@ export default function KycMobilePage() {
                 { label: "Proof of Addr", value: form.addressDoc? "✓ Ready" : "✗ Missing", ok: !!form.addressDoc },
                 { label: "Home Address",  value: form.address   || "-", ok: !!form.address },
               ].map(r => (
-                <div key={r.label} className={`bg-[#111] border rounded-xl p-3 ${r.ok ? "border-[#1e1e1e]" : "border-[#f6465d]/40 bg-[#f6465d]/5"}`}>
+                <div key={r.label} className={`bg-ex-card2 border rounded-xl p-3 ${r.ok ? "border-ex-border" : "border-[#f6465d]/40 bg-[#f6465d]/5"}`}>
                   <div className="text-[9px] text-gray-500 font-semibold uppercase tracking-wide mb-1">{r.label}</div>
                   <div className={`text-sm font-semibold truncate ${r.ok ? "text-white" : "text-[#f6465d]"}`}>{r.value}</div>
                 </div>
@@ -481,12 +481,12 @@ export default function KycMobilePage() {
       </div>
 
       {/* Fixed bottom nav — no footer, just nav buttons */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#080808]/95 backdrop-blur border-t border-[#1e1e1e] p-4 flex gap-3">
+      <div className="fixed bottom-0 left-0 right-0 bg-ex-bg/95 backdrop-blur border-t border-ex-border p-4 flex gap-3">
         {step > 1 && (
           <button
             type="button"
             onClick={() => { setErr(""); setStep(s => s - 1); }}
-            className="flex-1 py-3.5 rounded-2xl bg-[#111] border border-[#1e1e1e] text-sm font-semibold text-gray-300"
+            className="flex-1 py-3.5 rounded-2xl bg-ex-card2 border border-ex-border text-sm font-semibold text-gray-300"
           >
             ← Back
           </button>
