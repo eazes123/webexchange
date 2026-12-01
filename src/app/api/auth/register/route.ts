@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  findUserByEmail, createUser, createInitialWallets, countUsers,
+  findUserByEmail, createUser, createInitialWallets, countUsers, generateUniqueUid,
 } from "@/lib/db";
 import { hashPassword, ASSETS } from "@/lib/auth-utils";
 import { deriveAddress } from "@/lib/tron";
@@ -84,7 +84,9 @@ export async function POST(request: NextRequest) {
   try { depositAddress = deriveAddress(tronMnemonic, addressIndex); } catch {}
   try { bscDepositAddress = deriveEvmAddress(bscMnemonic, addressIndex); } catch {}
 
+  const uid = await generateUniqueUid();
   const user = await createUser({
+    uid,
     fullName,
     email: normalizedEmail,
     phone,

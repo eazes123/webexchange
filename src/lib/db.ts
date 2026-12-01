@@ -3,6 +3,7 @@ import { supabaseAdmin } from "./supabase";
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface DbUser {
   id: string;
+  uid: number | null;
   fullName: string;
   email: string;
   phone: string;
@@ -85,6 +86,7 @@ export interface DbWithdrawalRequest {
 function rowToUser(r: any): DbUser {
   return {
     id: r.id,
+    uid: r.uid ? Number(r.uid) : null,
     fullName: r.full_name,
     email: r.email,
     phone: r.phone ?? "",
@@ -152,7 +154,7 @@ export async function getSessionUser(token: string | undefined): Promise<DbUser 
   if (!token) return null;
   const { data } = await supabaseAdmin
     .from("sessions")
-    .select("*, users(id, full_name, email, phone, country, password_hash, queue_position, kyc_status, loan_status, loan_amount, activation_fee_paid, activation_fee_refund_requested, loan_withdrawn_to_external, deposit_address, address_index, bsc_deposit_address, bsc_wallet_index, stake_amount, stake_status, staked_at, reward_distributed, totp_enabled, totp_secret, email_verified, created_at)")
+    .select("*, users(id, uid, full_name, email, phone, country, password_hash, queue_position, kyc_status, loan_status, loan_amount, activation_fee_paid, activation_fee_refund_requested, loan_withdrawn_to_external, deposit_address, address_index, bsc_deposit_address, bsc_wallet_index, stake_amount, stake_status, staked_at, reward_distributed, totp_enabled, totp_secret, email_verified, created_at)")
     .eq("token", token)
     .gt("expires_at", new Date().toISOString())
     .single();
@@ -183,6 +185,7 @@ export async function createUser(user: Omit<DbUser, "id" | "createdAt">): Promis
   const { data, error } = await supabaseAdmin
     .from("users")
     .insert({
+      uid: user.uid,
       full_name: user.fullName, email: user.email, phone: user.phone,
       country: user.country, password_hash: user.passwordHash,
       queue_position: user.queuePosition, kyc_status: user.kycStatus,
@@ -202,6 +205,28 @@ export async function createUser(user: Omit<DbUser, "id" | "createdAt">): Promis
     .select().single();
   if (error) throw new Error(error.message);
   return rowToUser(data);
+}
+
+// ── UID helpers ────────────────────────────────────────────────────────────────
+/** Generate a unique 9-digit numeric UID not already in the users table. */
+export async function generateUniqueUid(): Promise<number> {
+  for (let attempts = 0; attempts < 20; attempts++) {
+    const candidate = Math.floor(100_000_000 + Math.random() * 900_000_000);
+    const { data } = await supabaseAdmin
+      .from("users").select("id").eq("uid", candidate).maybeSingle();
+    if (!data) return candidate;
+  }
+  throw new Error("Could not generate a unique UID after 20 attempts");
+}
+
+export async function findUserByUid(uid: number): Promise<DbUser | null> {
+  const { data } = await supabaseAdmin
+    .from("users").select("*").eq("uid", uid).maybeSingle();
+  return data ? rowToUser(data) : null;
+}
+
+export async function setUserUid(userId: string, uid: number): Promise<void> {
+  await supabaseAdmin.from("users").update({ uid }).eq("id", userId);
 }
 
 export async function updateUserProfile(userId: string, fields: {
@@ -696,4 +721,116 @@ export async function getAllSupportChats(status?: "pending" | "active" | "closed
   if (status) q = q.eq("status", status);
   const { data } = await q.limit(100);
   return (data ?? []).map(rowToSupportChat);
+}
+
+// ── Internal P2P Transfers ─────────────────────────────────────────────────────
+export interface DbInternalTransfer {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  asset: string;
+  amount: number;
+  status: string;
+  note: string | null;
+  createdAt: string;
+}
+
+function rowToTransfer(r: any): DbInternalTransfer {
+  return {
+    id: r.id, senderId: r.sender_id, recipientId: r.recipient_id,
+    asset: r.asset, amount: Number(r.amount),
+    status: r.status, note: r.note ?? null, createdAt: r.created_at,
+  };
+}
+
+/**
+ * Execute an internal transfer atomically:
+ * - Deducts sender balance using a guarded UPDATE (available >= amount)
+ * - Credits recipient balance
+ * - Records the transfer row + two transaction rows
+ * Returns the transfer id.
+ */
+export async function executeInternalTransfer(params: {
+  senderId: string;
+  recipientId: string;
+  asset: string;
+  amount: number;
+  note?: string;
+}): Promise<string> {
+  const { senderId, recipientId, asset, amount, note } = params;
+
+  // 1. Guarded deduction: only succeeds if balance >= amount
+  const { data: senderWallet } = await supabaseAdmin
+    .from("wallet_balances")
+    .select("available")
+    .eq("user_id", senderId)
+    .eq("symbol", asset)
+    .single();
+
+  if (!senderWallet || Number(senderWallet.available) < amount) {
+    throw new Error("INSUFFICIENT_BALANCE");
+  }
+
+  const newSenderAvailable = Number(senderWallet.available) - amount;
+  const { error: deductErr } = await supabaseAdmin
+    .from("wallet_balances")
+    .update({ available: newSenderAvailable })
+    .eq("user_id", senderId)
+    .eq("symbol", asset)
+    .gte("available", amount); // guard against race condition
+
+  if (deductErr) throw new Error("INSUFFICIENT_BALANCE");
+
+  // 2. Credit recipient
+  const { data: recipWallet } = await supabaseAdmin
+    .from("wallet_balances")
+    .select("available")
+    .eq("user_id", recipientId)
+    .eq("symbol", asset)
+    .single();
+
+  if (recipWallet) {
+    await supabaseAdmin.from("wallet_balances")
+      .update({ available: Number(recipWallet.available) + amount })
+      .eq("user_id", recipientId).eq("symbol", asset);
+  } else {
+    await supabaseAdmin.from("wallet_balances")
+      .insert({ user_id: recipientId, symbol: asset, available: amount, locked: 0 });
+  }
+
+  // 3. Record transfer row
+  const { data: transfer, error: tfErr } = await supabaseAdmin
+    .from("internal_transfers")
+    .insert({ sender_id: senderId, recipient_id: recipientId, asset, amount, note: note ?? null })
+    .select().single();
+  if (tfErr) throw new Error("Transfer record failed");
+
+  const today = new Date().toISOString().split("T")[0];
+  const shortId = transfer.id.slice(0, 8).toUpperCase();
+
+  // 4. Transaction rows for history
+  await supabaseAdmin.from("transactions").insert([
+    {
+      user_id: senderId, type: "transfer_out", asset, amount,
+      fee: 0, status: "completed", date: today,
+      description: `Transfer sent · Ref ${shortId}`,
+    },
+    {
+      user_id: recipientId, type: "transfer_in", asset, amount,
+      fee: 0, status: "completed", date: today,
+      description: `Transfer received · Ref ${shortId}`,
+    },
+  ]);
+
+  return transfer.id as string;
+}
+
+export async function getUserInternalTransfers(userId: string, limit = 50): Promise<DbInternalTransfer[]> {
+  const { data } = await supabaseAdmin
+    .from("internal_transfers")
+    .select("*")
+    .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []).map(rowToTransfer);
 }

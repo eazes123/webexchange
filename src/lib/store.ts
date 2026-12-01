@@ -25,6 +25,7 @@ interface DemoUser {
   email: string;
   phone: string;
   country: string;
+  uid: number | null;
   kycStatus: KycStatus;
   queuePosition: number;
   loanStatus: LoanStatus;
@@ -38,6 +39,7 @@ interface DemoUser {
   stakeStatus: "none" | "active" | "unstaked" | "rewarded";
   stakedAt: string | null;
   rewardDistributed: boolean;
+  totpEnabled: boolean;
 }
 
 const DEFAULT_USER: DemoUser = {
@@ -45,6 +47,7 @@ const DEFAULT_USER: DemoUser = {
   email: "",
   phone: "",
   country: "",
+  uid: null,
   kycStatus: "none",
   queuePosition: 0,
   loanStatus: "none",
@@ -58,6 +61,7 @@ const DEFAULT_USER: DemoUser = {
   stakeStatus: "none",
   stakedAt: null,
   rewardDistributed: false,
+  totpEnabled: false,
 };
 
 const DEFAULT_BALANCES: Record<string, WalletBalance> = {
@@ -120,6 +124,7 @@ export const useStore = create<AppStore>((set, get) => ({
           email: user.email,
           phone: user.phone ?? "",
           country: user.country ?? "",
+          uid: user.uid ?? null,
           kycStatus: user.kycStatus,
           queuePosition: user.queuePosition,
           loanStatus: user.loanStatus,
@@ -133,6 +138,7 @@ export const useStore = create<AppStore>((set, get) => ({
           stakeStatus: user.stakeStatus ?? "none",
           stakedAt: user.stakedAt ?? null,
           rewardDistributed: user.rewardDistributed ?? false,
+          totpEnabled: user.totpEnabled ?? false,
         },
         walletBalances: balances,
         transactions: transactions.map((t: any) => ({

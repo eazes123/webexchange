@@ -284,3 +284,49 @@ export function sendAgentRequestEmail(
     `),
   });
 }
+
+// ── 8. Transfer OTP ─────────────────────────────────────────────────────────
+export function sendTransferOtpEmail(to: string, code: string, amount: number, asset: string, recipientName: string): Promise<void> {
+  return sendEmail({
+    to,
+    subject: `GROXchange Transfer Verification Code`,
+    html: baseTemplate(`
+      ${badge("Transfer Verification")}
+      ${h1("Confirm Your Transfer")}
+      ${p(`You are about to send <strong style="color:#ffffff;">${amount} ${asset}</strong> to <strong style="color:#ffffff;">${recipientName}</strong>. Use the code below to confirm.`)}
+      <div style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:16px;padding:32px;text-align:center;margin:24px 0;">
+        <span style="font-size:40px;font-weight:900;color:#f0b90b;letter-spacing:0.5em;font-family:monospace;">${code}</span>
+      </div>
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Amount", `${amount} ${asset}`)}
+        ${infoRow("Recipient", recipientName)}
+        ${infoRow("Fee", "Free")}
+        ${infoRow("Expires in", "10 minutes")}
+      </table>
+      ${p("If you did not initiate this transfer, please ignore this email and your account remains safe.")}
+    `),
+  });
+}
+
+// ── 9. Transfer received notification ───────────────────────────────────────
+export function sendTransferReceivedEmail(to: string, fullName: string, amount: number, asset: string, senderName: string): Promise<void> {
+  const firstName = fullName.split(" ")[0];
+  return sendEmail({
+    to,
+    subject: `You received ${amount} ${asset} on GROXchange`,
+    html: baseTemplate(`
+      ${badge("✓ Transfer Received", "#0ecb81")}
+      ${h1(`${amount} ${asset} Received`)}
+      ${p(`Hi ${firstName}, you have received a transfer from <strong style="color:#ffffff;">${senderName}</strong>.`)}
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0ecb8108;border:1px solid #0ecb8130;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Amount", `${amount} ${asset}`)}
+        ${infoRow("From", senderName)}
+        ${infoRow("Fee", "Free")}
+        ${infoRow("Status", "Completed")}
+      </table>
+      ${divider()}
+      ${p("The funds are now available in your GROXchange wallet.")}
+      ${btn("View Wallet", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/wallet`)}
+    `),
+  });
+}

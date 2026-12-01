@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import {
   findUserByEmail, createUser, createInitialWallets,
-  createSession, countUsers,
+  createSession, countUsers, generateUniqueUid,
 } from "@/lib/db";
 import { generateToken, SESSION_COOKIE, ASSETS } from "@/lib/auth-utils";
 import { deriveAddress } from "@/lib/tron";
@@ -54,8 +54,10 @@ export async function GET(request: NextRequest) {
     try { bscDepositAddress = deriveEvmAddress(bscMnemonic, addressIndex); } catch {}
 
     const passwordHash = provider === "x" ? "TWITTER_OAUTH" : "GOOGLE_OAUTH";
+    const uid = await generateUniqueUid();
 
     user = await createUser({
+      uid,
       fullName,
       email,
       phone: "",

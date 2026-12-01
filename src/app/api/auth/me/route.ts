@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from "@/lib/auth-utils";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const user  = await getSessionUser(token);
+  let user    = await getSessionUser(token);
 
   if (!user) {
     return NextResponse.json({ user: null });
@@ -16,9 +16,17 @@ export async function GET(request: NextRequest) {
     getUserWithdrawalRequests(user.id),
   ]);
 
+  // Auto-assign UID if missing (backfill for users created before this feature)
+  if (!user.uid) {
+    const { generateUniqueUid, setUserUid } = await import("@/lib/db");
+    const newUid = await generateUniqueUid();
+    await setUserUid(user.id, newUid);
+    user = { ...user, uid: newUid };
+  }
+
   return NextResponse.json({
     user: {
-      id: user.id, fullName: user.fullName, email: user.email,
+      id: user.id, uid: user.uid, fullName: user.fullName, email: user.email,
       phone: user.phone, country: user.country,
       queuePosition: user.queuePosition, kycStatus: user.kycStatus,
       loanStatus: user.loanStatus, loanAmount: user.loanAmount,
