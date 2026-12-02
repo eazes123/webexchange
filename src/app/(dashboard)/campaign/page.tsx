@@ -144,7 +144,7 @@ export default function CampaignPage() {
   const maxSpots          = campaignData?.maxSpots ?? 1000;
   const spotsLeft         = campaignData?.spotsLeft ?? maxSpots;
   const queuePosition     = campaignData?.queuePosition ?? demoUser.queuePosition ?? 0;
-  const unstakeEnabled    = campaignData?.unstakeEnabled ?? true;
+  const unstakeEnabled    = campaignData ? (campaignData.unstakeEnabled ?? true) : false;
   const baseFilled        = displayFilled - totalParticipants;
   const displayedQueue    = queuePosition > 0 ? baseFilled + queuePosition : 0;
   const fillPct           = Math.min(100, (displayFilled / maxSpots) * 100);
@@ -365,32 +365,36 @@ export default function CampaignPage() {
               </div>
             </div>
 
-            {unstakeEnabled && (unstakeConfirm ? (
-              <div className="space-y-3 p-4 bg-[#f6465d]/5 border border-[#f6465d]/20 rounded-xl">
-                <p className="text-xs text-[#f6465d] font-semibold text-center">
-                  {t("unstake_warning")}
+            {unstakeEnabled && (
+              <>
+                {unstakeConfirm ? (
+                  <div className="space-y-3 p-4 bg-[#f6465d]/5 border border-[#f6465d]/20 rounded-xl">
+                    <p className="text-xs text-[#f6465d] font-semibold text-center">
+                      {t("unstake_warning")}
+                    </p>
+                    <div className="flex gap-2">
+                      <button onClick={() => setUnstakeConfirm(false)}
+                        className="flex-1 py-2.5 bg-ex-card2 border border-ex-border rounded-xl text-xs font-semibold text-gray-400 hover:text-white transition-colors">
+                        {t("keep_stake_btn")}
+                      </button>
+                      <button onClick={handleUnstake} disabled={loading}
+                        className="flex-1 py-2.5 bg-[#f6465d]/10 border border-[#f6465d]/30 rounded-xl text-xs font-semibold text-[#f6465d] hover:bg-[#f6465d]/20 transition-colors disabled:opacity-40">
+                        {loading ? t("processing_btn") : t("exit_campaign_btn")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button onClick={() => setUnstakeConfirm(true)} disabled={loading}
+                    className="w-full py-3 bg-ex-card2 border border-ex-border rounded-xl text-sm font-semibold text-gray-400 hover:text-[#f6465d] hover:border-[#f6465d]/30 transition-all flex items-center justify-center gap-2 disabled:opacity-40">
+                    <Unlock className="w-4 h-4" />
+                    {loading ? t("processing_btn") : t("exit_campaign_full_btn")}
+                  </button>
+                )}
+                <p className="text-[11px] text-gray-600 text-center leading-relaxed">
+                  {t("exit_note")}
                 </p>
-                <div className="flex gap-2">
-                  <button onClick={() => setUnstakeConfirm(false)}
-                    className="flex-1 py-2.5 bg-ex-card2 border border-ex-border rounded-xl text-xs font-semibold text-gray-400 hover:text-white transition-colors">
-                    {t("keep_stake_btn")}
-                  </button>
-                  <button onClick={handleUnstake} disabled={loading}
-                    className="flex-1 py-2.5 bg-[#f6465d]/10 border border-[#f6465d]/30 rounded-xl text-xs font-semibold text-[#f6465d] hover:bg-[#f6465d]/20 transition-colors disabled:opacity-40">
-                    {loading ? t("processing_btn") : t("exit_campaign_btn")}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button onClick={() => setUnstakeConfirm(true)} disabled={loading}
-                className="w-full py-3 bg-ex-card2 border border-ex-border rounded-xl text-sm font-semibold text-gray-400 hover:text-[#f6465d] hover:border-[#f6465d]/30 transition-all flex items-center justify-center gap-2 disabled:opacity-40">
-                <Unlock className="w-4 h-4" />
-                {loading ? t("processing_btn") : t("exit_campaign_full_btn")}
-              </button>
-            ))}
-            <p className="text-[11px] text-gray-600 text-center leading-relaxed">
-              {t("exit_note")}
-            </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-5">
