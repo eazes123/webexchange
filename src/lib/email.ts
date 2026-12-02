@@ -210,7 +210,30 @@ export function sendKycRejectedEmail(to: string, fullName: string): Promise<void
   });
 }
 
-// ── 5. Deposit confirmed ────────────────────────────────────────────────────
+// ── 5. Stake confirmed ──────────────────────────────────────────────────────
+export function sendStakeEmail(to: string, fullName: string, amount: number): Promise<void> {
+  const firstName = fullName.split(" ")[0];
+  return sendEmail({
+    to,
+    subject: `✅ ${amount.toLocaleString()} USDT Staked Successfully`,
+    html: baseTemplate(`
+      ${badge("✓ Stake Confirmed", "#0ecb81")}
+      ${h1("You're In!")}
+      ${p(`Hi ${firstName}, your stake of <strong style="color:#ffffff;">${amount.toLocaleString()} USDT</strong> in the New Year Campaign has been confirmed.`)}
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0ecb8108;border:1px solid #0ecb8130;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Amount Staked", `${amount.toLocaleString()} USDT`)}
+        ${infoRow("Campaign", "New Year 2026")}
+        ${infoRow("Reward", "$50,000 USDT")}
+        ${infoRow("Disbursement", "December 31, 2026")}
+      </table>
+      ${divider()}
+      ${p("Keep your stake active until December 31, 2026 to receive your <strong style=\"color:#ffffff;\">$50,000 USDT</strong> loan disbursement.")}
+      ${btn("View Campaign", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/campaign`)}
+    `),
+  });
+}
+
+// ── 6. Deposit confirmed ────────────────────────────────────────────────────
 export function sendDepositConfirmedEmail(
   to: string,
   fullName: string,

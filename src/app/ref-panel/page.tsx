@@ -22,7 +22,7 @@ interface Withdrawal {
   requestedAt: string; processedAt: string | null;
 }
 interface Stats {
-  marketer: { refCode: string; totalEarned: number; totalWithdrawn: number; availableBalance: number; };
+  marketer: { refCode: string; totalEarned: number; totalWithdrawn: number; pendingBalance: number; availableBalance: number; };
   stats: { totalSignups: number; totalStaked: number; };
   earningsChart: EarningsPoint[];
   referredUsers: ReferredUser[];
@@ -180,6 +180,16 @@ export default function RefPanelPage() {
           </div>
         ))}
       </div>
+      {marketer.pendingBalance > 0 && (
+        <div className="flex items-center gap-3 p-3 rounded-xl border text-sm"
+          style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
+          <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--ex-yellow, #f59e0b)" }} />
+          <span>
+            <span className="font-bold" style={{ color: "var(--ex-yellow, #f59e0b)" }}>${fmt(marketer.pendingBalance)} USDT</span>
+            <span style={{ color: "var(--ex-fg-muted)" }}> in clearance — will be available after the clearance period set by admin.</span>
+          </span>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 rounded-xl" style={{ background: "var(--ex-card2)" }}>
@@ -242,7 +252,9 @@ export default function RefPanelPage() {
               <div className="flex items-center gap-2 text-xs p-3 rounded-xl mb-3"
                 style={{ background: "var(--ex-card2)", color: "var(--ex-fg-muted)" }}>
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                Minimum withdrawal is ${minWithdrawal} USDT. Keep earning!
+                {marketer.pendingBalance > 0
+                  ? `${fmt(marketer.pendingBalance)} USDT is pending clearance. Minimum withdrawal is $${minWithdrawal} USDT.`
+                  : `Minimum withdrawal is $${minWithdrawal} USDT. Keep earning!`}
               </div>
             )}
 

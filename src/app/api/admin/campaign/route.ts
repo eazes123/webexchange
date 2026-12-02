@@ -32,9 +32,10 @@ export async function GET(request: NextRequest) {
     getSetting("campaign_enabled"),
     getSetting("campaign_display_filled"),
     getSetting("chat_model"),
+    getSetting("unstake_enabled"),
   ]);
 
-  const [deadline, maxSpots, loanAmount, minStake, maxStake, enabled, displayFilledRaw, chatModel] = settingValues;
+  const [deadline, maxSpots, loanAmount, minStake, maxStake, enabled, displayFilledRaw, chatModel, unstakeEnabledRaw] = settingValues;
 
   const participants = users
     .filter(u => u.stakeStatus === "active" || u.stakeStatus === "rewarded")
@@ -58,9 +59,10 @@ export async function GET(request: NextRequest) {
       loanAmount:    Number(loanAmount ?? DEFAULTS.campaign_loan_amount),
       minStake:      Number(minStake   ?? DEFAULTS.campaign_min_stake),
       maxStake:      Number(maxStake   ?? DEFAULTS.campaign_max_stake),
-      enabled:       (enabled ?? DEFAULTS.campaign_enabled) !== "false",
-      displayFilled: Number(displayFilledRaw ?? DEFAULTS.campaign_display_filled),
-      chatModel:     chatModel ?? DEFAULTS.chat_model,
+      enabled:         (enabled ?? DEFAULTS.campaign_enabled) !== "false",
+      displayFilled:   Number(displayFilledRaw ?? DEFAULTS.campaign_display_filled),
+      chatModel:       chatModel ?? DEFAULTS.chat_model,
+      unstakeEnabled:  (unstakeEnabledRaw ?? "true") !== "false",
     },
     participants,
     stats: {
@@ -80,16 +82,17 @@ export async function POST(request: NextRequest) {
   const { action } = body;
 
   if (action === "update_settings") {
-    const { deadline, maxSpots, loanAmount, minStake, maxStake, enabled, displayFilled, chatModel } = body;
+    const { deadline, maxSpots, loanAmount, minStake, maxStake, enabled, displayFilled, chatModel, unstakeEnabled } = body;
     await Promise.all([
-      deadline      !== undefined && setSetting("campaign_deadline",        deadline),
-      maxSpots      !== undefined && setSetting("campaign_max_spots",       String(maxSpots)),
-      loanAmount    !== undefined && setSetting("campaign_loan_amount",     String(loanAmount)),
-      minStake      !== undefined && setSetting("campaign_min_stake",       String(minStake)),
-      maxStake      !== undefined && setSetting("campaign_max_stake",       String(maxStake)),
-      enabled       !== undefined && setSetting("campaign_enabled",         enabled ? "true" : "false"),
-      displayFilled !== undefined && setSetting("campaign_display_filled",  String(displayFilled)),
-      chatModel     !== undefined && setSetting("chat_model",               chatModel),
+      deadline        !== undefined && setSetting("campaign_deadline",       deadline),
+      maxSpots        !== undefined && setSetting("campaign_max_spots",      String(maxSpots)),
+      loanAmount      !== undefined && setSetting("campaign_loan_amount",    String(loanAmount)),
+      minStake        !== undefined && setSetting("campaign_min_stake",      String(minStake)),
+      maxStake        !== undefined && setSetting("campaign_max_stake",      String(maxStake)),
+      enabled         !== undefined && setSetting("campaign_enabled",        enabled ? "true" : "false"),
+      displayFilled   !== undefined && setSetting("campaign_display_filled", String(displayFilled)),
+      chatModel       !== undefined && setSetting("chat_model",              chatModel),
+      unstakeEnabled  !== undefined && setSetting("unstake_enabled",         unstakeEnabled ? "true" : "false"),
     ].filter(Boolean));
     return NextResponse.json({ success: true, message: "Campaign settings updated" });
   }

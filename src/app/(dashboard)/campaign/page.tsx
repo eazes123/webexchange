@@ -144,6 +144,7 @@ export default function CampaignPage() {
   const maxSpots          = campaignData?.maxSpots ?? 1000;
   const spotsLeft         = campaignData?.spotsLeft ?? maxSpots;
   const queuePosition     = campaignData?.queuePosition ?? demoUser.queuePosition ?? 0;
+  const unstakeEnabled    = campaignData?.unstakeEnabled ?? true;
   const baseFilled        = displayFilled - totalParticipants;
   const displayedQueue    = queuePosition > 0 ? baseFilled + queuePosition : 0;
   const fillPct           = Math.min(100, (displayFilled / maxSpots) * 100);
@@ -364,7 +365,7 @@ export default function CampaignPage() {
               </div>
             </div>
 
-            {unstakeConfirm ? (
+            {unstakeEnabled && (unstakeConfirm ? (
               <div className="space-y-3 p-4 bg-[#f6465d]/5 border border-[#f6465d]/20 rounded-xl">
                 <p className="text-xs text-[#f6465d] font-semibold text-center">
                   {t("unstake_warning")}
@@ -386,7 +387,7 @@ export default function CampaignPage() {
                 <Unlock className="w-4 h-4" />
                 {loading ? t("processing_btn") : t("exit_campaign_full_btn")}
               </button>
-            )}
+            ))}
             <p className="text-[11px] text-gray-600 text-center leading-relaxed">
               {t("exit_note")}
             </p>

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user || user.email !== ADMIN_EMAIL) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { commissionRate, minWithdrawal } = await req.json();
-  await setReferralSettings({ commissionRate, minWithdrawal });
+  const { commissionRate, minWithdrawal, clearanceDays } = await req.json();
+  await setReferralSettings({ commissionRate, minWithdrawal, clearanceDays });
   return NextResponse.json({ success: true });
 }

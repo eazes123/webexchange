@@ -21,7 +21,11 @@ export async function GET(req: NextRequest) {
   const totalStaked    = signups.filter(s => s.staked).length;
   const totalEarned    = marketer.totalEarned;
   const totalWithdrawn = marketer.totalWithdrawn;
-  const availableBalance = Math.max(0, totalEarned - totalWithdrawn);
+  const now = new Date();
+  const pendingBalance = signups
+    .filter(s => s.staked && s.clearsAt && new Date(s.clearsAt) > now)
+    .reduce((sum, s) => sum + s.commissionEarned, 0);
+  const availableBalance = Math.max(0, totalEarned - totalWithdrawn - pendingBalance);
 
   // Build monthly earnings chart data (last 6 months)
   const monthlyMap: Record<string, number> = {};
@@ -55,6 +59,7 @@ export async function GET(req: NextRequest) {
       refCode: marketer.refCode,
       totalEarned,
       totalWithdrawn,
+      pendingBalance,
       availableBalance,
     },
     stats: { totalSignups, totalStaked },

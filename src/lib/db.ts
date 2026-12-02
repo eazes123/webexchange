@@ -856,6 +856,7 @@ export interface DbReferralSignup {
   commissionEarned: number;
   commissionRate: number;
   stakedAt: string | null;
+  clearsAt: string | null;
   createdAt: string;
   referee?: { fullName: string; email: string };
 }
@@ -877,6 +878,7 @@ export interface DbReferralWithdrawal {
 export interface DbReferralSettings {
   commissionRate: number;
   minWithdrawal: number;
+  clearanceDays: number;
 }
 
 function rowToMarketer(r: any): DbReferralMarketer {
@@ -897,6 +899,7 @@ function rowToReferralSignup(r: any): DbReferralSignup {
     commissionEarned: Number(r.commission_earned ?? 0),
     commissionRate: Number(r.commission_rate ?? 0),
     stakedAt: r.staked_at ?? null,
+    clearsAt: r.clears_at ?? null,
     createdAt: r.created_at,
     referee: r.users ? { fullName: r.users.full_name, email: r.users.email } : undefined,
   };
@@ -925,14 +928,32 @@ function generateRefCode(): string {
 
 export async function getReferralSettings(): Promise<DbReferralSettings> {
   const { data } = await supabaseAdmin.from("referral_settings").select("*").eq("id", 1).single();
-  return { commissionRate: Number(data?.commission_rate ?? 5), minWithdrawal: Number(data?.min_withdrawal ?? 200) };
+  return {
+    commissionRate: Number(data?.commission_rate ?? 5),
+    minWithdrawal: Number(data?.min_withdrawal ?? 200),
+    clearanceDays: Number(data?.clearance_days ?? 1),
+  };
 }
 
 export async function setReferralSettings(settings: Partial<DbReferralSettings>): Promise<void> {
   const row: any = { id: 1, updated_at: new Date().toISOString() };
   if (settings.commissionRate !== undefined) row.commission_rate = settings.commissionRate;
   if (settings.minWithdrawal  !== undefined) row.min_withdrawal  = settings.minWithdrawal;
+  if (settings.clearanceDays  !== undefined) row.clearance_days  = settings.clearanceDays;
   await supabaseAdmin.from("referral_settings").upsert(row, { onConflict: "id" });
+}
+
+export async function getMarketerPendingBalance(marketerId: string): Promise<number> {
+  const now = new Date().toISOString();
+  const { data } = await supabaseAdmin
+    .from("referral_signups")
+    .select("commission_earned")
+    .eq("marketer_id", marketerId)
+    .eq("staked", true)
+    .not("clears_at", "is", null)
+    .gt("clears_at", now);
+  if (!data || data.length === 0) return 0;
+  return data.reduce((sum, row) => sum + Number(row.commission_earned), 0);
 }
 
 export async function getMarketerByUserId(userId: string): Promise<DbReferralMarketer | null> {
@@ -995,12 +1016,17 @@ export async function triggerReferralCommission(refereeId: string, stakeAmount: 
   const commission = parseFloat(((stakeAmount * settings.commissionRate) / 100).toFixed(6));
 
   // CAS update: only proceeds if staked is still false (prevents double-credit on concurrent calls)
+  const stakedAt = new Date();
+  const clearsAt = new Date(stakedAt);
+  clearsAt.setDate(clearsAt.getDate() + settings.clearanceDays);
+
   const { data: updated } = await supabaseAdmin.from("referral_signups").update({
     staked: true,
     stake_amount: stakeAmount,
     commission_earned: commission,
     commission_rate: settings.commissionRate,
-    staked_at: new Date().toISOString(),
+    staked_at: stakedAt.toISOString(),
+    clears_at: settings.clearanceDays > 0 ? clearsAt.toISOString() : null,
   }).eq("id", signup.id).eq("staked", false).select("id");
 
   if (!updated || updated.length === 0) return;

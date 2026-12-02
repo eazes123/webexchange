@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getSessionUser, getMarketerByUserId, getReferralSettings, createReferralWithdrawal,
+  getSessionUser, getMarketerByUserId, getReferralSettings,
+  createReferralWithdrawal, getMarketerPendingBalance,
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
@@ -23,14 +24,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "network must be TRC20 or BSC" }, { status: 400 });
   }
 
-  const settings = await getReferralSettings();
-  const availableBalance = Math.max(0, marketer.totalEarned - marketer.totalWithdrawn);
+  const [settings, pendingBalance] = await Promise.all([
+    getReferralSettings(),
+    getMarketerPendingBalance(marketer.id),
+  ]);
+  const availableBalance = Math.max(0, marketer.totalEarned - marketer.totalWithdrawn - pendingBalance);
 
   if (amount < settings.minWithdrawal) {
     return NextResponse.json({ error: `Minimum withdrawal is ${settings.minWithdrawal} USDT` }, { status: 400 });
   }
   if (amount > availableBalance) {
-    return NextResponse.json({ error: "Insufficient balance" }, { status: 400 });
+    return NextResponse.json({
+      error: pendingBalance > 0
+        ? `Insufficient cleared balance. ${pendingBalance.toFixed(2)} USDT is still in clearance.`
+        : "Insufficient balance",
+    }, { status: 400 });
   }
 
   await createReferralWithdrawal({ marketerId: marketer.id, amount, network, address });

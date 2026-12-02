@@ -177,7 +177,7 @@ interface ReferralWithdrawal {
   txHash: string | null; requestedAt: string; processedAt: string | null;
   marketer?: { user?: { fullName: string; email: string } };
 }
-interface RefSettings { commissionRate: number; minWithdrawal: number; }
+interface RefSettings { commissionRate: number; minWithdrawal: number; clearanceDays: number; }
 
 interface AdminStats {
   totalUsers: number;
@@ -203,6 +203,7 @@ interface CampaignData {
     maxStake: number;
     enabled: boolean;
     displayFilled: number;
+    unstakeEnabled: boolean;
   };
   participants: {
     id: string;
@@ -318,7 +319,7 @@ export default function AdminPage() {
   const [settingsForm, setSettingsForm] = useState({
     deadline: "2026-12-31", maxSpots: 1000, loanAmount: 50000,
     minStake: 500, maxStake: 50000, enabled: true, displayFilled: 0,
-    chatModel: "gemini-3.5-flash-lite",
+    chatModel: "gemini-3.5-flash-lite", unstakeEnabled: true,
   });
 
   // Deposits state
@@ -341,8 +342,8 @@ export default function AdminPage() {
   // Referral state
   const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
   const [refWithdrawals, setRefWithdrawals]     = useState<ReferralWithdrawal[]>([]);
-  const [refSettings, setRefSettings]           = useState<RefSettings>({ commissionRate: 5, minWithdrawal: 200 });
-  const [refSettingsForm, setRefSettingsForm]   = useState({ commissionRate: "5", minWithdrawal: "200" });
+  const [refSettings, setRefSettings]           = useState<RefSettings>({ commissionRate: 5, minWithdrawal: 200, clearanceDays: 1 });
+  const [refSettingsForm, setRefSettingsForm]   = useState({ commissionRate: "5", minWithdrawal: "200", clearanceDays: "1" });
   const [editingRefSettings, setEditingRefSettings] = useState(false);
   const [loadingRef, setLoadingRef]             = useState(false);
   const [refWdNote, setRefWdNote]               = useState<Record<string, string>>({});
@@ -502,7 +503,7 @@ export default function AdminPage() {
       if (sRes.ok) {
         const d = await sRes.json();
         setRefSettings(d);
-        setRefSettingsForm({ commissionRate: String(d.commissionRate), minWithdrawal: String(d.minWithdrawal) });
+        setRefSettingsForm({ commissionRate: String(d.commissionRate), minWithdrawal: String(d.minWithdrawal), clearanceDays: String(d.clearanceDays ?? 1) });
       }
     } finally { setLoadingRef(false); }
   }, []);
@@ -1328,6 +1329,28 @@ export default function AdminPage() {
                             : "border-ex-red/30 text-ex-red"
                         }`}>
                           {campaign?.settings.enabled ? "✓ Campaign Active" : "✗ Campaign Disabled"}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-xs text-gray-500 block mb-1">Allow Unstaking</label>
+                      {editingSettings ? (
+                        <button
+                          onClick={() => setSettingsForm(s => ({ ...s, unstakeEnabled: !s.unstakeEnabled }))}
+                          className={`h-9 px-4 rounded-xl text-xs font-bold border transition-colors w-full ${
+                            settingsForm.unstakeEnabled
+                              ? "bg-ex-green/10 text-ex-green border-ex-green/30"
+                              : "bg-ex-red/10 text-ex-red border-ex-red/30"
+                          }`}>
+                          {settingsForm.unstakeEnabled ? "ENABLED · Click to Disable" : "DISABLED · Click to Enable"}
+                        </button>
+                      ) : (
+                        <div className={`bg-ex-bg border rounded-xl px-3 h-9 flex items-center text-xs font-bold ${
+                          (campaign?.settings.unstakeEnabled ?? true)
+                            ? "border-ex-green/30 text-ex-green"
+                            : "border-ex-red/30 text-ex-red"
+                        }`}>
+                          {(campaign?.settings.unstakeEnabled ?? true) ? "✓ Unstaking Allowed" : "✗ Unstaking Blocked"}
                         </div>
                       )}
                     </div>
@@ -2430,21 +2453,22 @@ export default function AdminPage() {
                     <button onClick={async () => {
                       const cr = parseFloat(refSettingsForm.commissionRate);
                       const mw = parseFloat(refSettingsForm.minWithdrawal);
-                      if (isNaN(cr) || isNaN(mw)) { toast.error("Invalid values"); return; }
+                      const cd = parseInt(refSettingsForm.clearanceDays, 10);
+                      if (isNaN(cr) || isNaN(mw) || isNaN(cd)) { toast.error("Invalid values"); return; }
                       const r = await fetch("/api/referral/settings", {
                         method: "POST", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ commissionRate: cr, minWithdrawal: mw }),
+                        body: JSON.stringify({ commissionRate: cr, minWithdrawal: mw, clearanceDays: cd }),
                       });
                       const d = await r.json();
                       if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
                       toast.success("Settings saved");
-                      setRefSettings({ commissionRate: cr, minWithdrawal: mw });
+                      setRefSettings({ commissionRate: cr, minWithdrawal: mw, clearanceDays: cd });
                       setEditingRefSettings(false);
                     }}
                       className="text-xs px-3 py-1.5 rounded-lg bg-ex-green/10 text-ex-green border border-ex-green/30 hover:bg-ex-green/20 transition-colors flex items-center gap-1">
                       <Save className="w-3 h-3" /> Save
                     </button>
-                    <button onClick={() => { setEditingRefSettings(false); setRefSettingsForm({ commissionRate: String(refSettings.commissionRate), minWithdrawal: String(refSettings.minWithdrawal) }); }}
+                    <button onClick={() => { setEditingRefSettings(false); setRefSettingsForm({ commissionRate: String(refSettings.commissionRate), minWithdrawal: String(refSettings.minWithdrawal), clearanceDays: String(refSettings.clearanceDays) }); }}
                       className="text-xs px-3 py-1.5 rounded-lg border border-ex-border hover:bg-ex-card2 transition-colors">
                       Cancel
                     </button>
@@ -2471,6 +2495,17 @@ export default function AdminPage() {
                   ) : (
                     <p className="text-xl font-black">${refSettings.minWithdrawal}</p>
                   )}
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Clearance Period (days)</label>
+                  {editingRefSettings ? (
+                    <input className="ex-input text-sm" type="number" min="0" step="1"
+                      value={refSettingsForm.clearanceDays}
+                      onChange={e => setRefSettingsForm(f => ({ ...f, clearanceDays: e.target.value }))} />
+                  ) : (
+                    <p className="text-xl font-black">{refSettings.clearanceDays} day{refSettings.clearanceDays !== 1 ? "s" : ""}</p>
+                  )}
+                  <p className="text-xs text-gray-600 mt-1">Set 0 to credit instantly</p>
                 </div>
               </div>
             </div>

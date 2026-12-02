@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     }
     // Best-effort update of kyc_submissions (may not exist)
     try { await updateKycStatus(userId, "approved"); } catch {}
-    sendKycApprovedEmail(user.email, user.fullName).catch(() => {});
+    sendKycApprovedEmail(user.email, user.fullName).catch(e => console.error("[email:kyc-approved]", e?.message ?? e));
     return NextResponse.json({
       success: true,
       message: `KYC approved for ${user.fullName}. Loan will be disbursed on Dec 31, 2026.`,

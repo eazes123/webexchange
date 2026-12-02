@@ -5,6 +5,7 @@ import {
   getSetting, getCampaignStats, triggerReferralCommission,
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
+import { sendStakeEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -15,14 +16,16 @@ export async function GET(request: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [wallets, stats, displayFilledSetting, maxSpotsSetting] = await Promise.all([
+  const [wallets, stats, displayFilledSetting, maxSpotsSetting, unstakeEnabledRaw] = await Promise.all([
     getUserWallet(user.id),
     getCampaignStats(),
     getSetting("campaign_display_filled"),
     getSetting("campaign_max_spots"),
+    getSetting("unstake_enabled"),
   ]);
   const usdt    = wallets.find((w) => w.symbol === "USDT");
   const campaignActive = (await getSetting("campaign_active")) === "true";
+  const unstakeEnabled = (unstakeEnabledRaw ?? "true") !== "false";
   const deadline = new Date("2026-12-31T23:59:59");
   const baseFilled    = Number(displayFilledSetting ?? 0);
   const maxSpots      = Number(maxSpotsSetting ?? 1000);
@@ -46,6 +49,7 @@ export async function GET(request: NextRequest) {
     maxSpots,
     spotsLeft:          Math.max(0, maxSpots - displayFilled),
     queuePosition:      user.queuePosition,
+    unstakeEnabled,
   });
 }
 
@@ -75,12 +79,17 @@ export async function POST(request: NextRequest) {
 
     await stakeForCampaign(user.id, STAKE_AMOUNT);
     await triggerReferralCommission(user.id, STAKE_AMOUNT).catch(() => {});
+    sendStakeEmail(user.email, user.fullName, STAKE_AMOUNT).catch(e => console.error("[email:stake]", e?.message ?? e));
     return NextResponse.json({ success: true, message: "500 USDT staked in New Year Campaign" });
   }
 
   if (action === "unstake") {
     if (user.stakeStatus !== "active") {
       return NextResponse.json({ error: "No active stake to withdraw" }, { status: 400 });
+    }
+    const unstakeEnabled = (await getSetting("unstake_enabled")) !== "false";
+    if (!unstakeEnabled) {
+      return NextResponse.json({ error: "Unstaking is currently disabled by admin." }, { status: 400 });
     }
 
     await unstakeFromCampaign(user.id, user.stakeAmount);
