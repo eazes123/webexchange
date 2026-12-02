@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Zap, Shield, ArrowRight, RefreshCw, CheckCircle, ChevronDown } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { COUNTRIES, DEFAULT_COUNTRY, flagEmoji, type Country } from "@/lib/countries";
@@ -13,7 +13,6 @@ export default function RegisterPage() {
   const t = useTranslations("auth");
   const STEPS = [t("step_account"), t("step_verify")] as const;
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { hydrate, setRegisteredEmail } = useStore();
 
   const [step, setStep]               = useState(0);
@@ -43,7 +42,7 @@ export default function RegisterPage() {
       .catch(() => {});
 
     // Capture referral code from URL and lock it in localStorage
-    const urlRef = searchParams.get("ref");
+    const urlRef = new URLSearchParams(window.location.search).get("ref");
     try {
       const stored = localStorage.getItem("grox_ref");
       if (!stored && urlRef) {

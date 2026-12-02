@@ -199,19 +199,19 @@ export default function RefPanelPage() {
       {tab === "overview" && (
         <div className="rounded-2xl p-5 border" style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
           <h3 className="font-semibold mb-4 text-sm">Earnings — Last 6 Months</h3>
-          <div className="flex items-end gap-2 h-32">
+          <div className="flex items-end gap-2" style={{ height: "7rem" }}>
             {earningsChart.map((p, i) => {
-              const h = maxEarned > 0 ? Math.max(4, (p.earned / maxEarned) * 100) : 4;
+              const BAR_MAX_PX = 80;
+              const barH = maxEarned > 0 ? Math.max(4, Math.round((p.earned / maxEarned) * BAR_MAX_PX)) : 4;
               return (
                 <div key={p.month} className="flex flex-col items-center gap-1 flex-1">
-                  <span className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>
+                  <span className="text-xs" style={{ color: "var(--ex-fg-muted)", minHeight: "1rem" }}>
                     {p.earned > 0 ? `$${fmt(p.earned)}` : ""}
                   </span>
                   <div className="w-full rounded-t-md transition-all"
                     style={{
-                      height: `${h}%`,
+                      height: `${barH}px`,
                       background: p.earned > 0 ? "var(--ex-yellow, #f59e0b)" : "var(--ex-card2)",
-                      minHeight: "4px",
                     }} />
                   <span className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>{monthLabels[i]}</span>
                 </div>

@@ -89,6 +89,8 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
   const [blinkCount, setBlinkCount]   = useState(0);
   const [errorMsg, setErrorMsg]       = useState("");
   const [flashGreen, setFlashGreen]   = useState(false);
+  const [permDenied, setPermDenied]   = useState(false);
+  const [isModelError, setIsModelError] = useState(false);
 
   // ── Load face-api.js models ───────────────────────────────────────────────────
   useEffect(() => {
@@ -103,6 +105,7 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
         phaseRef.current = "positioning";
         setPhase("positioning");
       } catch {
+        setIsModelError(true);
         setErrorMsg("Failed to load face detection. Please reload the page and try again.");
         phaseRef.current = "error";
         setPhase("error");
@@ -123,8 +126,14 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
         if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
         streamRef.current = stream;
         if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); }
-      } catch {
-        setErrorMsg("Camera access denied. Please allow camera access and try again.");
+      } catch (err: any) {
+        const denied = err?.name === "NotAllowedError" || err?.name === "PermissionDeniedError";
+        setPermDenied(denied);
+        setErrorMsg(
+          denied
+            ? "Camera access is blocked. Enable camera access in your browser settings, then click Try Again."
+            : "Could not access camera. Make sure your camera is connected and not in use by another app.",
+        );
         phaseRef.current = "error";
         setPhase("error");
       }
@@ -139,6 +148,13 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
       streamRef.current?.getTracks().forEach(t => t.stop());
       streamRef.current = null;
     };
+  }, []);
+
+  const retryCamera = useCallback(() => {
+    setErrorMsg("");
+    setPermDenied(false);
+    phaseRef.current = "positioning";
+    setPhase("positioning");
   }, []);
 
   // ── Capture selfie ────────────────────────────────────────────────────────────
@@ -394,13 +410,33 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
         <AlertCircle className="w-8 h-8 text-[#f6465d]" />
       </div>
       <div>
-        <p className="font-bold text-white mb-1">Liveness Check Error</p>
-        <p className="text-sm text-gray-400 max-w-xs">{errorMsg}</p>
+        <p className="font-bold text-white mb-1">
+          {permDenied ? "Camera Access Blocked" : "Liveness Check Error"}
+        </p>
+        <p className="text-sm text-gray-400 max-w-xs mx-auto">{errorMsg}</p>
+        {permDenied && (
+          <div className="mt-3 text-left bg-ex-card2 border border-ex-border rounded-xl p-3 max-w-xs mx-auto">
+            <p className="text-xs font-semibold text-gray-400 mb-2">How to allow camera:</p>
+            <div className="space-y-1 text-xs text-gray-500">
+              <p>1. Click the lock / camera icon in your browser&apos;s address bar</p>
+              <p>2. Set <span className="text-white font-medium">Camera</span> to <span className="text-[#0ecb81] font-medium">Allow</span></p>
+              <p>3. Click <span className="text-[#f0b90b] font-medium">Try Again</span> below</p>
+            </div>
+          </div>
+        )}
       </div>
-      <button onClick={onCancel}
-        className="px-6 py-2.5 rounded-xl bg-ex-card2 border border-ex-border text-sm font-semibold text-gray-300 hover:bg-ex-card2 transition-colors">
-        Go Back
-      </button>
+      <div className="flex gap-3 flex-wrap justify-center">
+        {!isModelError && (
+          <button onClick={retryCamera}
+            className="px-6 py-2.5 rounded-xl bg-[#f0b90b]/10 border border-[#f0b90b]/30 text-sm font-semibold text-[#f0b90b] hover:bg-[#f0b90b]/20 transition-colors flex items-center gap-2">
+            <Camera className="w-4 h-4" /> Try Again
+          </button>
+        )}
+        <button onClick={isModelError ? () => window.location.reload() : onCancel}
+          className="px-6 py-2.5 rounded-xl bg-ex-card2 border border-ex-border text-sm font-semibold text-gray-300 hover:text-white transition-colors">
+          {isModelError ? "Reload Page" : "Go Back"}
+        </button>
+      </div>
     </div>
   );
 

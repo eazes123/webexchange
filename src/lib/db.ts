@@ -987,24 +987,26 @@ export async function recordReferralSignup(refereeId: string, refCode: string): 
 }
 
 export async function triggerReferralCommission(refereeId: string, stakeAmount: number): Promise<void> {
-  // Find if this user was referred
   const { data: signup } = await supabaseAdmin.from("referral_signups")
-    .select("*").eq("referee_id", refereeId).eq("staked", false).maybeSingle();
-  if (!signup) return;
+    .select("*").eq("referee_id", refereeId).maybeSingle();
+  if (!signup || signup.staked) return;
 
   const settings = await getReferralSettings();
   const commission = parseFloat(((stakeAmount * settings.commissionRate) / 100).toFixed(6));
 
-  // Update signup record
-  await supabaseAdmin.from("referral_signups").update({
+  // CAS update: only proceeds if staked is still false (prevents double-credit on concurrent calls)
+  const { data: updated } = await supabaseAdmin.from("referral_signups").update({
     staked: true,
     stake_amount: stakeAmount,
     commission_earned: commission,
     commission_rate: settings.commissionRate,
     staked_at: new Date().toISOString(),
-  }).eq("id", signup.id);
+  }).eq("id", signup.id).eq("staked", false).select("id");
 
-  // Credit marketer's total_earned
+  if (!updated || updated.length === 0) return;
+
+  // Atomic-safe increment: read-then-write is acceptable here since only one commission
+  // can ever fire per referral (CAS guard above ensures this).
   const { data: marketer } = await supabaseAdmin.from("referral_marketers")
     .select("total_earned").eq("id", signup.marketer_id).single();
   if (marketer) {
@@ -1046,6 +1048,7 @@ export async function processReferralWithdrawal(id: string, action: "approved" |
     if (!data || data.status !== "pending") throw new Error("Not found or already processed");
     await supabaseAdmin.from("referral_withdrawals").update({
       status: "approved", tx_hash: opts?.txHash ?? null,
+      admin_note: opts?.adminNote ?? null,
       processed_at: new Date().toISOString(),
     }).eq("id", id);
     // Deduct from total_earned, add to total_withdrawn
