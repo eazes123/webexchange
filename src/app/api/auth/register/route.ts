@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   findUserByEmail, createUser, createInitialWallets, countUsers, generateUniqueUid,
+  recordReferralSignup,
 } from "@/lib/db";
 import { hashPassword, ASSETS } from "@/lib/auth-utils";
 import { deriveAddress } from "@/lib/tron";
@@ -38,7 +39,7 @@ function recordRegAttempt(email: string) {
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { fullName, email, phone, country, password } = body;
+  const { fullName, email, phone, country, password, refCode } = body;
 
   if (!fullName || !email || !phone || !country || !password) {
     return NextResponse.json({ error: "All fields required" }, { status: 400 });
@@ -113,6 +114,10 @@ export async function POST(request: NextRequest) {
   });
 
   await createInitialWallets(user.id, ASSETS);
+
+  if (refCode) {
+    recordReferralSignup(user.id, refCode).catch(() => {});
+  }
 
   sendWelcomeEmail(user.email, user.fullName).catch(() => {});
   const otpCode = createOtp(user.email);

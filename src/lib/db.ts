@@ -834,3 +834,232 @@ export async function getUserInternalTransfers(userId: string, limit = 50): Prom
     .limit(limit);
   return (data ?? []).map(rowToTransfer);
 }
+
+// ── Referral System ────────────────────────────────────────────────────────────
+
+export interface DbReferralMarketer {
+  id: string;
+  userId: string;
+  refCode: string;
+  totalEarned: number;
+  totalWithdrawn: number;
+  createdAt: string;
+  user?: { fullName: string; email: string };
+}
+
+export interface DbReferralSignup {
+  id: string;
+  refereeId: string;
+  marketerId: string;
+  staked: boolean;
+  stakeAmount: number | null;
+  commissionEarned: number;
+  commissionRate: number;
+  stakedAt: string | null;
+  createdAt: string;
+  referee?: { fullName: string; email: string };
+}
+
+export interface DbReferralWithdrawal {
+  id: string;
+  marketerId: string;
+  amount: number;
+  network: string;
+  address: string;
+  status: "pending" | "approved" | "rejected";
+  adminNote: string | null;
+  txHash: string | null;
+  requestedAt: string;
+  processedAt: string | null;
+  marketer?: { user?: { fullName: string; email: string } };
+}
+
+export interface DbReferralSettings {
+  commissionRate: number;
+  minWithdrawal: number;
+}
+
+function rowToMarketer(r: any): DbReferralMarketer {
+  return {
+    id: r.id, userId: r.user_id, refCode: r.ref_code,
+    totalEarned: Number(r.total_earned ?? 0),
+    totalWithdrawn: Number(r.total_withdrawn ?? 0),
+    createdAt: r.created_at,
+    user: r.users ? { fullName: r.users.full_name, email: r.users.email } : undefined,
+  };
+}
+
+function rowToReferralSignup(r: any): DbReferralSignup {
+  return {
+    id: r.id, refereeId: r.referee_id, marketerId: r.marketer_id,
+    staked: r.staked ?? false,
+    stakeAmount: r.stake_amount ? Number(r.stake_amount) : null,
+    commissionEarned: Number(r.commission_earned ?? 0),
+    commissionRate: Number(r.commission_rate ?? 0),
+    stakedAt: r.staked_at ?? null,
+    createdAt: r.created_at,
+    referee: r.users ? { fullName: r.users.full_name, email: r.users.email } : undefined,
+  };
+}
+
+function rowToReferralWithdrawal(r: any): DbReferralWithdrawal {
+  return {
+    id: r.id, marketerId: r.marketer_id, amount: Number(r.amount),
+    network: r.network, address: r.address, status: r.status,
+    adminNote: r.admin_note ?? null, txHash: r.tx_hash ?? null,
+    requestedAt: r.requested_at, processedAt: r.processed_at ?? null,
+    marketer: r.referral_marketers ? {
+      user: r.referral_marketers.users
+        ? { fullName: r.referral_marketers.users.full_name, email: r.referral_marketers.users.email }
+        : undefined,
+    } : undefined,
+  };
+}
+
+function generateRefCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+export async function getReferralSettings(): Promise<DbReferralSettings> {
+  const { data } = await supabaseAdmin.from("referral_settings").select("*").eq("id", 1).single();
+  return { commissionRate: Number(data?.commission_rate ?? 5), minWithdrawal: Number(data?.min_withdrawal ?? 200) };
+}
+
+export async function setReferralSettings(settings: Partial<DbReferralSettings>): Promise<void> {
+  const row: any = { id: 1, updated_at: new Date().toISOString() };
+  if (settings.commissionRate !== undefined) row.commission_rate = settings.commissionRate;
+  if (settings.minWithdrawal  !== undefined) row.min_withdrawal  = settings.minWithdrawal;
+  await supabaseAdmin.from("referral_settings").upsert(row, { onConflict: "id" });
+}
+
+export async function getMarketerByUserId(userId: string): Promise<DbReferralMarketer | null> {
+  const { data } = await supabaseAdmin.from("referral_marketers")
+    .select("*, users(full_name, email)").eq("user_id", userId).maybeSingle();
+  return data ? rowToMarketer(data) : null;
+}
+
+export async function getMarketerByRefCode(refCode: string): Promise<DbReferralMarketer | null> {
+  const { data } = await supabaseAdmin.from("referral_marketers")
+    .select("*").eq("ref_code", refCode.toUpperCase()).maybeSingle();
+  return data ? rowToMarketer(data) : null;
+}
+
+export async function getAllMarketers(): Promise<DbReferralMarketer[]> {
+  const { data } = await supabaseAdmin.from("referral_marketers")
+    .select("*, users(full_name, email)").order("created_at", { ascending: false });
+  return (data ?? []).map(rowToMarketer);
+}
+
+export async function promoteUserToMarketer(userId: string): Promise<DbReferralMarketer> {
+  // Generate unique ref code
+  let refCode = generateRefCode();
+  for (let i = 0; i < 10; i++) {
+    const { data } = await supabaseAdmin.from("referral_marketers").select("id").eq("ref_code", refCode).maybeSingle();
+    if (!data) break;
+    refCode = generateRefCode();
+  }
+  const { data, error } = await supabaseAdmin.from("referral_marketers")
+    .insert({ user_id: userId, ref_code: refCode })
+    .select("*, users(full_name, email)").single();
+  if (error) throw new Error(error.message);
+  return rowToMarketer(data);
+}
+
+export async function revokeMarketer(userId: string): Promise<void> {
+  await supabaseAdmin.from("referral_marketers").delete().eq("user_id", userId);
+}
+
+export async function recordReferralSignup(refereeId: string, refCode: string): Promise<void> {
+  const marketer = await getMarketerByRefCode(refCode);
+  if (!marketer) return;
+  // Don't let marketer refer themselves
+  if (marketer.userId === refereeId) return;
+  // Check not already referred
+  const { data: existing } = await supabaseAdmin.from("referral_signups")
+    .select("id").eq("referee_id", refereeId).maybeSingle();
+  if (existing) return;
+  await supabaseAdmin.from("referral_signups").insert({
+    referee_id: refereeId, marketer_id: marketer.id,
+  });
+}
+
+export async function triggerReferralCommission(refereeId: string, stakeAmount: number): Promise<void> {
+  // Find if this user was referred
+  const { data: signup } = await supabaseAdmin.from("referral_signups")
+    .select("*").eq("referee_id", refereeId).eq("staked", false).maybeSingle();
+  if (!signup) return;
+
+  const settings = await getReferralSettings();
+  const commission = parseFloat(((stakeAmount * settings.commissionRate) / 100).toFixed(6));
+
+  // Update signup record
+  await supabaseAdmin.from("referral_signups").update({
+    staked: true,
+    stake_amount: stakeAmount,
+    commission_earned: commission,
+    commission_rate: settings.commissionRate,
+    staked_at: new Date().toISOString(),
+  }).eq("id", signup.id);
+
+  // Credit marketer's total_earned
+  const { data: marketer } = await supabaseAdmin.from("referral_marketers")
+    .select("total_earned").eq("id", signup.marketer_id).single();
+  if (marketer) {
+    await supabaseAdmin.from("referral_marketers").update({
+      total_earned: Number(marketer.total_earned) + commission,
+    }).eq("id", signup.marketer_id);
+  }
+}
+
+export async function getMarketerSignups(marketerId: string): Promise<DbReferralSignup[]> {
+  const { data } = await supabaseAdmin.from("referral_signups")
+    .select("*, users!referee_id(full_name, email)")
+    .eq("marketer_id", marketerId)
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(rowToReferralSignup);
+}
+
+export async function createReferralWithdrawal(req: {
+  marketerId: string; amount: number; network: string; address: string;
+}): Promise<void> {
+  await supabaseAdmin.from("referral_withdrawals").insert({
+    marketer_id: req.marketerId, amount: req.amount,
+    network: req.network, address: req.address, status: "pending",
+  });
+}
+
+export async function getReferralWithdrawals(marketerId?: string): Promise<DbReferralWithdrawal[]> {
+  let q = supabaseAdmin.from("referral_withdrawals")
+    .select("*, referral_marketers(users(full_name, email))")
+    .order("requested_at", { ascending: false });
+  if (marketerId) q = q.eq("marketer_id", marketerId);
+  const { data } = await q;
+  return (data ?? []).map(rowToReferralWithdrawal);
+}
+
+export async function processReferralWithdrawal(id: string, action: "approved" | "rejected", opts?: { txHash?: string; adminNote?: string }): Promise<void> {
+  if (action === "approved") {
+    const { data } = await supabaseAdmin.from("referral_withdrawals").select("*").eq("id", id).single();
+    if (!data || data.status !== "pending") throw new Error("Not found or already processed");
+    await supabaseAdmin.from("referral_withdrawals").update({
+      status: "approved", tx_hash: opts?.txHash ?? null,
+      processed_at: new Date().toISOString(),
+    }).eq("id", id);
+    // Deduct from total_earned, add to total_withdrawn
+    const { data: mktr } = await supabaseAdmin.from("referral_marketers")
+      .select("total_earned, total_withdrawn").eq("id", data.marketer_id).single();
+    if (mktr) {
+      await supabaseAdmin.from("referral_marketers").update({
+        total_withdrawn: Number(mktr.total_withdrawn) + Number(data.amount),
+      }).eq("id", data.marketer_id);
+    }
+  } else {
+    await supabaseAdmin.from("referral_withdrawals").update({
+      status: "rejected", admin_note: opts?.adminNote ?? null,
+      processed_at: new Date().toISOString(),
+    }).eq("id", id);
+  }
+}

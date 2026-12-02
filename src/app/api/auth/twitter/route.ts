@@ -4,7 +4,8 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const origin   = new URL(request.url).origin;
+  const { origin, searchParams } = new URL(request.url);
+  const refCode  = searchParams.get("ref");
   const supabase = createSupabaseServerClient();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -17,5 +18,13 @@ export async function GET(request: NextRequest) {
   if (error || !data.url) {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", request.url));
   }
-  return NextResponse.redirect(data.url);
+
+  const res = NextResponse.redirect(data.url);
+  if (refCode) {
+    res.cookies.set("grox_ref_pending", refCode, {
+      httpOnly: true, secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", maxAge: 60 * 60, path: "/",
+    });
+  }
+  return res;
 }

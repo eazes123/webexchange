@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import {
   findUserByEmail, createUser, createInitialWallets,
-  createSession, countUsers, generateUniqueUid,
+  createSession, countUsers, generateUniqueUid, recordReferralSignup,
 } from "@/lib/db";
 import { generateToken, SESSION_COOKIE, ASSETS } from "@/lib/auth-utils";
 import { deriveAddress } from "@/lib/tron";
@@ -85,6 +85,11 @@ export async function GET(request: NextRequest) {
 
     await createInitialWallets(user.id, ASSETS);
     sendWelcomeEmail(user.email, user.fullName).catch(() => {});
+
+    const refCode = request.cookies.get("grox_ref_pending")?.value;
+    if (refCode) {
+      recordReferralSignup(user.id, refCode).catch(() => {});
+    }
   }
 
   const token = generateToken();
@@ -100,5 +105,6 @@ export async function GET(request: NextRequest) {
     maxAge: 7 * 24 * 60 * 60,
     path: "/",
   });
+  res.cookies.delete("grox_ref_pending");
   return res;
 }

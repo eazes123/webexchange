@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import SupportPanels from "@/components/SupportPanels";
 
-type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support";
+type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral";
 
 interface AdminUser {
   id: string;
@@ -165,6 +165,19 @@ interface TransferStats {
   uniqueSenders: number;
   assetBreakdown: Record<string, number>;
 }
+
+interface ReferralMarketer {
+  id: string; userId: string; refCode: string;
+  totalEarned: number; totalWithdrawn: number; createdAt: string;
+  user?: { fullName: string; email: string };
+}
+interface ReferralWithdrawal {
+  id: string; marketerId: string; amount: number; network: string; address: string;
+  status: "pending" | "approved" | "rejected"; adminNote: string | null;
+  txHash: string | null; requestedAt: string; processedAt: string | null;
+  marketer?: { user?: { fullName: string; email: string } };
+}
+interface RefSettings { commissionRate: number; minWithdrawal: number; }
 
 interface AdminStats {
   totalUsers: number;
@@ -325,6 +338,16 @@ export default function AdminPage() {
     chat: SupportChatItem; messages: SupportMsgItem[];
   } | null>(null);
 
+  // Referral state
+  const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
+  const [refWithdrawals, setRefWithdrawals]     = useState<ReferralWithdrawal[]>([]);
+  const [refSettings, setRefSettings]           = useState<RefSettings>({ commissionRate: 5, minWithdrawal: 200 });
+  const [refSettingsForm, setRefSettingsForm]   = useState({ commissionRate: "5", minWithdrawal: "200" });
+  const [editingRefSettings, setEditingRefSettings] = useState(false);
+  const [loadingRef, setLoadingRef]             = useState(false);
+  const [refWdNote, setRefWdNote]               = useState<Record<string, string>>({});
+  const [refWdTx, setRefWdTx]                   = useState<Record<string, string>>({});
+
   // Loading state per section
   const [loadingStats, setLoadingStats]     = useState(false);
   const [loadingUsers, setLoadingUsers]     = useState(false);
@@ -466,6 +489,24 @@ export default function AdminPage() {
     } catch {}
   }, []);
 
+  const fetchReferral = useCallback(async () => {
+    setLoadingRef(true);
+    try {
+      const [mRes, wRes, sRes] = await Promise.all([
+        fetch("/api/referral/marketers"),
+        fetch("/api/referral/admin-withdrawals"),
+        fetch("/api/referral/settings"),
+      ]);
+      if (mRes.ok) { const d = await mRes.json(); setRefMarketers(d.marketers ?? []); }
+      if (wRes.ok) { const d = await wRes.json(); setRefWithdrawals(d.withdrawals ?? []); }
+      if (sRes.ok) {
+        const d = await sRes.json();
+        setRefSettings(d);
+        setRefSettingsForm({ commissionRate: String(d.commissionRate), minWithdrawal: String(d.minWithdrawal) });
+      }
+    } finally { setLoadingRef(false); }
+  }, []);
+
   const openHistoryModal = useCallback(async (chat: SupportChatItem) => {
     try {
       const r = await fetch(`/api/admin/support?chatId=${chat.id}`);
@@ -515,6 +556,7 @@ export default function AdminPage() {
     fetchStats();
     fetchUsers();
     fetchWithdrawals();
+    fetchReferral();
     // Exchange wallet
     fetch("/api/admin/withdrawals", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -530,6 +572,7 @@ export default function AdminPage() {
     if (tab === "transfers" && transfers.length === 0 && !transferMigrationPending) fetchTransfers();
     if (tab === "deposits" && !depositStats) { fetchDeposits(); fetchBalances(); }
     if (tab === "support") fetchSupport();
+    if (tab === "referral" && refMarketers.length === 0 && !loadingRef) fetchReferral();
   }, [tab]);
 
   // Always poll support chats for tab badge
@@ -686,6 +729,7 @@ export default function AdminPage() {
     { id: "transactions", label: "Transactions", icon: Activity },
     { id: "transfers",    label: "Transfers",    icon: Send,          badge: transferStats?.count },
     { id: "support",      label: "Support",      icon: Headset,       badge: supportPending.length },
+    { id: "referral",     label: "Referral",     icon: Gift,          badge: refWithdrawals.filter(w => w.status === "pending").length },
   ];
 
   return (
@@ -947,6 +991,54 @@ export default function AdminPage() {
                                     <div className="font-semibold text-white truncate font-mono text-xs">{r.value}</div>
                                   </div>
                                 ))}
+                              </div>
+                              {/* Referral marketer promote/revoke */}
+                              <div className="mt-3 flex items-center gap-2">
+                                {refMarketers.some(m => m.userId === u.id) ? (
+                                  <>
+                                    <span className="text-xs text-ex-yellow font-semibold flex items-center gap-1">
+                                      <Gift className="w-3 h-3" /> Referral Marketer · {refMarketers.find(m => m.userId === u.id)?.refCode}
+                                    </span>
+                                    <button disabled={!!actionLoading}
+                                      onClick={async () => {
+                                        setActionLoading(u.id + "revoke_ref");
+                                        try {
+                                          const r = await fetch("/api/referral/marketers", {
+                                            method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ userId: u.id, action: "revoke" }),
+                                          });
+                                          const d = await r.json();
+                                          if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                          toast.success("Marketer revoked");
+                                          fetchReferral();
+                                        } catch { toast.error("Action failed"); }
+                                        finally { setActionLoading(null); }
+                                      }}
+                                      className="text-xs px-2.5 py-1 rounded-lg bg-ex-red/10 text-ex-red border border-ex-red/30 hover:bg-ex-red/20 transition-colors disabled:opacity-50">
+                                      {actionLoading === u.id + "revoke_ref" ? <RefreshCw className="w-3 h-3 animate-spin inline" /> : "Revoke Marketer"}
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button disabled={!!actionLoading}
+                                    onClick={async () => {
+                                      setActionLoading(u.id + "promote_ref");
+                                      try {
+                                        const r = await fetch("/api/referral/marketers", {
+                                          method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ userId: u.id, action: "promote" }),
+                                        });
+                                        const d = await r.json();
+                                        if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                        toast.success(`Promoted! Ref code: ${d.marketer?.refCode}`);
+                                        fetchReferral();
+                                      } catch { toast.error("Action failed"); }
+                                      finally { setActionLoading(null); }
+                                    }}
+                                    className="text-xs px-2.5 py-1 rounded-lg bg-ex-yellow/10 text-ex-yellow border border-ex-yellow/30 hover:bg-ex-yellow/20 transition-colors disabled:opacity-50 flex items-center gap-1">
+                                    {actionLoading === u.id + "promote_ref" ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Gift className="w-3 h-3" />}
+                                    Promote to Marketer
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2308,6 +2400,224 @@ export default function AdminPage() {
                 <p className="text-xs mt-1">When users request a human agent, they appear here</p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* ── REFERRAL ─────────────────────────────────────────────────────── */}
+        {tab === "referral" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Gift className="w-5 h-5 text-ex-yellow" />
+                <h2 className="text-lg font-black">Referral System</h2>
+              </div>
+              <button onClick={fetchReferral} className="text-xs text-gray-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors">
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingRef ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
+
+            {/* Settings */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold text-sm">Global Settings</h3>
+                {!editingRefSettings ? (
+                  <button onClick={() => setEditingRefSettings(true)}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-ex-border hover:bg-ex-card2 transition-colors">
+                    Edit
+                  </button>
+                ) : (
+                  <div className="flex gap-2">
+                    <button onClick={async () => {
+                      const cr = parseFloat(refSettingsForm.commissionRate);
+                      const mw = parseFloat(refSettingsForm.minWithdrawal);
+                      if (isNaN(cr) || isNaN(mw)) { toast.error("Invalid values"); return; }
+                      const r = await fetch("/api/referral/settings", {
+                        method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ commissionRate: cr, minWithdrawal: mw }),
+                      });
+                      const d = await r.json();
+                      if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                      toast.success("Settings saved");
+                      setRefSettings({ commissionRate: cr, minWithdrawal: mw });
+                      setEditingRefSettings(false);
+                    }}
+                      className="text-xs px-3 py-1.5 rounded-lg bg-ex-green/10 text-ex-green border border-ex-green/30 hover:bg-ex-green/20 transition-colors flex items-center gap-1">
+                      <Save className="w-3 h-3" /> Save
+                    </button>
+                    <button onClick={() => { setEditingRefSettings(false); setRefSettingsForm({ commissionRate: String(refSettings.commissionRate), minWithdrawal: String(refSettings.minWithdrawal) }); }}
+                      className="text-xs px-3 py-1.5 rounded-lg border border-ex-border hover:bg-ex-card2 transition-colors">
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Commission Rate (%)</label>
+                  {editingRefSettings ? (
+                    <input className="ex-input text-sm" type="number" min="0" max="100" step="0.01"
+                      value={refSettingsForm.commissionRate}
+                      onChange={e => setRefSettingsForm(f => ({ ...f, commissionRate: e.target.value }))} />
+                  ) : (
+                    <p className="text-xl font-black">{refSettings.commissionRate}%</p>
+                  )}
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 block mb-1">Min Withdrawal (USDT)</label>
+                  {editingRefSettings ? (
+                    <input className="ex-input text-sm" type="number" min="1" step="1"
+                      value={refSettingsForm.minWithdrawal}
+                      onChange={e => setRefSettingsForm(f => ({ ...f, minWithdrawal: e.target.value }))} />
+                  ) : (
+                    <p className="text-xl font-black">${refSettings.minWithdrawal}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Marketers list */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-ex-border flex items-center justify-between">
+                <h3 className="font-semibold text-sm">Marketers ({refMarketers.length})</h3>
+                <span className="text-xs text-gray-500">Promote users from the Users tab</span>
+              </div>
+              {loadingRef ? (
+                <div className="p-8 text-center text-gray-400"><RefreshCw className="w-5 h-5 animate-spin mx-auto" /></div>
+              ) : refMarketers.length === 0 ? (
+                <div className="p-8 text-center text-gray-500">No marketers yet. Promote a user from the Users tab.</div>
+              ) : (
+                <table className="w-full exchange-table">
+                  <thead>
+                    <tr>
+                      <th className="text-left">User</th>
+                      <th className="text-left hidden sm:table-cell">Ref Code</th>
+                      <th className="text-right">Earned</th>
+                      <th className="text-right hidden md:table-cell">Withdrawn</th>
+                      <th className="text-right hidden md:table-cell">Available</th>
+                      <th className="text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {refMarketers.map(m => (
+                      <tr key={m.id}>
+                        <td>
+                          <div className="font-semibold text-sm">{m.user?.fullName ?? "—"}</div>
+                          <div className="text-xs text-gray-500">{m.user?.email ?? "—"}</div>
+                        </td>
+                        <td className="font-mono text-xs hidden sm:table-cell text-ex-yellow">{m.refCode}</td>
+                        <td className="text-right font-num text-sm">${m.totalEarned.toFixed(2)}</td>
+                        <td className="text-right font-num text-sm hidden md:table-cell">${m.totalWithdrawn.toFixed(2)}</td>
+                        <td className="text-right font-num text-sm text-ex-green hidden md:table-cell">${Math.max(0, m.totalEarned - m.totalWithdrawn).toFixed(2)}</td>
+                        <td className="text-center">
+                          <button
+                            disabled={!!actionLoading}
+                            onClick={async () => {
+                              setActionLoading(m.id + "revoke");
+                              try {
+                                const r = await fetch("/api/referral/marketers", {
+                                  method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ userId: m.userId, action: "revoke" }),
+                                });
+                                const d = await r.json();
+                                if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                toast.success("Marketer revoked");
+                                fetchReferral();
+                              } catch { toast.error("Action failed"); }
+                              finally { setActionLoading(null); }
+                            }}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-ex-red/10 text-ex-red border border-ex-red/30 hover:bg-ex-red/20 transition-colors disabled:opacity-50">
+                            {actionLoading === m.id + "revoke" ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Revoke"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Withdrawal requests */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-ex-border">
+                <h3 className="font-semibold text-sm">
+                  Withdrawal Requests
+                  {refWithdrawals.filter(w => w.status === "pending").length > 0 && (
+                    <span className="ml-2 bg-ex-yellow text-black text-xs font-black px-1.5 py-0.5 rounded-full">
+                      {refWithdrawals.filter(w => w.status === "pending").length} pending
+                    </span>
+                  )}
+                </h3>
+              </div>
+              {refWithdrawals.length === 0 ? (
+                <div className="p-8 text-center text-gray-500">No withdrawal requests</div>
+              ) : (
+                <div className="divide-y divide-ex-border">
+                  {refWithdrawals.map(w => (
+                    <div key={w.id} className="px-5 py-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-semibold">${w.amount.toFixed(2)}</span>
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-ex-card2 text-gray-400">{w.network}</span>
+                            <Badge status={w.status} />
+                          </div>
+                          <p className="text-xs text-gray-500 mb-0.5">{w.marketer?.user?.fullName ?? "—"} · {w.marketer?.user?.email ?? "—"}</p>
+                          <p className="text-xs font-mono text-gray-500 truncate">{w.address}</p>
+                          <p className="text-xs text-gray-600 mt-0.5">{new Date(w.requestedAt).toLocaleString()}</p>
+                          {w.adminNote && <p className="text-xs italic text-gray-500 mt-1">{w.adminNote}</p>}
+                        </div>
+                        {w.status === "pending" && (
+                          <div className="flex flex-col gap-2 shrink-0 min-w-[180px]">
+                            <input className="ex-input text-xs h-7" placeholder="TX hash (optional)"
+                              value={refWdTx[w.id] ?? ""} onChange={e => setRefWdTx(p => ({ ...p, [w.id]: e.target.value }))} />
+                            <input className="ex-input text-xs h-7" placeholder="Admin note (optional)"
+                              value={refWdNote[w.id] ?? ""} onChange={e => setRefWdNote(p => ({ ...p, [w.id]: e.target.value }))} />
+                            <div className="flex gap-1.5">
+                              <button disabled={!!actionLoading}
+                                onClick={async () => {
+                                  setActionLoading(w.id + "approved");
+                                  try {
+                                    const r = await fetch("/api/referral/admin-withdrawals", {
+                                      method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ id: w.id, action: "approved", txHash: refWdTx[w.id] || undefined, adminNote: refWdNote[w.id] || undefined }),
+                                    });
+                                    const d = await r.json();
+                                    if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                    toast.success("Withdrawal approved");
+                                    fetchReferral();
+                                  } catch { toast.error("Action failed"); }
+                                  finally { setActionLoading(null); }
+                                }}
+                                className="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-ex-green/10 text-ex-green border border-ex-green/30 hover:bg-ex-green/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-1">
+                                {actionLoading === w.id + "approved" ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} Approve
+                              </button>
+                              <button disabled={!!actionLoading}
+                                onClick={async () => {
+                                  setActionLoading(w.id + "rejected");
+                                  try {
+                                    const r = await fetch("/api/referral/admin-withdrawals", {
+                                      method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ id: w.id, action: "rejected", adminNote: refWdNote[w.id] || undefined }),
+                                    });
+                                    const d = await r.json();
+                                    if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                    toast.success("Withdrawal rejected");
+                                    fetchReferral();
+                                  } catch { toast.error("Action failed"); }
+                                  finally { setActionLoading(null); }
+                                }}
+                                className="flex-1 text-xs px-2.5 py-1.5 rounded-lg bg-ex-red/10 text-ex-red border border-ex-red/30 hover:bg-ex-red/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-1">
+                                {actionLoading === w.id + "rejected" ? <RefreshCw className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />} Reject
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

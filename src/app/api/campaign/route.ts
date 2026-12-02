@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser, getUserWallet,
   stakeForCampaign, unstakeFromCampaign, distributeReward,
-  getSetting, getCampaignStats,
+  getSetting, getCampaignStats, triggerReferralCommission,
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
@@ -74,6 +74,7 @@ export async function POST(request: NextRequest) {
     }
 
     await stakeForCampaign(user.id, STAKE_AMOUNT);
+    await triggerReferralCommission(user.id, STAKE_AMOUNT).catch(() => {});
     return NextResponse.json({ success: true, message: "500 USDT staked in New Year Campaign" });
   }
 

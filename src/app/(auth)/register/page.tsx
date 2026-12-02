@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Zap, Shield, ArrowRight, RefreshCw, CheckCircle, ChevronDown } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { COUNTRIES, DEFAULT_COUNTRY, flagEmoji, type Country } from "@/lib/countries";
@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const t = useTranslations("auth");
   const STEPS = [t("step_account"), t("step_verify")] as const;
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { hydrate, setRegisteredEmail } = useStore();
 
   const [step, setStep]               = useState(0);
@@ -24,6 +25,7 @@ export default function RegisterPage() {
   const [phoneRaw, setPhoneRaw]       = useState("");
   const [resendRemaining, setResendRemaining] = useState(3);
   const [resendCooldown, setResendCooldown]   = useState(0);
+  const [refLocked, setRefLocked]             = useState(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -39,6 +41,21 @@ export default function RegisterPage() {
       .then(r => r.json())
       .then(d => setSpotsLeft(d.spotsLeft ?? Math.max(10, 1000 - (d.stakedCount ?? 0))))
       .catch(() => {});
+
+    // Capture referral code from URL and lock it in localStorage
+    const urlRef = searchParams.get("ref");
+    try {
+      const stored = localStorage.getItem("grox_ref");
+      if (!stored && urlRef) {
+        localStorage.setItem("grox_ref", JSON.stringify({ code: urlRef, savedAt: Date.now() }));
+      }
+      const refEntry = localStorage.getItem("grox_ref");
+      if (refEntry) {
+        const { code } = JSON.parse(refEntry);
+        setForm(f => ({ ...f, referral: code }));
+        setRefLocked(true);
+      }
+    } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [form, setForm] = useState({
@@ -77,6 +94,7 @@ export default function RegisterPage() {
           phone: phoneRaw ? `${dialCountry.dial}${phoneRaw}` : "",
           country: form.country,
           password: form.password,
+          ...(form.referral ? { refCode: form.referral } : {}),
         }),
       });
       const data = await res.json();
@@ -193,7 +211,7 @@ export default function RegisterPage() {
           {/* OAuth buttons */}
           <div className="flex gap-2 mb-4">
           <a
-            href="/api/auth/google"
+            href={form.referral ? `/api/auth/google?ref=${form.referral}` : "/api/auth/google"}
             className="flex items-center justify-center gap-2 flex-1 py-2.5 bg-white/5 border border-ex-border rounded-xl text-sm font-semibold hover:bg-white/10 transition-colors"
           >
             <svg width="18" height="18" viewBox="0 0 48 48">
@@ -205,7 +223,7 @@ export default function RegisterPage() {
             {t("signup_google")}
           </a>
           <a
-            href="/api/auth/twitter"
+            href={form.referral ? `/api/auth/twitter?ref=${form.referral}` : "/api/auth/twitter"}
             className="flex items-center justify-center gap-2 flex-1 py-2.5 bg-white/5 border border-ex-border rounded-xl text-sm font-semibold hover:bg-white/10 transition-colors"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
@@ -296,8 +314,20 @@ export default function RegisterPage() {
               </div>
               <div className="col-span-2">
                 <label className="block text-sm text-gray-400 mb-1.5">{t("referral_label")}</label>
-                <input className="ex-input" type="text" placeholder={t("referral_placeholder")}
-                  value={form.referral} onChange={field("referral")} />
+                <input
+                  className="ex-input disabled:opacity-60 disabled:cursor-not-allowed"
+                  type="text"
+                  placeholder={t("referral_placeholder")}
+                  value={form.referral}
+                  onChange={field("referral")}
+                  disabled={refLocked}
+                  readOnly={refLocked}
+                />
+                {refLocked && (
+                  <p className="text-xs mt-1" style={{ color: "var(--ex-fg-muted)" }}>
+                    Referral code applied automatically
+                  </p>
+                )}
               </div>
             </div>
 
