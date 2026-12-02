@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Users, Shield, Gift, Search, Check, X,
@@ -170,6 +170,12 @@ interface ReferralMarketer {
   id: string; userId: string; refCode: string;
   totalEarned: number; totalWithdrawn: number; createdAt: string;
   user?: { fullName: string; email: string };
+}
+interface ReferralSignupAdmin {
+  id: string; refereeId: string; marketerId: string;
+  staked: boolean; stakeAmount: number | null;
+  commissionEarned: number; clearsAt: string | null; createdAt: string;
+  referee?: { fullName: string; email: string };
 }
 interface ReferralWithdrawal {
   id: string; marketerId: string; amount: number; network: string; address: string;
@@ -342,6 +348,8 @@ export default function AdminPage() {
   // Referral state
   const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
   const [refWithdrawals, setRefWithdrawals]     = useState<ReferralWithdrawal[]>([]);
+  const [refSignups, setRefSignups]             = useState<ReferralSignupAdmin[]>([]);
+  const [expandedMarketer, setExpandedMarketer] = useState<string | null>(null);
   const [refSettings, setRefSettings]           = useState<RefSettings>({ commissionRate: 5, minWithdrawal: 200, clearanceDays: 1 });
   const [refSettingsForm, setRefSettingsForm]   = useState({ commissionRate: "5", minWithdrawal: "200", clearanceDays: "1" });
   const [editingRefSettings, setEditingRefSettings] = useState(false);
@@ -493,13 +501,15 @@ export default function AdminPage() {
   const fetchReferral = useCallback(async () => {
     setLoadingRef(true);
     try {
-      const [mRes, wRes, sRes] = await Promise.all([
+      const [mRes, wRes, sRes, sigRes] = await Promise.all([
         fetch("/api/referral/marketers"),
         fetch("/api/referral/admin-withdrawals"),
         fetch("/api/referral/settings"),
+        fetch("/api/referral/admin-signups"),
       ]);
-      if (mRes.ok) { const d = await mRes.json(); setRefMarketers(d.marketers ?? []); }
-      if (wRes.ok) { const d = await wRes.json(); setRefWithdrawals(d.withdrawals ?? []); }
+      if (mRes.ok)  { const d = await mRes.json();  setRefMarketers(d.marketers ?? []); }
+      if (wRes.ok)  { const d = await wRes.json();  setRefWithdrawals(d.withdrawals ?? []); }
+      if (sigRes.ok){ const d = await sigRes.json(); setRefSignups(d.signups ?? []); }
       if (sRes.ok) {
         const d = await sRes.json();
         setRefSettings(d);
@@ -563,7 +573,7 @@ export default function AdminPage() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "get_exchange_wallet" }),
     }).then(r => r.json()).then(d => { if (d.exchangeWalletAddress) setExchangeWallet(d.exchangeWalletAddress); }).catch(() => {});
-  }, [fetchStats, fetchUsers, fetchWithdrawals]);
+  }, [fetchStats, fetchUsers, fetchWithdrawals, fetchReferral]);
 
   // Lazy load per tab
   useEffect(() => {
@@ -951,8 +961,8 @@ export default function AdminPage() {
                   </thead>
                   <tbody>
                     {filteredUsers.map(u => (
-                      <>
-                        <tr key={u.id} className="cursor-pointer" onClick={() => setExpandedUser(expandedUser === u.id ? null : u.id)}>
+                      <React.Fragment key={u.id}>
+                        <tr className="cursor-pointer" onClick={() => setExpandedUser(expandedUser === u.id ? null : u.id)}>
                           <td className="text-gray-500 text-xs font-mono">#{u.queuePosition}</td>
                           <td>
                             <div className="font-semibold text-sm">{u.fullName}</div>
@@ -993,6 +1003,30 @@ export default function AdminPage() {
                                   </div>
                                 ))}
                               </div>
+                              {/* Referred by */}
+                              {(() => {
+                                const signup = refSignups.find(s => s.refereeId === u.id);
+                                if (!signup) return null;
+                                const mktr = refMarketers.find(m => m.id === signup.marketerId);
+                                return (
+                                  <div className="mt-3 bg-ex-card border border-ex-yellow/20 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap">
+                                    <Gift className="w-3.5 h-3.5 text-ex-yellow flex-shrink-0" />
+                                    <span className="text-xs text-gray-500">Referred by:</span>
+                                    <span className="text-xs font-semibold text-white">{mktr?.user?.fullName ?? "—"}</span>
+                                    <span className="text-xs font-mono text-ex-yellow">({mktr?.refCode ?? "—"})</span>
+                                    {signup.staked ? (
+                                      <span className="text-xs text-ex-green ml-1">
+                                        · Staked ${signup.stakeAmount?.toLocaleString()} · Commission ${signup.commissionEarned.toFixed(2)}
+                                        {signup.clearsAt && new Date(signup.clearsAt) > new Date() && (
+                                          <span className="text-ex-yellow ml-1">(pending until {new Date(signup.clearsAt).toLocaleDateString()})</span>
+                                        )}
+                                      </span>
+                                    ) : (
+                                      <span className="text-xs text-gray-500 ml-1">· Not staked yet</span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                               {/* Referral marketer promote/revoke */}
                               <div className="mt-3 flex items-center gap-2">
                                 {refMarketers.some(m => m.userId === u.id) ? (
@@ -1044,7 +1078,7 @@ export default function AdminPage() {
                             </td>
                           </tr>
                         )}
-                      </>
+                      </React.Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -2526,6 +2560,7 @@ export default function AdminPage() {
                     <tr>
                       <th className="text-left">User</th>
                       <th className="text-left hidden sm:table-cell">Ref Code</th>
+                      <th className="text-right hidden lg:table-cell">Referrals</th>
                       <th className="text-right">Earned</th>
                       <th className="text-right hidden md:table-cell">Withdrawn</th>
                       <th className="text-right hidden md:table-cell">Available</th>
@@ -2533,39 +2568,101 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {refMarketers.map(m => (
-                      <tr key={m.id}>
-                        <td>
-                          <div className="font-semibold text-sm">{m.user?.fullName ?? "—"}</div>
-                          <div className="text-xs text-gray-500">{m.user?.email ?? "—"}</div>
-                        </td>
-                        <td className="font-mono text-xs hidden sm:table-cell text-ex-yellow">{m.refCode}</td>
-                        <td className="text-right font-num text-sm">${m.totalEarned.toFixed(2)}</td>
-                        <td className="text-right font-num text-sm hidden md:table-cell">${m.totalWithdrawn.toFixed(2)}</td>
-                        <td className="text-right font-num text-sm text-ex-green hidden md:table-cell">${Math.max(0, m.totalEarned - m.totalWithdrawn).toFixed(2)}</td>
-                        <td className="text-center">
-                          <button
-                            disabled={!!actionLoading}
-                            onClick={async () => {
-                              setActionLoading(m.id + "revoke");
-                              try {
-                                const r = await fetch("/api/referral/marketers", {
-                                  method: "POST", headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ userId: m.userId, action: "revoke" }),
-                                });
-                                const d = await r.json();
-                                if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
-                                toast.success("Marketer revoked");
-                                fetchReferral();
-                              } catch { toast.error("Action failed"); }
-                              finally { setActionLoading(null); }
-                            }}
-                            className="text-xs px-2.5 py-1 rounded-lg bg-ex-red/10 text-ex-red border border-ex-red/30 hover:bg-ex-red/20 transition-colors disabled:opacity-50">
-                            {actionLoading === m.id + "revoke" ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Revoke"}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {refMarketers.map(m => {
+                      const mSignups = refSignups.filter(s => s.marketerId === m.id);
+                      const stakedCount = mSignups.filter(s => s.staked).length;
+                      const pendingBal = mSignups
+                        .filter(s => s.staked && s.clearsAt && new Date(s.clearsAt) > new Date())
+                        .reduce((sum, s) => sum + s.commissionEarned, 0);
+                      const availBal = Math.max(0, m.totalEarned - m.totalWithdrawn - pendingBal);
+                      return (
+                        <React.Fragment key={m.id}>
+                          <tr className="cursor-pointer hover:bg-white/[0.015]"
+                            onClick={() => setExpandedMarketer(expandedMarketer === m.id ? null : m.id)}>
+                            <td>
+                              <div className="font-semibold text-sm">{m.user?.fullName ?? "—"}</div>
+                              <div className="text-xs text-gray-500">{m.user?.email ?? "—"}</div>
+                            </td>
+                            <td className="font-mono text-xs hidden sm:table-cell text-ex-yellow">{m.refCode}</td>
+                            <td className="text-right hidden lg:table-cell">
+                              <div className="text-sm font-semibold">
+                                <span className="text-ex-green">{stakedCount}</span>
+                                <span className="text-gray-600">/{mSignups.length}</span>
+                              </div>
+                              <div className="text-[10px] text-gray-600">staked/total</div>
+                            </td>
+                            <td className="text-right font-num text-sm">${m.totalEarned.toFixed(2)}</td>
+                            <td className="text-right font-num text-sm hidden md:table-cell">${m.totalWithdrawn.toFixed(2)}</td>
+                            <td className="text-right font-num text-sm hidden md:table-cell">
+                              <div className="text-ex-green">${availBal.toFixed(2)}</div>
+                              {pendingBal > 0 && (
+                                <div className="text-[10px] text-ex-yellow">${pendingBal.toFixed(2)} pending</div>
+                              )}
+                            </td>
+                            <td className="text-center" onClick={e => e.stopPropagation()}>
+                              <button
+                                disabled={!!actionLoading}
+                                onClick={async () => {
+                                  setActionLoading(m.id + "revoke");
+                                  try {
+                                    const r = await fetch("/api/referral/marketers", {
+                                      method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ userId: m.userId, action: "revoke" }),
+                                    });
+                                    const d = await r.json();
+                                    if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                                    toast.success("Marketer revoked");
+                                    fetchReferral();
+                                  } catch { toast.error("Action failed"); }
+                                  finally { setActionLoading(null); }
+                                }}
+                                className="text-xs px-2.5 py-1 rounded-lg bg-ex-red/10 text-ex-red border border-ex-red/30 hover:bg-ex-red/20 transition-colors disabled:opacity-50">
+                                {actionLoading === m.id + "revoke" ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Revoke"}
+                              </button>
+                            </td>
+                          </tr>
+                          {expandedMarketer === m.id && (
+                            <tr>
+                              <td colSpan={7} className="bg-ex-bg/60 px-4 py-3 border-t border-ex-border">
+                                {mSignups.length === 0 ? (
+                                  <p className="text-xs text-gray-600 text-center py-2">No referrals yet</p>
+                                ) : (
+                                  <div className="space-y-1.5">
+                                    <div className="text-xs text-gray-500 font-semibold mb-2">
+                                      Referrals by {m.user?.fullName ?? m.refCode} ({mSignups.length} total, {stakedCount} staked)
+                                    </div>
+                                    {mSignups.map(s => (
+                                      <div key={s.id} className="flex items-center gap-3 bg-ex-card border border-ex-border rounded-xl px-3 py-2 text-xs flex-wrap">
+                                        <div className="min-w-0 flex-1">
+                                          <span className="font-semibold text-white">{s.referee?.fullName ?? "—"}</span>
+                                          <span className="text-gray-500 ml-2">{s.referee?.email ?? "—"}</span>
+                                        </div>
+                                        {s.staked ? (
+                                          <>
+                                            <span className="text-ex-green font-semibold">✓ Staked ${s.stakeAmount?.toLocaleString()}</span>
+                                            <span className="text-gray-400">Commission: ${s.commissionEarned.toFixed(2)}</span>
+                                            {s.clearsAt && new Date(s.clearsAt) > new Date() ? (
+                                              <span className="text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 px-2 py-0.5 rounded-full">
+                                                Pending until {new Date(s.clearsAt).toLocaleDateString()}
+                                              </span>
+                                            ) : (
+                                              <span className="text-ex-green bg-ex-green/10 border border-ex-green/20 px-2 py-0.5 rounded-full">Cleared</span>
+                                            )}
+                                          </>
+                                        ) : (
+                                          <span className="text-gray-600">Signed up · Not staked yet</span>
+                                        )}
+                                        <span className="text-gray-700">{new Date(s.createdAt).toLocaleDateString()}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               )}

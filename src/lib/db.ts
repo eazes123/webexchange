@@ -1050,6 +1050,13 @@ export async function getMarketerSignups(marketerId: string): Promise<DbReferral
   return (data ?? []).map(rowToReferralSignup);
 }
 
+export async function getAllReferralSignupsAdmin(): Promise<DbReferralSignup[]> {
+  const { data } = await supabaseAdmin.from("referral_signups")
+    .select("*, users!referee_id(full_name, email)")
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(rowToReferralSignup);
+}
+
 export async function createReferralWithdrawal(req: {
   marketerId: string; amount: number; network: string; address: string;
 }): Promise<void> {
