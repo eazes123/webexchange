@@ -55,8 +55,10 @@ function TxIcon({ type }: { type: string }) {
     loan_credit:  { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
     reward:       { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
     trade:        { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
-    stake:        { icon: <Lock           className="w-4 h-4" />, cls: "bg-purple-900/30 text-purple-400" },
-    unstake:      { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
+    stake:            { icon: <Lock           className="w-4 h-4" />, cls: "bg-purple-900/30 text-purple-400" },
+    unstake:          { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
+    staking_claim:    { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
+    staking_referral: { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
     fee:          { icon: <Info           className="w-4 h-4" />, cls: "bg-ex-card2 text-gray-400" },
     refund:       { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     transfer_out: { icon: <Send           className="w-4 h-4" />, cls: "bg-orange-500/10 text-orange-400" },
@@ -81,7 +83,7 @@ function StatusChip({ status }: { status: string }) {
 }
 
 function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
-  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in"].includes(tx.type);
+  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral"].includes(tx.type);
   const isOutgoing = ["withdrawal","fee","stake","transfer_out"].includes(tx.type);
   return (
     <div className="flex items-center gap-4 px-5 py-4 hover:bg-ex-card2/30 transition-colors">

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   findUserByEmail, createUser, createInitialWallets, countUsers, generateUniqueUid,
-  recordReferralSignup,
+  recordReferralSignup, ensureUserMarketer,
 } from "@/lib/db";
 import { hashPassword, ASSETS } from "@/lib/auth-utils";
 import { deriveAddress } from "@/lib/tron";
@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
   });
 
   await createInitialWallets(user.id, ASSETS);
+  ensureUserMarketer(user.id).catch(() => {});
 
   if (refCode) {
     recordReferralSignup(user.id, refCode).catch(() => {});

@@ -5,14 +5,14 @@ import {
   Users, Shield, Gift, Search, Check, X,
   TrendingUp, Clock, CheckCircle, XCircle,
   LayoutDashboard, ArrowUpRight, RefreshCw,
-  Lock, Wallet, Power, Trophy, Settings,
+  Lock, Wallet, Power, Trophy, Settings, Zap,
   CreditCard, Activity, ChevronDown, ChevronUp,
   AlertCircle, Ban, Edit3, Save, Headset, Send, MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 import SupportPanels from "@/components/SupportPanels";
 
-type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral";
+type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral" | "staking";
 
 interface AdminUser {
   id: string;
@@ -345,6 +345,15 @@ export default function AdminPage() {
     chat: SupportChatItem; messages: SupportMsgItem[];
   } | null>(null);
 
+  // Staking state
+  const [stakingPlans, setStakingPlans]           = useState<any[]>([]);
+  const [stakingPositions, setStakingPositions]   = useState<any[]>([]);
+  const [stakingMirror, setStakingMirror]         = useState(true);
+  const [loadingStaking, setLoadingStaking]       = useState(false);
+  const [newPlanForm, setNewPlanForm]             = useState({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730" });
+  const [editPlanId, setEditPlanId]               = useState<string | null>(null);
+  const [editPlanForm, setEditPlanForm]           = useState({ name: "", apy: "", minStake: "", status: "active" });
+
   // Referral state
   const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
   const [refWithdrawals, setRefWithdrawals]     = useState<ReferralWithdrawal[]>([]);
@@ -518,6 +527,19 @@ export default function AdminPage() {
     } finally { setLoadingRef(false); }
   }, []);
 
+  const fetchStaking = useCallback(async () => {
+    setLoadingStaking(true);
+    try {
+      const r = await fetch("/api/admin/staking");
+      if (r.ok) {
+        const d = await r.json();
+        setStakingPlans(d.plans ?? []);
+        setStakingPositions(d.positions ?? []);
+        setStakingMirror(d.referralMirrorEnabled ?? true);
+      }
+    } finally { setLoadingStaking(false); }
+  }, []);
+
   const openHistoryModal = useCallback(async (chat: SupportChatItem) => {
     try {
       const r = await fetch(`/api/admin/support?chatId=${chat.id}`);
@@ -584,6 +606,7 @@ export default function AdminPage() {
     if (tab === "deposits" && !depositStats) { fetchDeposits(); fetchBalances(); }
     if (tab === "support") fetchSupport();
     if (tab === "referral" && refMarketers.length === 0 && !loadingRef) fetchReferral();
+    if (tab === "staking" && stakingPlans.length === 0 && !loadingStaking) fetchStaking();
   }, [tab]);
 
   // Always poll support chats for tab badge
@@ -741,6 +764,7 @@ export default function AdminPage() {
     { id: "transfers",    label: "Transfers",    icon: Send,          badge: transferStats?.count },
     { id: "support",      label: "Support",      icon: Headset,       badge: supportPending.length },
     { id: "referral",     label: "Referral",     icon: Gift,          badge: refWithdrawals.filter(w => w.status === "pending").length },
+    { id: "staking",      label: "Staking",      icon: TrendingUp,    badge: stakingPositions.filter((p: any) => p.status === "active").length },
   ];
 
   return (
@@ -2752,6 +2776,187 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+        {/* ── STAKING ──────────────────────────────────────────────────────── */}
+        {tab === "staking" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="font-black text-lg flex items-center gap-2"><TrendingUp className="w-5 h-5 text-ex-yellow" /> Staking Management</h2>
+              <button onClick={fetchStaking} className="text-xs text-gray-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5">
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingStaking ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
+
+            {/* Referral mirror toggle */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-5 flex items-center justify-between">
+              <div>
+                <div className="font-semibold">Referral Mirror Earnings</div>
+                <div className="text-xs text-gray-500 mt-0.5">When a user earns daily staking rewards, their referrer gets the same amount</div>
+              </div>
+              <button
+                onClick={async () => {
+                  const next = !stakingMirror;
+                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set_mirror", enabled: next }) });
+                  if (r.ok) { setStakingMirror(next); toast.success(next ? "Mirror earnings enabled" : "Mirror earnings disabled"); }
+                }}
+                className={`relative w-11 h-6 rounded-full transition-colors ${stakingMirror ? "bg-ex-green" : "bg-gray-600"}`}>
+                <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${stakingMirror ? "translate-x-5" : ""}`} />
+              </button>
+            </div>
+
+            {/* Create new plan */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+              <h3 className="font-bold mb-4 text-sm text-gray-400 uppercase tracking-wide">Create New Plan</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Plan Name</label>
+                  <input value={newPlanForm.name} onChange={e => setNewPlanForm(p => ({ ...p, name: e.target.value }))}
+                    placeholder="e.g. Fixed Deposit 2026"
+                    className="ex-input w-full text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Type</label>
+                  <select value={newPlanForm.type} onChange={e => setNewPlanForm(p => ({ ...p, type: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    <option value="fixed">Fixed (Locked)</option>
+                    <option value="flexible">Flexible (Anytime)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">APY (%)</label>
+                  <input type="number" value={newPlanForm.apy} onChange={e => setNewPlanForm(p => ({ ...p, apy: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="120" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Min Stake (USDT)</label>
+                  <input type="number" value={newPlanForm.minStake} onChange={e => setNewPlanForm(p => ({ ...p, minStake: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="10" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Lock Days (0 = flexible)</label>
+                  <input type="number" value={newPlanForm.lockDays} onChange={e => setNewPlanForm(p => ({ ...p, lockDays: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="730" />
+                </div>
+              </div>
+              <button
+                onClick={async () => {
+                  if (!newPlanForm.name) { toast.error("Plan name required"); return; }
+                  const apy = Number(newPlanForm.apy) / 100;
+                  const lockDays = Number(newPlanForm.lockDays) > 0 ? Number(newPlanForm.lockDays) : null;
+                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create_plan", name: newPlanForm.name, type: newPlanForm.type, apy, minStake: Number(newPlanForm.minStake), lockDays }) });
+                  const d = await r.json();
+                  if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                  toast.success("Plan created!");
+                  setNewPlanForm({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730" });
+                  fetchStaking();
+                }}
+                className="px-5 py-2 bg-ex-yellow text-black font-bold text-sm rounded-xl hover:bg-ex-yellow/90 transition-colors">
+                Create Plan
+              </button>
+            </div>
+
+            {/* Existing plans */}
+            {stakingPlans.length > 0 && (
+              <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+                <h3 className="font-bold mb-4 text-sm text-gray-400 uppercase tracking-wide">Plans ({stakingPlans.length})</h3>
+                <div className="space-y-3">
+                  {stakingPlans.map((plan: any) => (
+                    <div key={plan.id} className="bg-ex-card2 rounded-xl p-4 border border-ex-border">
+                      {editPlanId === plan.id ? (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                          <input value={editPlanForm.name} onChange={e => setEditPlanForm(p => ({ ...p, name: e.target.value }))} className="ex-input text-sm" placeholder="Name" />
+                          <input type="number" value={editPlanForm.apy} onChange={e => setEditPlanForm(p => ({ ...p, apy: e.target.value }))} className="ex-input text-sm" placeholder="APY %" />
+                          <input type="number" value={editPlanForm.minStake} onChange={e => setEditPlanForm(p => ({ ...p, minStake: e.target.value }))} className="ex-input text-sm" placeholder="Min Stake" />
+                          <select value={editPlanForm.status} onChange={e => setEditPlanForm(p => ({ ...p, status: e.target.value }))} className="ex-input text-sm">
+                            <option value="active">Active</option>
+                            <option value="paused">Paused</option>
+                          </select>
+                          <div className="col-span-2 md:col-span-4 flex gap-2">
+                            <button onClick={async () => {
+                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), status: editPlanForm.status }) });
+                              if (r.ok) { toast.success("Plan updated"); setEditPlanId(null); fetchStaking(); }
+                              else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
+                            }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20 transition-colors">Save</button>
+                            <button onClick={() => setEditPlanId(null)} className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white transition-colors">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {plan.type === "fixed" ? <Lock className="w-4 h-4 text-ex-yellow shrink-0" /> : <Zap className="w-4 h-4 text-ex-green shrink-0" />}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm truncate">{plan.name}</div>
+                              <div className="text-xs text-gray-500">
+                                {(plan.apy * 100).toFixed(0)}% APY · Min {plan.minStake} USDT
+                                {plan.lockDays ? ` · ${plan.lockDays}d lock` : " · Flexible"}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${plan.status === "active" ? "bg-ex-green/10 text-ex-green" : "bg-gray-500/10 text-gray-400"}`}>{plan.status}</span>
+                            <button onClick={() => { setEditPlanId(plan.id); setEditPlanForm({ name: plan.name, apy: String((plan.apy * 100).toFixed(0)), minStake: String(plan.minStake), status: plan.status }); }}
+                              className="p-1.5 hover:bg-ex-card rounded-lg transition-colors">
+                              <Edit3 className="w-3.5 h-3.5 text-gray-400" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Active positions */}
+            {stakingPositions.length > 0 && (
+              <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+                <h3 className="font-bold mb-4 text-sm text-gray-400 uppercase tracking-wide">
+                  All Positions ({stakingPositions.filter((p: any) => p.status === "active").length} active)
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 border-b border-ex-border">
+                        <th className="pb-2 pr-4">User</th>
+                        <th className="pb-2 pr-4">Plan</th>
+                        <th className="pb-2 pr-4">Principal</th>
+                        <th className="pb-2 pr-4">Pending</th>
+                        <th className="pb-2 pr-4">Total Earned</th>
+                        <th className="pb-2 pr-4">Status</th>
+                        <th className="pb-2">Staked At</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ex-border/50">
+                      {stakingPositions.map((pos: any) => (
+                        <tr key={pos.id} className="hover:bg-ex-card2/30">
+                          <td className="py-2 pr-4">
+                            <div className="font-medium text-xs">{pos.userFullName}</div>
+                            <div className="text-[11px] text-gray-500">{pos.userEmail}</div>
+                          </td>
+                          <td className="py-2 pr-4 text-xs">{pos.plan?.name ?? "—"}</td>
+                          <td className="py-2 pr-4 font-mono text-xs">{Number(pos.amount).toFixed(2)}</td>
+                          <td className="py-2 pr-4 font-mono text-xs text-ex-green">+{Number(pos.pendingEarnings).toFixed(4)}</td>
+                          <td className="py-2 pr-4 font-mono text-xs">{Number(pos.totalEarned).toFixed(4)}</td>
+                          <td className="py-2 pr-4">
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${pos.status === "active" ? "bg-ex-green/10 text-ex-green" : "bg-gray-500/10 text-gray-400"}`}>{pos.status}</span>
+                          </td>
+                          <td className="py-2 text-xs text-gray-500">{new Date(pos.stakedAt).toLocaleDateString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {stakingPlans.length === 0 && !loadingStaking && (
+              <div className="text-center py-16 text-gray-500">
+                <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p>No staking plans yet. Create one above to get started.</p>
+              </div>
+            )}
+          </div>
+        )}
+
       </div>
     </div>
 

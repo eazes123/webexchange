@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, getMarketerByUserId, getMarketerSignups, getReferralWithdrawals } from "@/lib/db";
+import { getSessionUser, ensureUserMarketer, getMarketerSignups, getReferralWithdrawals } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,7 @@ export async function GET(req: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const marketer = await getMarketerByUserId(user.id);
-  if (!marketer) return NextResponse.json({ error: "Not a referral marketer" }, { status: 403 });
+  const marketer = await ensureUserMarketer(user.id);
 
   const [signups, withdrawals] = await Promise.all([
     getMarketerSignups(marketer.id),

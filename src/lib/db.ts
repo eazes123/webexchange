@@ -1099,3 +1099,326 @@ export async function processReferralWithdrawal(id: string, action: "approved" |
     }).eq("id", id);
   }
 }
+
+/** Auto-create a referral_marketers row for a user if none exists. */
+export async function ensureUserMarketer(userId: string): Promise<DbReferralMarketer> {
+  const existing = await getMarketerByUserId(userId);
+  if (existing) return existing;
+  let refCode = generateRefCode();
+  for (let i = 0; i < 10; i++) {
+    const { data } = await supabaseAdmin.from("referral_marketers").select("id").eq("ref_code", refCode).maybeSingle();
+    if (!data) break;
+    refCode = generateRefCode();
+  }
+  const { data, error } = await supabaseAdmin.from("referral_marketers")
+    .insert({ user_id: userId, ref_code: refCode })
+    .select("*, users(full_name, email)").single();
+  if (error) {
+    // race condition: another call just created it
+    const retry = await getMarketerByUserId(userId);
+    if (retry) return retry;
+    throw new Error(error.message);
+  }
+  return rowToMarketer(data);
+}
+
+// ── Staking Plans ──────────────────────────────────────────────────────────────
+
+export interface DbStakingPlan {
+  id: string;
+  name: string;
+  type: "fixed" | "flexible";
+  apy: number;
+  minStake: number;
+  lockDays: number | null;
+  status: "active" | "paused";
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface DbStakingPosition {
+  id: string;
+  userId: string;
+  planId: string;
+  amount: number;
+  pendingEarnings: number;
+  totalEarned: number;
+  status: "active" | "unstaked";
+  stakedAt: string;
+  unstakedAt: string | null;
+  unlockAt: string | null;
+  lastCreditedAt: string;
+  createdAt: string;
+  plan?: DbStakingPlan;
+}
+
+function rowToPlan(r: any): DbStakingPlan {
+  return {
+    id: r.id, name: r.name, type: r.type,
+    apy: Number(r.apy),
+    minStake: Number(r.min_stake ?? 10),
+    lockDays: r.lock_days ?? null,
+    status: r.status ?? "active",
+    sortOrder: r.sort_order ?? 0,
+    createdAt: r.created_at,
+  };
+}
+
+function rowToPosition(r: any): DbStakingPosition {
+  return {
+    id: r.id, userId: r.user_id, planId: r.plan_id,
+    amount: Number(r.amount),
+    pendingEarnings: Number(r.pending_earnings ?? 0),
+    totalEarned: Number(r.total_earned ?? 0),
+    status: r.status ?? "active",
+    stakedAt: r.staked_at,
+    unstakedAt: r.unstaked_at ?? null,
+    unlockAt: r.unlock_at ?? null,
+    lastCreditedAt: r.last_credited_at,
+    createdAt: r.created_at,
+    plan: r.staking_plans ? rowToPlan(r.staking_plans) : undefined,
+  };
+}
+
+export async function getStakingPlans(statusFilter?: string): Promise<DbStakingPlan[]> {
+  let q = supabaseAdmin.from("staking_plans").select("*").order("sort_order").order("created_at");
+  if (statusFilter) q = q.eq("status", statusFilter);
+  const { data } = await q;
+  return (data ?? []).map(rowToPlan);
+}
+
+export async function createStakingPlan(plan: {
+  name: string; type: "fixed" | "flexible"; apy: number;
+  minStake: number; lockDays: number | null; sortOrder?: number;
+}): Promise<DbStakingPlan> {
+  const { data, error } = await supabaseAdmin.from("staking_plans").insert({
+    name: plan.name, type: plan.type, apy: plan.apy,
+    min_stake: plan.minStake, lock_days: plan.lockDays,
+    sort_order: plan.sortOrder ?? 0,
+  }).select().single();
+  if (error) throw new Error(error.message);
+  return rowToPlan(data);
+}
+
+export async function updateStakingPlan(id: string, fields: Partial<{
+  name: string; apy: number; minStake: number; status: "active" | "paused"; sortOrder: number;
+}>): Promise<void> {
+  const row: any = {};
+  if (fields.name      !== undefined) row.name       = fields.name;
+  if (fields.apy       !== undefined) row.apy        = fields.apy;
+  if (fields.minStake  !== undefined) row.min_stake  = fields.minStake;
+  if (fields.status    !== undefined) row.status     = fields.status;
+  if (fields.sortOrder !== undefined) row.sort_order = fields.sortOrder;
+  await supabaseAdmin.from("staking_plans").update(row).eq("id", id);
+}
+
+export async function getUserStakingPositions(userId: string): Promise<DbStakingPosition[]> {
+  const { data } = await supabaseAdmin.from("staking_positions")
+    .select("*, staking_plans(*)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(rowToPosition);
+}
+
+export async function getAllStakingPositions(): Promise<(DbStakingPosition & { userFullName: string; userEmail: string })[]> {
+  const { data } = await supabaseAdmin.from("staking_positions")
+    .select("*, staking_plans(*), users(full_name, email)")
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(r => ({
+    ...rowToPosition(r),
+    userFullName: r.users?.full_name ?? "",
+    userEmail: r.users?.email ?? "",
+  }));
+}
+
+export async function createStakingPosition(params: {
+  userId: string; planId: string; amount: number; lockDays: number | null;
+}): Promise<DbStakingPosition> {
+  const stakedAt = new Date();
+  const unlockAt = params.lockDays
+    ? new Date(stakedAt.getTime() + params.lockDays * 86_400_000)
+    : null;
+
+  // --- Race-safe guarded wallet deduction (same pattern as executeInternalTransfer) ---
+  const { data: walletRow } = await supabaseAdmin.from("wallet_balances")
+    .select("available, locked")
+    .eq("user_id", params.userId)
+    .eq("symbol", "USDT")
+    .single();
+  if (!walletRow || Number(walletRow.available) < params.amount) {
+    throw new Error("INSUFFICIENT_BALANCE");
+  }
+  const { data: updatedWallet, error: deductErr } = await supabaseAdmin.from("wallet_balances")
+    .update({
+      available: Number(walletRow.available) - params.amount,
+      locked:    Number(walletRow.locked ?? 0)  + params.amount,
+    })
+    .eq("user_id", params.userId)
+    .eq("symbol", "USDT")
+    .gte("available", params.amount)
+    .select("available");
+  if (deductErr || !updatedWallet || updatedWallet.length === 0) {
+    throw new Error("INSUFFICIENT_BALANCE");
+  }
+
+  const { data, error } = await supabaseAdmin.from("staking_positions").insert({
+    user_id: params.userId, plan_id: params.planId, amount: params.amount,
+    staked_at: stakedAt.toISOString(),
+    unlock_at: unlockAt?.toISOString() ?? null,
+    last_credited_at: stakedAt.toISOString().split("T")[0],
+  }).select("*, staking_plans(*)").single();
+  if (error) {
+    // Rollback wallet on position insert failure
+    await supabaseAdmin.from("wallet_balances").update({
+      available: Number(walletRow.available),
+      locked:    Number(walletRow.locked ?? 0),
+    }).eq("user_id", params.userId).eq("symbol", "USDT");
+    throw new Error(error.message);
+  }
+
+  await createTransaction({
+    userId: params.userId, type: "stake", asset: "USDT", amount: params.amount,
+    status: "completed", date: stakedAt.toISOString().split("T")[0],
+    desc: `Staking: Position opened`,
+  });
+
+  return rowToPosition(data);
+}
+
+export async function unstakePosition(positionId: string, userId: string): Promise<void> {
+  const { data: pos } = await supabaseAdmin.from("staking_positions")
+    .select("*, staking_plans(*)").eq("id", positionId).eq("user_id", userId).single();
+  if (!pos) throw new Error("Position not found");
+  if (pos.status !== "active") throw new Error("Position already unstaked");
+  if (pos.staking_plans?.type === "fixed") throw new Error("Fixed deposit cannot be unstaked early");
+
+  // Return principal + pending earnings to available
+  const total = Number(pos.amount) + Number(pos.pending_earnings ?? 0);
+  await updateWalletBalance(userId, "USDT", { available: total, locked: -Number(pos.amount) });
+
+  await supabaseAdmin.from("staking_positions").update({
+    status: "unstaked",
+    unstaked_at: new Date().toISOString(),
+    pending_earnings: 0,
+  }).eq("id", positionId);
+
+  await createTransaction({
+    userId, type: "unstake", asset: "USDT", amount: total,
+    status: "completed", date: new Date().toISOString().split("T")[0],
+    desc: `Staking: Position closed + earnings claimed`,
+  });
+}
+
+export async function claimPositionEarnings(positionId: string, userId: string): Promise<number> {
+  const { data: pos } = await supabaseAdmin.from("staking_positions")
+    .select("pending_earnings, status").eq("id", positionId).eq("user_id", userId).single();
+  if (!pos || pos.status !== "active") throw new Error("Position not found or inactive");
+  const amount = Number(pos.pending_earnings ?? 0);
+  if (amount <= 0) throw new Error("No earnings to claim");
+
+  // CAS guard: zero out pending_earnings only if still >= what we read (prevents double-claim race)
+  const { data: claimed, error: claimErr } = await supabaseAdmin.from("staking_positions")
+    .update({ pending_earnings: 0 })
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .gte("pending_earnings", amount)
+    .select("id");
+  if (claimErr || !claimed || claimed.length === 0) {
+    throw new Error("Claim already in progress, please try again");
+  }
+
+  await updateWalletBalance(userId, "USDT", { available: amount });
+
+  await createTransaction({
+    userId, type: "staking_claim", asset: "USDT", amount,
+    status: "completed", date: new Date().toISOString().split("T")[0],
+    desc: `Staking earnings claimed to wallet`,
+  });
+  return amount;
+}
+
+export async function restakePositionEarnings(positionId: string, userId: string): Promise<number> {
+  const { data: pos } = await supabaseAdmin.from("staking_positions")
+    .select("amount, pending_earnings, status").eq("id", positionId).eq("user_id", userId).single();
+  if (!pos || pos.status !== "active") throw new Error("Position not found or inactive");
+  const earnings = Number(pos.pending_earnings ?? 0);
+  if (earnings <= 0) throw new Error("No earnings to restake");
+
+  const newAmount = Number(pos.amount) + earnings;
+
+  // CAS guard: compound earnings only if pending_earnings still >= what we read (prevents double-restake race)
+  const { data: restaked, error: restakeErr } = await supabaseAdmin.from("staking_positions")
+    .update({ amount: newAmount, pending_earnings: 0 })
+    .eq("id", positionId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .gte("pending_earnings", earnings)
+    .select("id");
+  if (restakeErr || !restaked || restaked.length === 0) {
+    throw new Error("Restake already in progress, please try again");
+  }
+
+  await createTransaction({
+    userId, type: "stake", asset: "USDT", amount: earnings,
+    status: "completed", date: new Date().toISOString().split("T")[0],
+    desc: `Staking earnings restaked (compounded)`,
+  });
+  return newAmount;
+}
+
+/** Called by daily cron — credits pending_earnings for each active position. */
+export async function creditDailyStakingEarnings(): Promise<{ credited: number; referralMirrors: number }> {
+  const today = new Date().toISOString().split("T")[0];
+  const mirrorEnabled = (await getSetting("staking_referral_mirror")) !== "false";
+
+  // Fetch all active positions not yet credited today, with plan info
+  const { data: positions } = await supabaseAdmin.from("staking_positions")
+    .select("*, staking_plans(*)")
+    .eq("status", "active")
+    .lt("last_credited_at", today);
+
+  if (!positions || positions.length === 0) return { credited: 0, referralMirrors: 0 };
+
+  let credited = 0;
+  let referralMirrors = 0;
+
+  for (const pos of positions) {
+    const plan = pos.staking_plans;
+    if (!plan) continue;
+    const dailyRate = Number(plan.apy) / 365;
+    const earning = parseFloat((Number(pos.amount) * dailyRate).toFixed(6));
+    if (earning <= 0) continue;
+
+    await supabaseAdmin.from("staking_positions").update({
+      pending_earnings: Number(pos.pending_earnings ?? 0) + earning,
+      total_earned: Number(pos.total_earned ?? 0) + earning,
+      last_credited_at: today,
+    }).eq("id", pos.id);
+
+    credited++;
+
+    // Referral mirror: credit same amount to referrer's wallet
+    if (mirrorEnabled) {
+      const { data: signup } = await supabaseAdmin.from("referral_signups")
+        .select("marketer_id, referral_marketers(user_id)")
+        .eq("referee_id", pos.user_id)
+        .maybeSingle();
+
+      if (signup?.referral_marketers) {
+        const referrerId = (signup.referral_marketers as any).user_id;
+        if (referrerId && referrerId !== pos.user_id) {
+          await updateWalletBalance(referrerId, "USDT", { available: earning });
+          await createTransaction({
+            userId: referrerId, type: "staking_referral", asset: "USDT", amount: earning,
+            status: "completed", date: today,
+            desc: `Referral staking mirror earning`,
+          });
+          referralMirrors++;
+        }
+      }
+    }
+  }
+
+  return { credited, referralMirrors };
+}
