@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     note:     note ? `[Admin deposit] ${note}` : "[Admin deposit]",
     tx_hash:  null,
     network:  "admin",
-  }).throwOnError().then(() => {}).catch(() => {});
+  }).then(() => {}).catch(() => {});
   // Non-fatal if transactions table schema differs
 
   return NextResponse.json({
