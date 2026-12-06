@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   TrendingUp, Lock, Zap, ChevronRight, RefreshCw, Wallet,
-  Copy, CheckCircle, Users, Gift, ArrowUpRight, Info,
+  Gift, ArrowUpRight, Info,
   Plus, Loader2, AlertCircle, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,8 @@ interface Plan {
   minStake: number;
   lockDays: number | null;
   status: "active" | "paused";
+  stakeCoin: string;
+  earnCoin: string;
 }
 
 interface Position {
@@ -32,22 +34,6 @@ interface Position {
   plan?: Plan;
 }
 
-interface RefUser {
-  id: string;
-  namePreview: string;
-  staked: boolean;
-  stakeAmount: number | null;
-  commissionEarned: number;
-  joinedAt: string;
-}
-
-interface RefStats {
-  refCode: string;
-  totalEarned: number;
-  totalWithdrawn: number;
-  pendingBalance: number;
-  availableBalance: number;
-}
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtUsdt(n: number) {
@@ -86,14 +72,21 @@ function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void
         </div>
       </div>
 
+      {/* Coin pair badge */}
+      <div className="flex items-center gap-2 text-xs font-semibold">
+        <span className="px-2 py-1 bg-ex-yellow/10 text-ex-yellow rounded-lg">Stake {plan.stakeCoin}</span>
+        <ChevronRight className="w-3 h-3 text-gray-500" />
+        <span className="px-2 py-1 bg-ex-green/10 text-ex-green rounded-lg">Earn {plan.earnCoin}</span>
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-ex-card2 rounded-xl p-3">
           <div className="text-xs text-gray-500 mb-1">Min Stake</div>
-          <div className="font-bold text-sm">{plan.minStake} USDT</div>
+          <div className="font-bold text-sm">{plan.minStake} {plan.stakeCoin}</div>
         </div>
         <div className="bg-ex-card2 rounded-xl p-3">
-          <div className="text-xs text-gray-500 mb-1">Daily / 1000 USDT</div>
-          <div className="font-bold text-sm text-ex-green">+{fmtUsdt(daily)} USDT</div>
+          <div className="text-xs text-gray-500 mb-1">Daily / 1000 {plan.stakeCoin}</div>
+          <div className="font-bold text-sm text-ex-green">+{fmtUsdt(daily)} {plan.earnCoin}</div>
         </div>
         <div className="bg-ex-card2 rounded-xl p-3 col-span-2">
           <div className="text-xs text-gray-500 mb-1">Lock Period</div>
@@ -107,8 +100,89 @@ function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void
         onClick={() => onStake(plan)}
         className="w-full py-3 bg-ex-yellow text-black font-black rounded-xl hover:bg-ex-yellow/90 transition-colors flex items-center justify-center gap-2">
         <Plus className="w-4 h-4" />
-        Stake Now
+        Confirm
       </button>
+    </div>
+  );
+}
+
+function PositionInfoPopup({ pos, onClose }: { pos: Position; onClose: () => void }) {
+  const plan = pos.plan;
+  const apy = (plan?.apy ?? 0) * 100;
+  const daily = plan ? dailyEarning(pos.amount, plan.apy) : 0;
+  const monthly = daily * 30;
+  const yearly = pos.amount * (plan?.apy ?? 0);
+  const unlockDate = pos.unlockAt ? new Date(pos.unlockAt) : null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.65)" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-ex-card border border-ex-border rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <Info className="w-5 h-5 text-ex-blue" />
+            <h2 className="font-black text-lg">Position Details</h2>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors text-xl leading-none">×</button>
+        </div>
+
+        <div className="space-y-4">
+          {/* Plan info */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Plan Info</div>
+            <ul className="space-y-1.5 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Plan: <span className="font-semibold text-white ml-auto">{plan?.name ?? "—"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Type: <span className="font-semibold text-white ml-auto">{plan?.type === "fixed" ? "Fixed (Locked)" : "Flexible"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> APY: <span className="font-black text-ex-yellow ml-auto">{apy.toFixed(0)}%</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Principal: <span className="font-semibold text-white ml-auto">{fmtUsdt(pos.amount)} {plan?.stakeCoin ?? "USDT"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Staked on: <span className="font-semibold text-white ml-auto">{fmtDate(pos.stakedAt)}</span></li>
+              {unlockDate && <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Unlocks: <span className="font-semibold text-white ml-auto">{fmtDate(unlockDate.toISOString())}</span></li>}
+            </ul>
+          </div>
+
+          {/* Earnings breakdown */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Earning Breakdown</div>
+            <ul className="space-y-1.5 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Daily earning: <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(daily)} {plan?.earnCoin ?? "USDT"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Monthly (est.): <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(monthly)} {plan?.earnCoin ?? "USDT"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Yearly (est.): <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(yearly)} {plan?.earnCoin ?? "USDT"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Pending now: <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(pos.pendingEarnings)} {plan?.earnCoin ?? "USDT"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Total earned: <span className="font-bold text-white ml-auto">{fmtUsdt(pos.totalEarned)} {plan?.earnCoin ?? "USDT"}</span></li>
+            </ul>
+          </div>
+
+          {/* How it works */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">How It Works</div>
+            <ul className="space-y-2 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> Earnings are credited automatically every 24 hours at midnight UTC</li>
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Send to Wallet</strong>: Moves your earned USDT to your available balance instantly</li>
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Restake</strong>: Compounds your earnings back into this position — increases your principal for higher future rewards</li>
+              {plan?.type === "fixed"
+                ? <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> This is a <strong className="text-white">Fixed</strong> position — principal is locked until the unlock date and cannot be withdrawn early</li>
+                : <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> This is a <strong className="text-white">Flexible</strong> position — you can unstake anytime and your principal returns to your wallet</li>}
+            </ul>
+          </div>
+
+          {/* Referral info */}
+          <div className="bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Referral Program</div>
+            <ul className="space-y-2 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> If you have a referral code, your referrer earns a commission % on your staked amount — credited to their account automatically</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> You can also earn commissions by referring others — share your unique link from the <strong className="text-white">Referral</strong> page</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Commission rate is set by the platform admin and displayed on your Referral page</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Commissions clear after a waiting period and can then be withdrawn to your wallet</li>
+            </ul>
+          </div>
+        </div>
+
+        <button onClick={onClose}
+          className="w-full mt-5 py-3 border border-ex-border text-gray-400 font-bold rounded-xl hover:bg-ex-card2 transition-colors">
+          Close
+        </button>
+      </div>
     </div>
   );
 }
@@ -126,9 +200,11 @@ function PositionCard({
   const canUnstake = !isFixed && pos.status === "active";
   const hasPending = pos.pendingEarnings > 0.000001;
   const dailyAmt = plan ? dailyEarning(pos.amount, plan.apy) : 0;
+  const [showInfo, setShowInfo] = useState(false);
 
   return (
     <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+      {showInfo && <PositionInfoPopup pos={pos} onClose={() => setShowInfo(false)} />}
       {/* Header */}
       <div className="flex items-start justify-between mb-4">
         <div>
@@ -142,6 +218,11 @@ function PositionCard({
             <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${pos.status === "active" ? "bg-ex-green/10 text-ex-green" : "bg-gray-500/10 text-gray-400"}`}>
               {pos.status}
             </span>
+            <button onClick={() => setShowInfo(true)}
+              className="ml-1 w-5 h-5 rounded-full bg-ex-blue/10 border border-ex-blue/25 flex items-center justify-center hover:bg-ex-blue/20 transition-colors"
+              title="Position details">
+              <Info className="w-3 h-3 text-ex-blue" />
+            </button>
           </div>
           <div className="text-2xl font-black">{fmtUsdt(pos.amount)} <span className="text-sm text-gray-400 font-normal">USDT</span></div>
           <div className="text-xs text-gray-500 mt-0.5">Principal · Staked {fmtDate(pos.stakedAt)}</div>
@@ -210,100 +291,6 @@ function PositionCard({
   );
 }
 
-function ReferralSection({ refCode, stats, referredUsers }: {
-  refCode: string;
-  stats: RefStats | null;
-  referredUsers: RefUser[];
-}) {
-  const [copied, setCopied] = useState(false);
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const refLink = `${origin}/register?ref=${refCode}`;
-
-  const copy = () => {
-    navigator.clipboard.writeText(refLink).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <div className="bg-ex-card border border-ex-border rounded-2xl p-5 mt-6">
-      <div className="flex items-center gap-2 mb-5">
-        <Gift className="w-5 h-5 text-ex-yellow" />
-        <h3 className="font-black text-lg">Referral Earnings</h3>
-      </div>
-
-      {/* Ref link */}
-      <div className="mb-5">
-        <div className="text-xs text-gray-400 mb-2">Your Referral Link</div>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-ex-card2 border border-ex-border rounded-xl px-3 py-2.5 text-sm font-mono text-gray-300 truncate">
-            {refLink}
-          </div>
-          <button onClick={copy}
-            className="p-2.5 bg-ex-yellow/10 border border-ex-yellow/30 rounded-xl hover:bg-ex-yellow/20 transition-colors shrink-0">
-            {copied ? <CheckCircle className="w-4 h-4 text-ex-green" /> : <Copy className="w-4 h-4 text-ex-yellow" />}
-          </button>
-        </div>
-      </div>
-
-      {/* How it works */}
-      <div className="bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl p-4 mb-5 text-sm text-gray-300">
-        <div className="flex items-start gap-2">
-          <Info className="w-4 h-4 text-ex-yellow shrink-0 mt-0.5" />
-          <span>When someone you referred earns daily staking rewards, you earn the <strong className="text-ex-yellow">exact same amount</strong> added to your wallet automatically.</span>
-        </div>
-      </div>
-
-      {/* Stats */}
-      {stats && (
-        <div className="grid grid-cols-2 gap-3 mb-5">
-          <div className="bg-ex-card2 rounded-xl p-3">
-            <div className="text-xs text-gray-500 mb-1">Total Earned</div>
-            <div className="font-bold text-sm text-ex-green">{fmtUsdt(stats.totalEarned)} USDT</div>
-          </div>
-          <div className="bg-ex-card2 rounded-xl p-3">
-            <div className="text-xs text-gray-500 mb-1">Available</div>
-            <div className="font-bold text-sm">{fmtUsdt(stats.availableBalance)} USDT</div>
-          </div>
-          <div className="bg-ex-card2 rounded-xl p-3">
-            <div className="text-xs text-gray-500 mb-1">Pending</div>
-            <div className="font-bold text-sm text-ex-yellow">{fmtUsdt(stats.pendingBalance)} USDT</div>
-          </div>
-          <div className="bg-ex-card2 rounded-xl p-3">
-            <div className="text-xs text-gray-500 mb-1">Referred Users</div>
-            <div className="font-bold text-sm flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" />{referredUsers.length}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Referred users list */}
-      {referredUsers.length > 0 && (
-        <div>
-          <div className="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-3">Your Referrals</div>
-          <div className="space-y-2">
-            {referredUsers.map(u => (
-              <div key={u.id} className="flex items-center justify-between bg-ex-card2 rounded-xl px-4 py-3">
-                <div>
-                  <div className="font-semibold text-sm">{u.namePreview}</div>
-                  <div className="text-xs text-gray-500">
-                    {u.staked ? `Staked ${fmtUsdt(u.stakeAmount ?? 0)} USDT` : "Not yet staked"}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold text-ex-green">+{fmtUsdt(u.commissionEarned)} USDT</div>
-                  <div className="text-xs text-gray-500">commission</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ── Stake Modal ───────────────────────────────────────────────────────────────
 function StakeModal({ plan, onConfirm, onClose, loading }: {
   plan: Plan;
@@ -312,7 +299,9 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
   loading: boolean;
 }) {
   const { walletBalances } = useStore();
-  const available = walletBalances.USDT?.available ?? 0;
+  const stakeCoin = plan.stakeCoin ?? "USDT";
+  const earnCoin  = plan.earnCoin  ?? "USDT";
+  const available = (walletBalances as any)[stakeCoin]?.available ?? walletBalances.USDT?.available ?? 0;
   const [amount, setAmount] = useState(String(plan.minStake));
   const num = Number(amount);
   const valid = !isNaN(num) && num >= plan.minStake && num <= available;
@@ -323,13 +312,18 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
       style={{ background: "rgba(0,0,0,0.6)" }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-ex-card border border-ex-border rounded-2xl p-6 w-full max-w-md">
-        <h2 className="font-black text-xl mb-1">Stake USDT</h2>
-        <p className="text-gray-400 text-sm mb-5">{plan.name} · {(plan.apy * 100).toFixed(0)}% APY</p>
+        <h2 className="font-black text-xl mb-1">Stake {stakeCoin}</h2>
+        <p className="text-gray-400 text-sm mb-1">{plan.name} · {(plan.apy * 100).toFixed(0)}% APY</p>
+        <div className="flex items-center gap-2 text-xs mb-5">
+          <span className="px-2 py-0.5 bg-ex-yellow/10 text-ex-yellow rounded-md font-semibold">Stake {stakeCoin}</span>
+          <ChevronRight className="w-3 h-3 text-gray-500" />
+          <span className="px-2 py-0.5 bg-ex-green/10 text-ex-green rounded-md font-semibold">Earn {earnCoin}</span>
+        </div>
 
         <div className="mb-4">
           <div className="flex justify-between text-xs text-gray-400 mb-1.5">
-            <span>Amount (USDT)</span>
-            <span>Available: {fmtUsdt(available)}</span>
+            <span>Amount ({stakeCoin})</span>
+            <span>Available: {fmtUsdt(available)} {stakeCoin}</span>
           </div>
           <input
             type="number"
@@ -337,7 +331,7 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
             onChange={e => setAmount(e.target.value)}
             min={plan.minStake}
             className="w-full bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-ex-yellow/50"
-            placeholder={`Min ${plan.minStake} USDT`}
+            placeholder={`Min ${plan.minStake} ${stakeCoin}`}
           />
           <div className="flex gap-2 mt-2">
             {[25, 50, 100].map(pct => (
@@ -357,11 +351,11 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
           <div className="bg-ex-card2 rounded-xl p-4 mb-5 space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-gray-400">Daily Earning</span>
-              <span className="font-bold text-ex-green">+{fmtUsdt(daily)} USDT</span>
+              <span className="font-bold text-ex-green">+{fmtUsdt(daily)} {earnCoin}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-400">Monthly (est.)</span>
-              <span className="font-bold text-ex-green">+{fmtUsdt(daily * 30)} USDT</span>
+              <span className="font-bold text-ex-green">+{fmtUsdt(daily * 30)} {earnCoin}</span>
             </div>
             {plan.lockDays && (
               <div className="flex justify-between">
@@ -377,7 +371,7 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
         {!valid && num > 0 && (
           <div className="flex items-center gap-2 text-xs text-ex-red bg-ex-red/5 border border-ex-red/20 rounded-xl px-3 py-2 mb-4">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            {num < plan.minStake ? `Minimum is ${plan.minStake} USDT` : "Insufficient balance"}
+            {num < plan.minStake ? `Minimum is ${plan.minStake} ${stakeCoin}` : `Insufficient ${stakeCoin} balance`}
           </div>
         )}
 
@@ -405,8 +399,6 @@ export default function EarnPage() {
   const [plans,     setPlans]     = useState<Plan[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
   const [refCode,   setRefCode]   = useState("");
-  const [refStats,  setRefStats]  = useState<RefStats | null>(null);
-  const [refUsers,  setRefUsers]  = useState<RefUser[]>([]);
 
   const [loading,       setLoading]       = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -416,20 +408,12 @@ export default function EarnPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [sRes, rRes] = await Promise.all([
-        fetch("/api/staking"),
-        fetch("/api/referral/my-stats"),
-      ]);
-      if (sRes.ok) {
-        const d = await sRes.json();
+      const res = await fetch("/api/staking");
+      if (res.ok) {
+        const d = await res.json();
         setPlans(d.plans ?? []);
         setPositions(d.positions ?? []);
         setRefCode(d.refCode ?? "");
-      }
-      if (rRes.ok) {
-        const d = await rRes.json();
-        setRefStats(d.marketer ?? null);
-        setRefUsers(d.referredUsers ?? []);
       }
     } finally {
       setLoading(false);
@@ -546,13 +530,23 @@ export default function EarnPage() {
         </div>
       )}
 
-      {/* Referral section */}
+      {/* Referral teaser — full page at /referral */}
       {refCode && (
-        <ReferralSection
-          refCode={refCode}
-          stats={refStats}
-          referredUsers={refUsers}
-        />
+        <div className="bg-ex-card border border-ex-border rounded-2xl p-5 mt-6 flex items-center gap-4">
+          <div className="w-11 h-11 rounded-2xl bg-ex-yellow/10 flex items-center justify-center shrink-0">
+            <Gift className="w-5 h-5 text-ex-yellow" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-white">Referral Program</p>
+            <p className="text-sm text-gray-400 mt-0.5">
+              Invite friends and earn commissions when they stake. Your code: <span className="font-mono font-bold text-ex-yellow">{refCode}</span>
+            </p>
+          </div>
+          <a href="/referral"
+            className="flex items-center gap-1.5 text-sm font-bold text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 rounded-xl px-4 py-2.5 hover:bg-ex-yellow/15 transition-colors shrink-0">
+            View <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
       )}
 
       {/* Past positions */}

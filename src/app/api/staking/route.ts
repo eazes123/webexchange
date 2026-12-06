@@ -39,17 +39,18 @@ export async function POST(req: NextRequest) {
 
   const numAmount = Number(amount);
   if (isNaN(numAmount) || numAmount < plan.minStake) {
-    return NextResponse.json({ error: `Minimum stake is ${plan.minStake} USDT` }, { status: 400 });
+    return NextResponse.json({ error: `Minimum stake is ${plan.minStake} ${plan.stakeCoin ?? "USDT"}` }, { status: 400 });
   }
 
   try {
     const position = await createStakingPosition({
       userId: user.id, planId, amount: numAmount, lockDays: plan.lockDays,
+      stakeCoin: plan.stakeCoin,
     });
     return NextResponse.json({ success: true, position });
   } catch (e: any) {
     if (e?.message?.includes("insufficient") || e?.message?.includes("INSUFFICIENT")) {
-      return NextResponse.json({ error: "Insufficient USDT balance" }, { status: 400 });
+      return NextResponse.json({ error: `Insufficient ${plan.stakeCoin ?? "USDT"} balance` }, { status: 400 });
     }
     return NextResponse.json({ error: e?.message ?? "Staking failed" }, { status: 500 });
   }

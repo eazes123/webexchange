@@ -350,9 +350,9 @@ export default function AdminPage() {
   const [stakingPositions, setStakingPositions]   = useState<any[]>([]);
   const [stakingMirror, setStakingMirror]         = useState(true);
   const [loadingStaking, setLoadingStaking]       = useState(false);
-  const [newPlanForm, setNewPlanForm]             = useState({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730" });
+  const [newPlanForm, setNewPlanForm]             = useState({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730", stakeCoin: "USDT", earnCoin: "USDT" });
   const [editPlanId, setEditPlanId]               = useState<string | null>(null);
-  const [editPlanForm, setEditPlanForm]           = useState({ name: "", apy: "", minStake: "", status: "active" });
+  const [editPlanForm, setEditPlanForm]           = useState({ name: "", apy: "", minStake: "", status: "active", stakeCoin: "USDT", earnCoin: "USDT" });
 
   // Referral state
   const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
@@ -2836,17 +2836,31 @@ export default function AdminPage() {
                   <input type="number" value={newPlanForm.lockDays} onChange={e => setNewPlanForm(p => ({ ...p, lockDays: e.target.value }))}
                     className="ex-input w-full text-sm" placeholder="730" />
                 </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Stake Coin</label>
+                  <select value={newPlanForm.stakeCoin} onChange={e => setNewPlanForm(p => ({ ...p, stakeCoin: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Earn Coin</label>
+                  <select value={newPlanForm.earnCoin} onChange={e => setNewPlanForm(p => ({ ...p, earnCoin: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
               </div>
               <button
                 onClick={async () => {
                   if (!newPlanForm.name) { toast.error("Plan name required"); return; }
                   const apy = Number(newPlanForm.apy) / 100;
                   const lockDays = Number(newPlanForm.lockDays) > 0 ? Number(newPlanForm.lockDays) : null;
-                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create_plan", name: newPlanForm.name, type: newPlanForm.type, apy, minStake: Number(newPlanForm.minStake), lockDays }) });
+                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create_plan", name: newPlanForm.name, type: newPlanForm.type, apy, minStake: Number(newPlanForm.minStake), lockDays, stakeCoin: newPlanForm.stakeCoin, earnCoin: newPlanForm.earnCoin }) });
                   const d = await r.json();
                   if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
                   toast.success("Plan created!");
-                  setNewPlanForm({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730" });
+                  setNewPlanForm({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730", stakeCoin: "USDT", earnCoin: "USDT" });
                   fetchStaking();
                 }}
                 className="px-5 py-2 bg-ex-yellow text-black font-bold text-sm rounded-xl hover:bg-ex-yellow/90 transition-colors">
@@ -2870,9 +2884,21 @@ export default function AdminPage() {
                             <option value="active">Active</option>
                             <option value="paused">Paused</option>
                           </select>
+                          <div>
+                            <label className="text-xs text-gray-500 mb-1 block">Stake Coin</label>
+                            <select value={editPlanForm.stakeCoin} onChange={e => setEditPlanForm(p => ({ ...p, stakeCoin: e.target.value }))} className="ex-input w-full text-sm">
+                              {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs text-gray-500 mb-1 block">Earn Coin</label>
+                            <select value={editPlanForm.earnCoin} onChange={e => setEditPlanForm(p => ({ ...p, earnCoin: e.target.value }))} className="ex-input w-full text-sm">
+                              {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </div>
                           <div className="col-span-2 md:col-span-4 flex gap-2">
                             <button onClick={async () => {
-                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), status: editPlanForm.status }) });
+                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), status: editPlanForm.status, stakeCoin: editPlanForm.stakeCoin, earnCoin: editPlanForm.earnCoin }) });
                               if (r.ok) { toast.success("Plan updated"); setEditPlanId(null); fetchStaking(); }
                               else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
                             }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20 transition-colors">Save</button>
@@ -2886,14 +2912,18 @@ export default function AdminPage() {
                             <div className="min-w-0">
                               <div className="font-semibold text-sm truncate">{plan.name}</div>
                               <div className="text-xs text-gray-500">
-                                {(plan.apy * 100).toFixed(0)}% APY · Min {plan.minStake} USDT
+                                {(plan.apy * 100).toFixed(0)}% APY · Min {plan.minStake} {plan.stakeCoin ?? "USDT"}
                                 {plan.lockDays ? ` · ${plan.lockDays}d lock` : " · Flexible"}
+                                {" · "}
+                                <span className="text-ex-yellow">Stake {plan.stakeCoin ?? "USDT"}</span>
+                                {" → "}
+                                <span className="text-ex-green">Earn {plan.earnCoin ?? "USDT"}</span>
                               </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${plan.status === "active" ? "bg-ex-green/10 text-ex-green" : "bg-gray-500/10 text-gray-400"}`}>{plan.status}</span>
-                            <button onClick={() => { setEditPlanId(plan.id); setEditPlanForm({ name: plan.name, apy: String((plan.apy * 100).toFixed(0)), minStake: String(plan.minStake), status: plan.status }); }}
+                            <button onClick={() => { setEditPlanId(plan.id); setEditPlanForm({ name: plan.name, apy: String((plan.apy * 100).toFixed(0)), minStake: String(plan.minStake), status: plan.status, stakeCoin: plan.stakeCoin ?? "USDT", earnCoin: plan.earnCoin ?? "USDT" }); }}
                               className="p-1.5 hover:bg-ex-card rounded-lg transition-colors">
                               <Edit3 className="w-3.5 h-3.5 text-gray-400" />
                             </button>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, ensureUserMarketer, getMarketerSignups, getReferralWithdrawals } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
+import { supabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -11,43 +12,28 @@ export async function GET(req: NextRequest) {
 
   const marketer = await ensureUserMarketer(user.id);
 
-  const [signups, withdrawals] = await Promise.all([
+  const [signups, withdrawals, earningTxns] = await Promise.all([
     getMarketerSignups(marketer.id),
     getReferralWithdrawals(marketer.id),
+    supabaseAdmin
+      .from("wallet_transactions")
+      .select("id, amount, date, desc, status")
+      .eq("user_id", user.id)
+      .eq("type", "staking_referral")
+      .order("date", { ascending: false })
+      .limit(90)
+      .then(r => r.data ?? []),
   ]);
 
-  const totalSignups   = signups.length;
-  const totalStaked    = signups.filter(s => s.staked).length;
   const totalEarned    = marketer.totalEarned;
   const totalWithdrawn = marketer.totalWithdrawn;
-  const now = new Date();
-  const pendingBalance = signups
-    .filter(s => s.staked && s.clearsAt && new Date(s.clearsAt) > now)
-    .reduce((sum, s) => sum + s.commissionEarned, 0);
-  const availableBalance = Math.max(0, totalEarned - totalWithdrawn - pendingBalance);
+  const availableBalance = Math.max(0, totalEarned - totalWithdrawn);
 
-  // Build monthly earnings chart data (last 6 months)
-  const monthlyMap: Record<string, number> = {};
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date();
-    d.setMonth(d.getMonth() - i);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    monthlyMap[key] = 0;
-  }
-  for (const s of signups) {
-    if (!s.staked || !s.stakedAt) continue;
-    const key = s.stakedAt.slice(0, 7);
-    if (key in monthlyMap) monthlyMap[key] += s.commissionEarned;
-  }
-  const earningsChart = Object.entries(monthlyMap).map(([month, earned]) => ({ month, earned }));
-
-  // Referred users (anonymized)
   const referredUsers = signups.map(s => ({
     id: s.id,
     namePreview: s.referee ? s.referee.fullName.slice(0, 3) + "***" : "???",
     staked: s.staked,
     stakeAmount: s.stakeAmount,
-    commissionEarned: s.commissionEarned,
     commissionRate: s.commissionRate,
     joinedAt: s.createdAt,
     stakedAt: s.stakedAt,
@@ -58,12 +44,17 @@ export async function GET(req: NextRequest) {
       refCode: marketer.refCode,
       totalEarned,
       totalWithdrawn,
-      pendingBalance,
+      pendingBalance: 0,
       availableBalance,
     },
-    stats: { totalSignups, totalStaked },
-    earningsChart,
     referredUsers,
+    earningHistory: earningTxns.map(t => ({
+      id: t.id,
+      amount: Number(t.amount),
+      date: t.date,
+      desc: t.desc ?? "Referral daily earning",
+      status: t.status,
+    })),
     withdrawals: withdrawals.map(w => ({
       id: w.id, amount: w.amount, network: w.network, address: w.address,
       status: w.status, adminNote: w.adminNote, txHash: w.txHash,

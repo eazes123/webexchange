@@ -466,7 +466,7 @@ export default function KycPage() {
       </div>
 
       {/* Desktop QR handoff */}
-      {isDesktop && !qrDismissed && demoUser.kycStatus === "none" && !submitted && qrUrl && (
+      {isDesktop && !qrDismissed && !submitted && qrUrl && (
         <div className="relative bg-ex-card border border-ex-border rounded-3xl p-5 overflow-hidden">
           <button
             type="button"

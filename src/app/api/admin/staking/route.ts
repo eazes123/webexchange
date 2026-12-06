@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   const { action } = body;
 
   if (action === "create_plan") {
-    const { name, type, apy, minStake, lockDays, sortOrder } = body;
+    const { name, type, apy, minStake, lockDays, sortOrder, stakeCoin, earnCoin } = body;
     if (!name || !type || apy === undefined) {
       return NextResponse.json({ error: "name, type, apy required" }, { status: 400 });
     }
@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
       minStake: Number(minStake ?? 10),
       lockDays: lockDays ? Number(lockDays) : null,
       sortOrder: Number(sortOrder ?? 0),
+      stakeCoin: stakeCoin ?? "USDT",
+      earnCoin:  earnCoin  ?? "USDT",
     });
     return NextResponse.json({ success: true, plan });
   }
@@ -54,6 +56,8 @@ export async function POST(req: NextRequest) {
       minStake: fields.minStake !== undefined ? Number(fields.minStake) : undefined,
       status: fields.status,
       sortOrder: fields.sortOrder !== undefined ? Number(fields.sortOrder) : undefined,
+      stakeCoin: fields.stakeCoin,
+      earnCoin:  fields.earnCoin,
     });
     return NextResponse.json({ success: true });
   }

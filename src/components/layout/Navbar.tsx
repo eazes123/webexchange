@@ -28,11 +28,10 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const NAV_LINKS = [
+  const NAV_LINKS: { href: string; label: string; badge?: string; badgeRed?: boolean }[] = [
     { href: "/markets",        label: t("markets") },
     { href: "/trade/BTC-USDT", label: t("trade") },
-    { href: "/campaign",       label: t("campaign"), badge: "LIVE" },
-    { href: "/withdrawals",    label: t("campaign"), badge: "ENDED", badgeRed: true },
+    { href: "/earn",           label: "Simple Earn" },
   ];
 
   return (
@@ -155,13 +154,6 @@ export default function Navbar() {
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--item-hover-bg)"; (e.currentTarget as HTMLElement).style.color = "var(--item-active-text)"; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; (e.currentTarget as HTMLElement).style.color = "var(--item-idle-text)"; }}>
                     <Shield className="w-3.5 h-3.5" /> {t("security")}
-                  </Link>
-                  <Link href="/campaign" onClick={() => setUserMenuOpen(false)}
-                    className="flex items-center gap-2 px-4 py-2.5 text-sm transition-colors"
-                    style={{ color: "#f0b90b" }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--item-hover-bg)"; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}>
-                    <Zap className="w-3.5 h-3.5" /> {t("new_year_campaign")}
                   </Link>
                   <div style={{ borderTop: "1px solid var(--ex-border)", margin: "4px 0" }} />
                   <button

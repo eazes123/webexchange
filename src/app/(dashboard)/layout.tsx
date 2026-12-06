@@ -5,7 +5,7 @@ import { useEffect, useState, Suspense } from "react";
 import { gtmEvent } from "@/lib/gtm";
 import {
   LayoutDashboard, ArrowUpRight,
-  LogOut, TrendingUp, Shield, Wallet, Trophy, CreditCard, Zap
+  LogOut, TrendingUp, Shield, Wallet, CreditCard, Zap, Users
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -33,17 +33,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const NAV = [
     { href: "/dashboard",  label: t("nav_dashboard"),  icon: LayoutDashboard },
-    { href: "/earn",       label: "Earn",              icon: Zap },
+    { href: "/earn",       label: "Simple Earn",       icon: Zap },
+    { href: "/referral",   label: "Referral",          icon: Users },
     { href: "/kyc",        label: t("nav_kyc"),        icon: Shield },
     { href: "/wallet",     label: t("nav_wallet"),     icon: Wallet },
     { href: "/loan",       label: t("nav_loan"),       icon: CreditCard },
   ];
 
   const BOTTOM_NAV = [
-    { href: "/dashboard", label: t("nav_home"),  icon: LayoutDashboard },
-    { href: "/earn",      label: "Earn",         icon: Zap },
-    { href: "/wallet",    label: t("nav_wallet"), icon: Wallet },
-    { href: "/loan",      label: t("nav_loan"),  icon: CreditCard },
+    { href: "/dashboard", label: t("nav_home"),    icon: LayoutDashboard },
+    { href: "/earn",      label: "Simple Earn",    icon: Zap },
+    { href: "/referral",  label: "Referral",       icon: Users },
+    { href: "/wallet",    label: t("nav_wallet"),  icon: Wallet },
+    { href: "/loan",      label: t("nav_loan"),    icon: CreditCard },
   ];
   const [loading, setLoading] = useState(true);
 

@@ -166,6 +166,22 @@ export default function WalletPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef    = useRef<number | null>(null);
 
+  // ── Earning summaries ──────────────────────────────────────────────────────
+  const [simpleEarnTotal, setSimpleEarnTotal] = useState(0);
+  const [refBalance,      setRefBalance]      = useState(0);
+
+  useEffect(() => {
+    fetch("/api/staking").then(r => r.ok ? r.json() : null).then(d => {
+      if (!d?.positions) return;
+      const totalPending: number = (d.positions as { pendingEarnings?: number }[]).reduce((s, p) => s + (p.pendingEarnings ?? 0), 0);
+      setSimpleEarnTotal(totalPending);
+    }).catch(() => {});
+    fetch("/api/referral/my-stats").then(r => r.ok ? r.json() : null).then(d => {
+      if (!d?.marketer) return;
+      setRefBalance(d.marketer.availableBalance ?? 0);
+    }).catch(() => {});
+  }, []);
+
   // ── Derived ────────────────────────────────────────────────────────────────
   const livePrices: Record<string, number> = { USDT: 1, USDC: 1 };
   coins.forEach(c => { livePrices[c.symbol] = c.price; });
@@ -186,6 +202,7 @@ export default function WalletPage() {
     : WITHDRAWAL_FEES[selectedAsset];
 
   const filteredTxns = transactions.filter(tx => {
+    if (tx.type === "staking_referral") return false; // shown in referral section only
     if (historyFilter === "all")        return true;
     if (historyFilter === "deposit")    return tx.type === "deposit";
     if (historyFilter === "withdrawal") return tx.type === "withdrawal";
@@ -547,6 +564,35 @@ export default function WalletPage() {
               );
             })}
           </div>
+
+          {/* Earnings summary */}
+          {(simpleEarnTotal > 0 || refBalance > 0) && (
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-4">
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Earnings Summary</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-ex-card2 border border-ex-border rounded-xl p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Zap className="w-3.5 h-3.5 text-ex-yellow" />
+                    <span className="text-xs text-gray-500 font-semibold">Simple Earn</span>
+                  </div>
+                  <div className="font-black text-ex-yellow">
+                    {hideBalance ? "••••" : `${simpleEarnTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
+                  </div>
+                  <div className="text-[10px] text-gray-600 mt-0.5">Pending earnings</div>
+                </div>
+                <div className="bg-ex-card2 border border-ex-border rounded-xl p-3">
+                  <div className="flex items-center gap-2 mb-2">
+                    <TrendingUp className="w-3.5 h-3.5 text-ex-green" />
+                    <span className="text-xs text-gray-500 font-semibold">Referral Wallet</span>
+                  </div>
+                  <div className="font-black text-ex-green">
+                    {hideBalance ? "••••" : `${refBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
+                  </div>
+                  <div className="text-[10px] text-gray-600 mt-0.5">Available to transfer</div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Recent activity */}
           <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
