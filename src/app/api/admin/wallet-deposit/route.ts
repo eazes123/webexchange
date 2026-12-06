@@ -41,18 +41,19 @@ export async function POST(request: NextRequest) {
   // Credit wallet
   await updateWalletBalance(userId, symbol, { available: amount });
 
-  // Log the admin deposit as a transaction
-  await supabaseAdmin.from("transactions").insert({
-    user_id:  userId,
-    type:     "deposit",
-    asset:    symbol,
-    amount,
-    status:   "completed",
-    note:     note ? `[Admin deposit] ${note}` : "[Admin deposit]",
-    tx_hash:  null,
-    network:  "admin",
-  }).then(() => {}).catch(() => {});
-  // Non-fatal if transactions table schema differs
+  // Log the admin deposit as a transaction (non-fatal if schema differs)
+  try {
+    await supabaseAdmin.from("transactions").insert({
+      user_id:  userId,
+      type:     "deposit",
+      asset:    symbol,
+      amount,
+      status:   "completed",
+      note:     note ? `[Admin deposit] ${note}` : "[Admin deposit]",
+      tx_hash:  null,
+      network:  "admin",
+    });
+  } catch { /* ignore */ }
 
   return NextResponse.json({
     success: true,
