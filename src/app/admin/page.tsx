@@ -352,7 +352,7 @@ export default function AdminPage() {
   const [loadingStaking, setLoadingStaking]       = useState(false);
   const [newPlanForm, setNewPlanForm]             = useState({ name: "", type: "fixed", apy: "120", minStake: "10", lockDays: "730", stakeCoin: "USDT", earnCoin: "USDT" });
   const [editPlanId, setEditPlanId]               = useState<string | null>(null);
-  const [editPlanForm, setEditPlanForm]           = useState({ name: "", apy: "", minStake: "", status: "active", stakeCoin: "USDT", earnCoin: "USDT" });
+  const [editPlanForm, setEditPlanForm]           = useState({ name: "", apy: "", minStake: "", lockDays: "", status: "active", stakeCoin: "USDT", earnCoin: "USDT" });
 
   // Referral state
   const [refMarketers, setRefMarketers]         = useState<ReferralMarketer[]>([]);
@@ -2880,6 +2880,7 @@ export default function AdminPage() {
                           <input value={editPlanForm.name} onChange={e => setEditPlanForm(p => ({ ...p, name: e.target.value }))} className="ex-input text-sm" placeholder="Name" />
                           <input type="number" value={editPlanForm.apy} onChange={e => setEditPlanForm(p => ({ ...p, apy: e.target.value }))} className="ex-input text-sm" placeholder="APY %" />
                           <input type="number" value={editPlanForm.minStake} onChange={e => setEditPlanForm(p => ({ ...p, minStake: e.target.value }))} className="ex-input text-sm" placeholder="Min Stake" />
+                          <input type="number" value={editPlanForm.lockDays} onChange={e => setEditPlanForm(p => ({ ...p, lockDays: e.target.value }))} className="ex-input text-sm" placeholder="Lock Days (blank=flexible)" />
                           <select value={editPlanForm.status} onChange={e => setEditPlanForm(p => ({ ...p, status: e.target.value }))} className="ex-input text-sm">
                             <option value="active">Active</option>
                             <option value="paused">Paused</option>
@@ -2898,7 +2899,7 @@ export default function AdminPage() {
                           </div>
                           <div className="col-span-2 md:col-span-4 flex gap-2">
                             <button onClick={async () => {
-                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), status: editPlanForm.status, stakeCoin: editPlanForm.stakeCoin, earnCoin: editPlanForm.earnCoin }) });
+                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), lockDays: editPlanForm.lockDays !== "" ? Number(editPlanForm.lockDays) : null, status: editPlanForm.status, stakeCoin: editPlanForm.stakeCoin, earnCoin: editPlanForm.earnCoin }) });
                               if (r.ok) { toast.success("Plan updated"); setEditPlanId(null); fetchStaking(); }
                               else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
                             }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20 transition-colors">Save</button>
@@ -2923,7 +2924,7 @@ export default function AdminPage() {
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${plan.status === "active" ? "bg-ex-green/10 text-ex-green" : "bg-gray-500/10 text-gray-400"}`}>{plan.status}</span>
-                            <button onClick={() => { setEditPlanId(plan.id); setEditPlanForm({ name: plan.name, apy: String((plan.apy * 100).toFixed(0)), minStake: String(plan.minStake), status: plan.status, stakeCoin: plan.stakeCoin ?? "USDT", earnCoin: plan.earnCoin ?? "USDT" }); }}
+                            <button onClick={() => { setEditPlanId(plan.id); setEditPlanForm({ name: plan.name, apy: String((plan.apy * 100).toFixed(0)), minStake: String(plan.minStake), lockDays: plan.lockDays !== null && plan.lockDays !== undefined ? String(plan.lockDays) : "", status: plan.status, stakeCoin: plan.stakeCoin ?? "USDT", earnCoin: plan.earnCoin ?? "USDT" }); }}
                               className="p-1.5 hover:bg-ex-card rounded-lg transition-colors">
                               <Edit3 className="w-3.5 h-3.5 text-gray-400" />
                             </button>

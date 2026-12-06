@@ -2,11 +2,40 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   TrendingUp, Lock, Zap, ChevronRight, RefreshCw, Wallet,
-  Gift, ArrowUpRight, Info,
+  Gift, ArrowUpRight, Info, CheckCircle,
   Plus, Loader2, AlertCircle, Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
+
+// ── Coin icons map ────────────────────────────────────────────────────────────
+const COIN_IMG: Record<string, string> = {
+  USDT: "https://assets.coingecko.com/coins/images/325/large/Tether.png",
+  BTC:  "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
+  ETH:  "https://assets.coingecko.com/coins/images/279/large/ethereum.png",
+  BNB:  "https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png",
+  SOL:  "https://assets.coingecko.com/coins/images/4128/large/solana.png",
+};
+
+function CoinPair({ stake, earn }: { stake: string; earn: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-ex-card2 border border-ex-border overflow-hidden shrink-0">
+        {COIN_IMG[stake]
+          ? <img src={COIN_IMG[stake]} alt={stake} className="w-5 h-5 object-contain" />
+          : <span className="text-[9px] font-bold text-gray-300">{stake}</span>}
+      </div>
+      <svg width="16" height="10" viewBox="0 0 16 10" fill="none" className="shrink-0 opacity-50">
+        <path d="M1 5h12M9 1l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+      <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-ex-card2 border border-ex-border overflow-hidden shrink-0">
+        {COIN_IMG[earn]
+          ? <img src={COIN_IMG[earn]} alt={earn} className="w-5 h-5 object-contain" />
+          : <span className="text-[9px] font-bold text-gray-300">{earn}</span>}
+      </div>
+    </div>
+  );
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Plan {
@@ -72,12 +101,7 @@ function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void
         </div>
       </div>
 
-      {/* Coin pair badge */}
-      <div className="flex items-center gap-2 text-xs font-semibold">
-        <span className="px-2 py-1 bg-ex-yellow/10 text-ex-yellow rounded-lg">Stake {plan.stakeCoin}</span>
-        <ChevronRight className="w-3 h-3 text-gray-500" />
-        <span className="px-2 py-1 bg-ex-green/10 text-ex-green rounded-lg">Earn {plan.earnCoin}</span>
-      </div>
+      <CoinPair stake={plan.stakeCoin} earn={plan.earnCoin} />
 
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-ex-card2 rounded-xl p-3">
@@ -197,7 +221,8 @@ function PositionCard({
   const plan = pos.plan;
   const isFixed = plan?.type === "fixed";
   const unlockDate = pos.unlockAt ? new Date(pos.unlockAt) : null;
-  const canUnstake = !isFixed && pos.status === "active";
+  const isUnlocked = !isFixed || (unlockDate !== null && unlockDate <= new Date());
+  const canUnstake = pos.status === "active" && isUnlocked;
   const hasPending = pos.pendingEarnings > 0.000001;
   const dailyAmt = plan ? dailyEarning(pos.amount, plan.apy) : 0;
   const [showInfo, setShowInfo] = useState(false);
@@ -224,21 +249,26 @@ function PositionCard({
               <Info className="w-3 h-3 text-ex-blue" />
             </button>
           </div>
-          <div className="text-2xl font-black">{fmtUsdt(pos.amount)} <span className="text-sm text-gray-400 font-normal">USDT</span></div>
+          <div className="text-2xl font-black">{fmtUsdt(pos.amount)} <span className="text-sm text-gray-400 font-normal">{plan?.stakeCoin ?? "USDT"}</span></div>
           <div className="text-xs text-gray-500 mt-0.5">Principal · Staked {fmtDate(pos.stakedAt)}</div>
         </div>
         <div className="text-right">
           <div className="text-sm font-bold text-ex-yellow">{((plan?.apy ?? 0) * 100).toFixed(0)}% APY</div>
-          <div className="text-xs text-gray-500">~{fmtUsdt(dailyAmt)}/day</div>
+          <div className="text-xs text-gray-500">~{fmtUsdt(dailyAmt)} {plan?.earnCoin ?? "USDT"}/day</div>
         </div>
       </div>
 
       {/* Lock info */}
       {isFixed && unlockDate && (
-        <div className="flex items-center gap-2 text-xs text-ex-yellow/80 bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl px-3 py-2 mb-4">
-          <Clock className="w-3.5 h-3.5 shrink-0" />
-          Unlocks {fmtDate(unlockDate.toISOString())}
-        </div>
+        unlockDate <= new Date()
+          ? <div className="flex items-center gap-2 text-xs text-ex-green/90 bg-ex-green/5 border border-ex-green/20 rounded-xl px-3 py-2 mb-4">
+              <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+              Lock period ended — ready to withdraw
+            </div>
+          : <div className="flex items-center gap-2 text-xs text-ex-yellow/80 bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl px-3 py-2 mb-4">
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+              Unlocks {fmtDate(unlockDate.toISOString())}
+            </div>
       )}
 
       {/* Pending earnings box */}
@@ -246,10 +276,10 @@ function PositionCard({
         <div className="bg-ex-card2 border border-ex-border rounded-xl p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <div className="text-xs text-gray-400 font-semibold uppercase tracking-wide">Pending Earnings</div>
-            <div className="text-xs text-gray-500">Total earned: {fmtUsdt(pos.totalEarned)} USDT</div>
+            <div className="text-xs text-gray-500">Total earned: {fmtUsdt(pos.totalEarned)} {plan?.earnCoin ?? "USDT"}</div>
           </div>
           <div className="text-3xl font-black text-ex-green mb-4">
-            +{fmtUsdt(pos.pendingEarnings)} <span className="text-sm font-normal text-gray-400">USDT</span>
+            +{fmtUsdt(pos.pendingEarnings)} <span className="text-sm font-normal text-gray-400">{plan?.earnCoin ?? "USDT"}</span>
           </div>
           {hasPending ? (
             <div className="grid grid-cols-2 gap-3">
@@ -285,7 +315,7 @@ function PositionCard({
       )}
 
       {pos.status === "unstaked" && (
-        <div className="text-center text-xs text-gray-500 py-2">Position closed · Funds returned to wallet</div>
+        <div className="text-center text-xs text-gray-500 py-2">Position closed · {plan?.stakeCoin ?? "USDT"} returned to wallet</div>
       )}
     </div>
   );
@@ -301,7 +331,7 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
   const { walletBalances } = useStore();
   const stakeCoin = plan.stakeCoin ?? "USDT";
   const earnCoin  = plan.earnCoin  ?? "USDT";
-  const available = (walletBalances as any)[stakeCoin]?.available ?? walletBalances.USDT?.available ?? 0;
+  const available = (walletBalances as any)[stakeCoin]?.available ?? 0;
   const [amount, setAmount] = useState(String(plan.minStake));
   const num = Number(amount);
   const valid = !isNaN(num) && num >= plan.minStake && num <= available;
@@ -313,11 +343,9 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-ex-card border border-ex-border rounded-2xl p-6 w-full max-w-md">
         <h2 className="font-black text-xl mb-1">Stake {stakeCoin}</h2>
-        <p className="text-gray-400 text-sm mb-1">{plan.name} · {(plan.apy * 100).toFixed(0)}% APY</p>
-        <div className="flex items-center gap-2 text-xs mb-5">
-          <span className="px-2 py-0.5 bg-ex-yellow/10 text-ex-yellow rounded-md font-semibold">Stake {stakeCoin}</span>
-          <ChevronRight className="w-3 h-3 text-gray-500" />
-          <span className="px-2 py-0.5 bg-ex-green/10 text-ex-green rounded-md font-semibold">Earn {earnCoin}</span>
+        <div className="flex items-center gap-3 mb-5">
+          <span className="text-gray-400 text-sm">{plan.name} · {(plan.apy * 100).toFixed(0)}% APY</span>
+          <CoinPair stake={stakeCoin} earn={earnCoin} />
         </div>
 
         <div className="mb-4">
@@ -432,7 +460,7 @@ export default function EarnPage() {
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Stake failed"); return; }
-      toast.success(`Successfully staked ${amount} USDT!`);
+      toast.success(`Successfully staked ${amount} ${stakeModal.stakeCoin}!`);
       setStakeModal(null);
       await Promise.all([fetchData(), hydrate()]);
     } catch { toast.error("Network error"); }
@@ -473,7 +501,7 @@ export default function EarnPage() {
         <h1 className="text-2xl font-black flex items-center gap-2">
           <TrendingUp className="w-6 h-6 text-ex-yellow" /> Earn
         </h1>
-        <p className="text-gray-400 text-sm mt-1">Stake USDT and earn daily rewards</p>
+        <p className="text-gray-400 text-sm mt-1">Stake crypto and earn daily rewards</p>
       </div>
 
       {/* KYC warning */}

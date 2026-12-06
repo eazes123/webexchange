@@ -21,13 +21,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     if (action === "claim") {
-      const amount = await claimPositionEarnings(positionId, user.id);
-      return NextResponse.json({ success: true, amount, message: `${amount.toFixed(4)} USDT claimed to wallet` });
+      const { amount, earnCoin } = await claimPositionEarnings(positionId, user.id);
+      return NextResponse.json({ success: true, amount, message: `${amount.toFixed(4)} ${earnCoin} claimed to wallet` });
     }
 
     if (action === "restake") {
-      const newAmount = await restakePositionEarnings(positionId, user.id);
-      return NextResponse.json({ success: true, newAmount, message: `Earnings restaked. New principal: ${newAmount.toFixed(4)} USDT` });
+      const { newAmount, stakeCoin } = await restakePositionEarnings(positionId, user.id);
+      return NextResponse.json({ success: true, newAmount, message: `Earnings restaked. New principal: ${newAmount.toFixed(4)} ${stakeCoin}` });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

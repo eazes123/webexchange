@@ -31,10 +31,18 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { action } = body;
 
+  const VALID_COINS = ["USDT", "BTC", "ETH", "BNB", "SOL"];
+
   if (action === "create_plan") {
     const { name, type, apy, minStake, lockDays, sortOrder, stakeCoin, earnCoin } = body;
     if (!name || !type || apy === undefined) {
       return NextResponse.json({ error: "name, type, apy required" }, { status: 400 });
+    }
+    if (stakeCoin && !VALID_COINS.includes(stakeCoin)) {
+      return NextResponse.json({ error: `Invalid stakeCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+    }
+    if (earnCoin && !VALID_COINS.includes(earnCoin)) {
+      return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
     }
     const plan = await createStakingPlan({
       name, type, apy: Number(apy),
@@ -50,15 +58,23 @@ export async function POST(req: NextRequest) {
   if (action === "update_plan") {
     const { planId, ...fields } = body;
     if (!planId) return NextResponse.json({ error: "planId required" }, { status: 400 });
-    await updateStakingPlan(planId, {
-      name: fields.name,
-      apy: fields.apy !== undefined ? Number(fields.apy) : undefined,
-      minStake: fields.minStake !== undefined ? Number(fields.minStake) : undefined,
-      status: fields.status,
+    if (fields.stakeCoin && !VALID_COINS.includes(fields.stakeCoin)) {
+      return NextResponse.json({ error: `Invalid stakeCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+    }
+    if (fields.earnCoin && !VALID_COINS.includes(fields.earnCoin)) {
+      return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+    }
+    const updateFields: Parameters<typeof updateStakingPlan>[1] = {
+      name:      fields.name,
+      apy:       fields.apy       !== undefined ? Number(fields.apy)       : undefined,
+      minStake:  fields.minStake  !== undefined ? Number(fields.minStake)  : undefined,
+      status:    fields.status,
       sortOrder: fields.sortOrder !== undefined ? Number(fields.sortOrder) : undefined,
       stakeCoin: fields.stakeCoin,
       earnCoin:  fields.earnCoin,
-    });
+    };
+    if ("lockDays" in fields) updateFields.lockDays = fields.lockDays !== null ? Number(fields.lockDays) : null;
+    await updateStakingPlan(planId, updateFields);
     return NextResponse.json({ success: true });
   }
 
