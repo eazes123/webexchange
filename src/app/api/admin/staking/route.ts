@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
     }
     const plan = await createStakingPlan({
-      name, type, apy: Number(apy),
+      name: String(name).trim(), type, apy: Number(apy),
       minStake: Number(minStake ?? 10),
       lockDays: lockDays ? Number(lockDays) : null,
       sortOrder: Number(sortOrder ?? 0),
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
     }
     const updateFields: Parameters<typeof updateStakingPlan>[1] = {
-      name:      fields.name,
+      name:      fields.name ? String(fields.name).trim() : fields.name,
       apy:       fields.apy       !== undefined ? Number(fields.apy)       : undefined,
       minStake:  fields.minStake  !== undefined ? Number(fields.minStake)  : undefined,
       status:    fields.status,

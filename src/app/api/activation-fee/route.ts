@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, getUserWallet, updateWalletBalance, updateUser, createTransaction } from "@/lib/db";
+import { getSessionUser, getUserById, getUserWallet, updateWalletBalance, updateUser, createTransaction } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
 const FEE_AMOUNT = 500;
@@ -14,14 +14,21 @@ export async function POST(request: NextRequest) {
   const usdt = wallets.find((w) => w.symbol === "USDT");
 
   if (action === "pay") {
-    if (user.activationFeePaid) {
+    // Re-fetch from DB (session state may be stale on concurrent requests)
+    const freshUser = await getUserById(user.id);
+    if (freshUser?.activationFeePaid) {
       return NextResponse.json({ error: "Fee already paid" }, { status: 400 });
     }
     if (!usdt || usdt.available < FEE_AMOUNT) {
       return NextResponse.json({ error: "Insufficient USDT balance" }, { status: 400 });
     }
 
-    await updateWalletBalance(user.id, "USDT", { available: -FEE_AMOUNT });
+    // updateWalletBalance now throws INSUFFICIENT_BALANCE if a concurrent request drained funds
+    try {
+      await updateWalletBalance(user.id, "USDT", { available: -FEE_AMOUNT });
+    } catch {
+      return NextResponse.json({ error: "Insufficient USDT balance" }, { status: 400 });
+    }
     await updateUser(user.id, { activationFeePaid: true });
     await createTransaction({
       userId: user.id, type: "fee", asset: "USDT", amount: FEE_AMOUNT,
@@ -33,10 +40,12 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "refund") {
-    if (!user.activationFeePaid) {
+    // Re-fetch from DB (session state may be stale)
+    const freshUser = await getUserById(user.id);
+    if (!freshUser?.activationFeePaid) {
       return NextResponse.json({ error: "No fee to refund" }, { status: 400 });
     }
-    if (user.activationFeeRefundRequested) {
+    if (freshUser.activationFeeRefundRequested) {
       return NextResponse.json({ error: "Refund already processed" }, { status: 400 });
     }
 
@@ -51,10 +60,12 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "withdraw") {
-    if (!user.activationFeePaid) {
+    // Re-fetch from DB (session state may be stale)
+    const freshUser = await getUserById(user.id);
+    if (!freshUser?.activationFeePaid) {
       return NextResponse.json({ error: "Activation fee not paid" }, { status: 400 });
     }
-    if (user.loanWithdrawnToExternal) {
+    if (freshUser.loanWithdrawnToExternal) {
       return NextResponse.json({ error: "Already withdrawn" }, { status: 400 });
     }
     const TRON_ADDR = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
@@ -64,7 +75,12 @@ export async function POST(request: NextRequest) {
 
     await updateUser(user.id, { loanWithdrawnToExternal: true });
     if (usdt) {
-      await updateWalletBalance(user.id, "USDT", { setAvailable: 0, setLocked: 50_000 });
+      // Use additive deltas (not absolute set) so other locked funds are preserved.
+      // Deduct all current available, then add 50k to locked.
+      await updateWalletBalance(user.id, "USDT", {
+        available: -usdt.available,
+        locked: 50_000,
+      });
     }
     await createTransaction({
       userId: user.id, type: "withdrawal", asset: "USDT", amount: 50_000, fee: 1,

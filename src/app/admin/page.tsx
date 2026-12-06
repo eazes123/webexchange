@@ -198,6 +198,8 @@ interface AdminStats {
   totalLoanPool: number;
   campaignSpots: number;
   campaignMaxSpots: number;
+  newStakingActiveCount: number;
+  newStakingVolume: number;
 }
 
 interface CampaignData {
@@ -369,6 +371,15 @@ export default function AdminPage() {
   // Admin wallet deposit state
   const [depositForm, setDepositForm] = useState<{ userId: string; symbol: string; amount: string; note: string } | null>(null);
   const [depositLoading, setDepositLoading] = useState(false);
+
+  // Per-user detail cache (wallets + staking) fetched on row expand
+  const [userDetails, setUserDetails] = useState<Record<string, {
+    wallets: { symbol: string; available: number; locked: number }[];
+    stakingPositions: any[];
+    referralEarned: number | null;
+    referralWithdrawn: number | null;
+    loading: boolean;
+  }>>({});
 
   // Loading state per section
   const [loadingStats, setLoadingStats]     = useState(false);
@@ -588,6 +599,19 @@ export default function AdminPage() {
     } finally { setLoadingCampaign(false); }
   }, []);
 
+  const fetchUserDetail = useCallback(async (userId: string) => {
+    setUserDetails(prev => ({ ...prev, [userId]: { ...(prev[userId] ?? {}), wallets: prev[userId]?.wallets ?? [], stakingPositions: prev[userId]?.stakingPositions ?? [], referralEarned: prev[userId]?.referralEarned ?? null, referralWithdrawn: prev[userId]?.referralWithdrawn ?? null, loading: true } }));
+    try {
+      const r = await fetch(`/api/admin/user-detail?userId=${userId}`);
+      if (r.ok) {
+        const d = await r.json();
+        setUserDetails(prev => ({ ...prev, [userId]: { ...d, loading: false } }));
+      }
+    } catch {
+      setUserDetails(prev => ({ ...prev, [userId]: { ...prev[userId], loading: false } }));
+    }
+  }, []);
+
   // Initial load
   useEffect(() => {
     fetchStats();
@@ -629,6 +653,8 @@ export default function AdminPage() {
     if (tab === "transfers")    fetchTransfers();
     if (tab === "deposits")     fetchDeposits();
     if (tab === "support")      fetchSupport();
+    if (tab === "staking")      fetchStaking();
+    if (tab === "referral")     fetchReferral();
   };
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -824,13 +850,15 @@ export default function AdminPage() {
         {tab === "overview" && (
           <div className="space-y-6">
             {/* Stats grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3">
               <StatCard icon={Users}      label="Total Users"        value={stats?.totalUsers ?? 0}         color="text-blue-400" />
-              <StatCard icon={CheckCircle} label="KYC Approved"      value={stats?.kycApproved ?? 0}        color="text-ex-green" />
+              <StatCard icon={CheckCircle} label="KYC Approved"     value={stats?.kycApproved ?? 0}        color="text-ex-green" />
               <StatCard icon={Clock}      label="KYC Pending"        value={stats?.kycPending ?? 0}         color="text-ex-yellow" />
-              <StatCard icon={Lock}       label="Active Stakers"     value={stats?.activeStakers ?? 0}      color="text-ex-green" />
+              <StatCard icon={Lock}       label="Campaign Stakers"   value={stats?.activeStakers ?? 0}      color="text-ex-green" />
               <StatCard icon={Trophy}     label="Loans Disbursed"    value={stats?.loansDisbursed ?? 0}     color="text-ex-yellow" />
-              <StatCard icon={ArrowUpRight} label="Pending Withdrawals" value={stats?.pendingWithdrawals ?? 0} color={stats?.pendingWithdrawals ? "text-ex-red" : "text-gray-400"} />
+              <StatCard icon={TrendingUp} label="Staking Positions"  value={stats?.newStakingActiveCount ?? 0} color="text-purple-400" sub={stats?.newStakingVolume ? `$${stats.newStakingVolume.toLocaleString()} staked` : undefined} />
+              <StatCard icon={ArrowUpRight} label="Pending WDs"     value={stats?.pendingWithdrawals ?? 0} color={stats?.pendingWithdrawals ? "text-ex-red" : "text-gray-400"} />
+              <StatCard icon={Wallet}     label="Total WD Requests"  value={stats?.totalWithdrawals ?? 0}   color="text-gray-400" />
             </div>
 
             {/* Campaign + Withdrawals row */}
@@ -990,7 +1018,11 @@ export default function AdminPage() {
                   <tbody>
                     {filteredUsers.map(u => (
                       <React.Fragment key={u.id}>
-                        <tr className="cursor-pointer" onClick={() => setExpandedUser(expandedUser === u.id ? null : u.id)}>
+                        <tr className="cursor-pointer" onClick={() => {
+                          const next = expandedUser === u.id ? null : u.id;
+                          setExpandedUser(next);
+                          if (next && !userDetails[next]) fetchUserDetail(next);
+                        }}>
                           <td className="text-gray-500 text-xs font-mono">#{u.queuePosition}</td>
                           <td>
                             <div className="font-semibold text-sm">{u.fullName}</div>
@@ -1031,6 +1063,95 @@ export default function AdminPage() {
                                   </div>
                                 ))}
                               </div>
+
+                              {/* ── Wallet Balances ── */}
+                              <div className="mt-3 border-t border-ex-border pt-3">
+                                <div className="text-[11px] text-gray-500 font-semibold uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                                  <Wallet className="w-3 h-3" /> Wallet Balances
+                                  {userDetails[u.id]?.loading
+                                    ? <RefreshCw className="w-3 h-3 animate-spin ml-1" />
+                                    : <button onClick={e => { e.stopPropagation(); fetchUserDetail(u.id); }} className="ml-1 p-0.5 rounded hover:bg-white/10 transition-colors" title="Refresh"><RefreshCw className="w-3 h-3 text-gray-600 hover:text-white" /></button>
+                                  }
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {["USDT","BTC","ETH","BNB","SOL","XRP"].map(sym => {
+                                    const w = userDetails[u.id]?.wallets?.find(wb => wb.symbol === sym);
+                                    const avail = w?.available ?? 0;
+                                    const locked = w?.locked ?? 0;
+                                    const total = avail + locked;
+                                    const dec = sym === "USDT" ? 2 : 6;
+                                    return (
+                                      <div key={sym} className="bg-ex-card border border-ex-border rounded-xl px-3 py-2 text-xs min-w-[80px]">
+                                        <div className="text-gray-500 mb-0.5">{sym}</div>
+                                        <div className="font-mono font-semibold text-white">{total.toLocaleString("en-US", { maximumFractionDigits: dec })}</div>
+                                        {locked > 0 && <div className="text-[10px] text-ex-yellow">{locked.toFixed(dec)} staked</div>}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* ── Active Staking Positions ── */}
+                              {(() => {
+                                const activePositions = userDetails[u.id]?.stakingPositions?.filter((p: any) => p.status === "active") ?? [];
+                                if (activePositions.length === 0) return null;
+                                return (
+                                  <div className="mt-3 border-t border-ex-border pt-3">
+                                    <div className="text-[11px] text-gray-500 font-semibold uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                                      <TrendingUp className="w-3 h-3" /> Active Staking
+                                    </div>
+                                    <div className="space-y-2">
+                                      {activePositions.map((pos: any) => {
+                                        const apy = pos.plan?.apy ?? 0;
+                                        const dailyEarn = Number(pos.amount) * apy / 365;
+                                        const earnCoin = pos.plan?.earnCoin ?? "USDT";
+                                        const stakeCoin = pos.plan?.stakeCoin ?? "USDT";
+                                        return (
+                                          <div key={pos.id} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+                                            {[
+                                              { label: "Plan",         value: pos.plan?.name ?? "—" },
+                                              { label: "Principal",    value: `${Number(pos.amount).toFixed(2)} ${stakeCoin}`, color: "text-white" },
+                                              { label: "APY",          value: `${(apy * 100).toFixed(0)}%`, color: "text-blue-400" },
+                                              { label: "Daily Earn",   value: `+${dailyEarn.toFixed(4)} ${earnCoin}`, color: "text-ex-green" },
+                                              { label: "Total Earned", value: `${Number(pos.totalEarned).toFixed(4)} ${earnCoin}`, color: "text-ex-yellow" },
+                                              { label: "Pending",      value: `${Number(pos.pendingEarnings).toFixed(4)} ${earnCoin}`, color: "text-gray-300" },
+                                            ].map(r => (
+                                              <div key={r.label} className="bg-ex-card border border-ex-border rounded-xl p-2.5">
+                                                <div className="text-gray-500 mb-0.5">{r.label}</div>
+                                                <div className={`font-semibold font-mono text-xs ${r.color ?? "text-white"}`}>{r.value}</div>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+
+                              {/* ── Referral Earnings (if marketer) ── */}
+                              {userDetails[u.id]?.referralEarned !== null && userDetails[u.id]?.referralEarned !== undefined && (
+                                <div className="mt-3 border-t border-ex-border pt-3">
+                                  <div className="text-[11px] text-gray-500 font-semibold uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                                    <Gift className="w-3 h-3" /> Referral Earnings
+                                  </div>
+                                  <div className="flex gap-2 text-xs">
+                                    <div className="bg-ex-card border border-ex-border rounded-xl px-3 py-2 min-w-[100px]">
+                                      <div className="text-gray-500 mb-0.5">Total Earned</div>
+                                      <div className="font-mono font-semibold text-ex-yellow">${(userDetails[u.id].referralEarned ?? 0).toFixed(4)}</div>
+                                    </div>
+                                    <div className="bg-ex-card border border-ex-border rounded-xl px-3 py-2 min-w-[100px]">
+                                      <div className="text-gray-500 mb-0.5">Withdrawn</div>
+                                      <div className="font-mono font-semibold text-white">${(userDetails[u.id].referralWithdrawn ?? 0).toFixed(4)}</div>
+                                    </div>
+                                    <div className="bg-ex-card border border-ex-border rounded-xl px-3 py-2 min-w-[100px]">
+                                      <div className="text-gray-500 mb-0.5">Available</div>
+                                      <div className="font-mono font-semibold text-ex-green">${((userDetails[u.id].referralEarned ?? 0) - (userDetails[u.id].referralWithdrawn ?? 0)).toFixed(4)}</div>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
                               {/* Referred by */}
                               {(() => {
                                 const signup = refSignups.find(s => s.refereeId === u.id);
@@ -1115,7 +1236,7 @@ export default function AdminPage() {
                                         value={depositForm.symbol}
                                         onChange={e => setDepositForm(f => f && { ...f, symbol: e.target.value })}
                                       >
-                                        {["USDT","BTC","ETH","BNB","SOL"].map(c => (
+                                        {["USDT","BTC","ETH","BNB","SOL","XRP"].map(c => (
                                           <option key={c} value={c}>{c}</option>
                                         ))}
                                       </select>
@@ -2246,7 +2367,7 @@ export default function AdminPage() {
                           <div className="text-xs text-gray-500">{tx.userEmail}</div>
                         </td>
                         <td><TxTypeBadge type={tx.type} /></td>
-                        <td className="font-num font-semibold text-sm">{tx.amount.toLocaleString()}</td>
+                        <td className="font-num font-semibold text-sm">{tx.amount.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 })}</td>
                         <td className="text-gray-400 text-xs hidden sm:table-cell">{tx.asset}</td>
                         <td><Badge status={tx.status} /></td>
                         <td className="text-gray-500 text-xs hidden md:table-cell max-w-[160px] truncate">
@@ -2873,7 +2994,7 @@ export default function AdminPage() {
             <div className="bg-ex-card border border-ex-border rounded-2xl p-5 flex items-center justify-between">
               <div>
                 <div className="font-semibold">Referral Mirror Earnings</div>
-                <div className="text-xs text-gray-500 mt-0.5">When a user earns daily staking rewards, their referrer gets the same amount</div>
+                <div className="text-xs text-gray-500 mt-0.5">When a user earns daily staking rewards, their referrer also gets commissionRate% of that earning credited</div>
               </div>
               <button
                 onClick={async () => {
@@ -2936,10 +3057,11 @@ export default function AdminPage() {
               </div>
               <button
                 onClick={async () => {
-                  if (!newPlanForm.name) { toast.error("Plan name required"); return; }
+                  const trimmedName = newPlanForm.name.trim();
+                  if (!trimmedName) { toast.error("Plan name required"); return; }
                   const apy = Number(newPlanForm.apy) / 100;
                   const lockDays = Number(newPlanForm.lockDays) > 0 ? Number(newPlanForm.lockDays) : null;
-                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create_plan", name: newPlanForm.name, type: newPlanForm.type, apy, minStake: Number(newPlanForm.minStake), lockDays, stakeCoin: newPlanForm.stakeCoin, earnCoin: newPlanForm.earnCoin }) });
+                  const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create_plan", name: trimmedName, type: newPlanForm.type, apy, minStake: Number(newPlanForm.minStake), lockDays, stakeCoin: newPlanForm.stakeCoin, earnCoin: newPlanForm.earnCoin }) });
                   const d = await r.json();
                   if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
                   toast.success("Plan created!");
@@ -2982,7 +3104,7 @@ export default function AdminPage() {
                           </div>
                           <div className="col-span-2 md:col-span-4 flex gap-2">
                             <button onClick={async () => {
-                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name, apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), lockDays: editPlanForm.lockDays !== "" ? Number(editPlanForm.lockDays) : null, status: editPlanForm.status, stakeCoin: editPlanForm.stakeCoin, earnCoin: editPlanForm.earnCoin }) });
+                              const r = await fetch("/api/admin/staking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "update_plan", planId: plan.id, name: editPlanForm.name.trim(), apy: Number(editPlanForm.apy) / 100, minStake: Number(editPlanForm.minStake), lockDays: editPlanForm.lockDays !== "" ? Number(editPlanForm.lockDays) : null, status: editPlanForm.status, stakeCoin: editPlanForm.stakeCoin, earnCoin: editPlanForm.earnCoin }) });
                               if (r.ok) { toast.success("Plan updated"); setEditPlanId(null); fetchStaking(); }
                               else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
                             }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20 transition-colors">Save</button>
@@ -3033,6 +3155,7 @@ export default function AdminPage() {
                         <th className="pb-2 pr-4">User</th>
                         <th className="pb-2 pr-4">Plan</th>
                         <th className="pb-2 pr-4">Principal</th>
+                        <th className="pb-2 pr-4">Daily Earn</th>
                         <th className="pb-2 pr-4">Pending</th>
                         <th className="pb-2 pr-4">Total Earned</th>
                         <th className="pb-2 pr-4">Status</th>
@@ -3047,7 +3170,12 @@ export default function AdminPage() {
                             <div className="text-[11px] text-gray-500">{pos.userEmail}</div>
                           </td>
                           <td className="py-2 pr-4 text-xs">{pos.plan?.name ?? "—"}</td>
-                          <td className="py-2 pr-4 font-mono text-xs">{Number(pos.amount).toFixed(2)}</td>
+                          <td className="py-2 pr-4 font-mono text-xs">{Number(pos.amount).toFixed(2)} <span className="text-gray-600">{pos.plan?.stakeCoin ?? "USDT"}</span></td>
+                          <td className="py-2 pr-4 font-mono text-xs text-ex-yellow">
+                            {pos.status === "active"
+                              ? <>{`+${(Number(pos.amount) * (pos.plan?.apy ?? 0) / 365).toFixed(4)}`} <span className="text-gray-600">{pos.plan?.earnCoin ?? "USDT"}</span></>
+                              : <span className="text-gray-600">—</span>}
+                          </td>
                           <td className="py-2 pr-4 font-mono text-xs text-ex-green">+{Number(pos.pendingEarnings).toFixed(4)}</td>
                           <td className="py-2 pr-4 font-mono text-xs">{Number(pos.totalEarned).toFixed(4)}</td>
                           <td className="py-2 pr-4">

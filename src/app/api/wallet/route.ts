@@ -98,10 +98,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Insufficient balance" }, { status: 400 });
     }
 
-    await createWithdrawalRequest({
-      userId: user.id, asset, amount: amt,
-      fee: feeConfig.fee, destinationAddress: address.trim(),
-    });
+    try {
+      await createWithdrawalRequest({
+        userId: user.id, asset, amount: amt,
+        fee: feeConfig.fee, destinationAddress: address.trim(),
+      });
+    } catch (e: any) {
+      if (e?.message?.includes("INSUFFICIENT")) {
+        return NextResponse.json({ error: "Insufficient balance" }, { status: 400 });
+      }
+      throw e;
+    }
 
     return NextResponse.json({ success: true, message: "Withdrawal request submitted. Pending admin approval (24-48h)." });
   }

@@ -77,7 +77,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Insufficient USDT balance. Need ${STAKE_AMOUNT} USDT to stake.` }, { status: 400 });
     }
 
-    await stakeForCampaign(user.id, STAKE_AMOUNT);
+    try {
+      await stakeForCampaign(user.id, STAKE_AMOUNT);
+    } catch (e: any) {
+      if (e?.message?.includes("INSUFFICIENT")) {
+        return NextResponse.json({ error: `Insufficient USDT balance. Need ${STAKE_AMOUNT} USDT to stake.` }, { status: 400 });
+      }
+      throw e;
+    }
     await triggerReferralCommission(user.id, STAKE_AMOUNT).catch(() => {});
     sendStakeEmail(user.email, user.fullName, STAKE_AMOUNT).catch(e => console.error("[email:stake]", e?.message ?? e));
     return NextResponse.json({ success: true, message: "500 USDT staked in New Year Campaign" });

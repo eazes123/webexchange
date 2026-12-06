@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAllUsers, getWithdrawalRequests, getSetting } from "@/lib/db";
+import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminSession } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -8,15 +9,20 @@ export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
   if (auth instanceof NextResponse) return auth;
 
-  const [users, withdrawals, maxSpotsSetting, loanAmountSetting] = await Promise.all([
+  const [users, withdrawals, maxSpotsSetting, loanAmountSetting, stakingRes] = await Promise.all([
     getAllUsers(),
     getWithdrawalRequests(),
     getSetting("campaign_max_spots"),
     getSetting("campaign_loan_amount"),
+    supabaseAdmin.from("staking_positions").select("amount, status").eq("status", "active"),
   ]);
 
   const maxSpots   = Number(maxSpotsSetting ?? 1000);
   const loanAmount = Number(loanAmountSetting ?? 50000);
+
+  const activeStakingPositions = stakingRes.data ?? [];
+  const newStakingActiveCount  = activeStakingPositions.length;
+  const newStakingVolume       = activeStakingPositions.reduce((s, p) => s + Number(p.amount), 0);
 
   const kycApproved   = users.filter(u => u.kycStatus === "approved").length;
   const kycPending    = users.filter(u => u.kycStatus === "under_review" || u.kycStatus === "pending").length;
@@ -44,5 +50,7 @@ export async function GET(request: NextRequest) {
     totalLoanPool: (activeStakers + rewarded) * loanAmount,
     campaignSpots: activeStakers + rewarded,
     campaignMaxSpots: maxSpots,
+    newStakingActiveCount,
+    newStakingVolume: parseFloat(newStakingVolume.toFixed(2)),
   });
 }

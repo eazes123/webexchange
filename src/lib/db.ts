@@ -319,22 +319,42 @@ export async function updateWalletBalance(
     if (delta.setAvailable !== undefined) row.available = delta.setAvailable;
     if (delta.setLocked !== undefined)    row.locked    = delta.setLocked;
     await supabaseAdmin.from("wallet_balances").update(row).eq("user_id", userId).eq("symbol", symbol);
+    return;
+  }
+
+  const { data } = await supabaseAdmin.from("wallet_balances")
+    .select("available, locked").eq("user_id", userId).eq("symbol", symbol).single();
+  if (!data) {
+    await supabaseAdmin.from("wallet_balances").insert({
+      user_id: userId, symbol,
+      available: Math.max(0, delta.available ?? 0),
+      locked:    Math.max(0, delta.locked ?? 0),
+    });
+    return;
+  }
+
+  const row: any = {};
+  if (delta.available !== undefined) row.available = Number(data.available) + delta.available;
+  if (delta.locked    !== undefined) row.locked    = Number(data.locked)    + delta.locked;
+
+  // Reject if deduction would result in negative balance (early validation)
+  if (row.available !== undefined && row.available < -0.000001) throw new Error("INSUFFICIENT_BALANCE");
+  if (row.locked    !== undefined && row.locked    < -0.000001) throw new Error("INSUFFICIENT_BALANCE");
+
+  const isDeductingAvailable = delta.available !== undefined && delta.available < 0;
+  const isDeductingLocked    = delta.locked    !== undefined && delta.locked    < 0;
+
+  // For deductions, add a DB-level guard (.gte) so a concurrent request that already
+  // spent the funds causes this update to affect 0 rows instead of going negative.
+  let q: any = supabaseAdmin.from("wallet_balances").update(row).eq("user_id", userId).eq("symbol", symbol);
+  if (isDeductingAvailable) q = q.gte("available", -delta.available!);
+  if (isDeductingLocked)    q = q.gte("locked",    -delta.locked!);
+
+  if (isDeductingAvailable || isDeductingLocked) {
+    const { data: updated } = await q.select("available");
+    if (!updated || updated.length === 0) throw new Error("INSUFFICIENT_BALANCE");
   } else {
-    const { data } = await supabaseAdmin.from("wallet_balances")
-      .select("available, locked").eq("user_id", userId).eq("symbol", symbol).single();
-    if (!data) {
-      // Auto-create if missing
-      await supabaseAdmin.from("wallet_balances").insert({
-        user_id: userId, symbol,
-        available: Math.max(0, delta.available ?? 0),
-        locked:    Math.max(0, delta.locked ?? 0),
-      });
-      return;
-    }
-    const row: any = {};
-    if (delta.available !== undefined) row.available = Number(data.available) + delta.available;
-    if (delta.locked    !== undefined) row.locked    = Number(data.locked)    + delta.locked;
-    await supabaseAdmin.from("wallet_balances").update(row).eq("user_id", userId).eq("symbol", symbol);
+    await q;
   }
 }
 
@@ -415,12 +435,12 @@ export interface AdminTransaction extends DbTransaction {
   userEmail: string;
 }
 
-export async function getAllTransactions(limit = 200): Promise<AdminTransaction[]> {
+export async function getAllTransactions(limit = 500, offset = 0): Promise<AdminTransaction[]> {
   const { data } = await supabaseAdmin
     .from("transactions")
     .select("*, users!inner(full_name, email)")
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .range(offset, offset + limit - 1);
   return (data ?? []).map(r => ({
     ...rowToTx(r),
     userFullName: r.users?.full_name ?? "",
@@ -492,12 +512,19 @@ export async function getCampaignStats(): Promise<{ totalParticipants: number; t
 
 export async function distributeReward(userId: string, stakeAmount: number): Promise<void> {
   const reward = 50_000;
+  const today = new Date().toISOString().split("T")[0];
   // Return stake + credit reward
   await updateWalletBalance(userId, "USDT", { available: stakeAmount + reward, locked: -stakeAmount });
   await updateUser(userId, { stakeStatus: "rewarded", rewardDistributed: true });
+  // Log principal return first (balances the original "stake" debit)
+  await createTransaction({
+    userId, type: "unstake", asset: "USDT", amount: stakeAmount,
+    status: "completed", date: today,
+    desc: "Campaign Stake Returned: Loan distribution",
+  });
   await createTransaction({
     userId, type: "reward", asset: "USDT", amount: reward,
-    status: "completed", date: new Date().toISOString().split("T")[0],
+    status: "completed", date: today,
     desc: "🎉 New Year Campaign Loan: $50,000 USDT",
     txHash: `0x${crypto.randomUUID().replace(/-/g, "")}`,
   });
@@ -549,12 +576,15 @@ export async function approveWithdrawal(id: string): Promise<void> {
     status: "approved", processed_at: new Date().toISOString(),
   }).eq("id", id);
   await updateWalletBalance(data.user_id, data.asset, { locked: -Number(data.amount) });
+  // Match on address too — reduces risk of updating a wrong tx if user has two pending
+  // withdrawals of the same amount to different addresses.
   await supabaseAdmin.from("transactions")
     .update({ status: "completed" })
     .eq("user_id", data.user_id)
     .eq("type", "withdrawal")
     .eq("asset", data.asset)
     .eq("amount", data.amount)
+    .eq("address", data.destination_address)
     .eq("status", "pending");
 }
 
@@ -590,6 +620,7 @@ export async function finalizeWithdrawal(id: string, txHash: string): Promise<vo
     .eq("user_id", data.user_id)
     .eq("type", "withdrawal")
     .eq("asset", data.asset)
+    .eq("address", data.destination_address)
     .eq("status", "pending");
 }
 
@@ -614,6 +645,7 @@ export async function rejectWithdrawal(id: string, adminNote?: string): Promise<
     .eq("type", "withdrawal")
     .eq("asset", data.asset)
     .eq("amount", data.amount)
+    .eq("address", data.destination_address)
     .eq("status", "pending");
 }
 
@@ -1117,12 +1149,19 @@ export async function processReferralWithdrawal(id: string, action: "approved" |
     }).eq("id", id);
     // CAS increment of total_withdrawn — prevents double-approval race
     const { data: mktr } = await supabaseAdmin.from("referral_marketers")
-      .select("total_earned, total_withdrawn").eq("id", data.marketer_id).single();
+      .select("user_id, total_earned, total_withdrawn").eq("id", data.marketer_id).single();
     if (mktr) {
       await supabaseAdmin.from("referral_marketers")
         .update({ total_withdrawn: Number(mktr.total_withdrawn) + Number(data.amount) })
         .eq("id", data.marketer_id)
         .eq("total_withdrawn", mktr.total_withdrawn);
+      await createTransaction({
+        userId: mktr.user_id, type: "transfer_out", asset: "USDT",
+        amount: Number(data.amount), status: "completed",
+        date: new Date().toISOString().split("T")[0],
+        desc: `Referral withdrawal approved`,
+        txHash: opts?.txHash ?? undefined,
+      });
     }
   } else {
     await supabaseAdmin.from("referral_withdrawals").update({
@@ -1477,6 +1516,13 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
         total_earned: Number(pos.total_earned ?? 0) + earning,
         last_credited_at: today,
       }).eq("id", pos.id);
+
+      const earnCoin = plan.earn_coin ?? "USDT";
+      await createTransaction({
+        userId: pos.user_id, type: "staking_earning", asset: earnCoin,
+        amount: earning, status: "completed", date: today,
+        desc: `Daily staking earning`,
+      });
 
       credited++;
 

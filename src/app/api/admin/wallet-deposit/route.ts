@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminSession } from "@/lib/admin-auth";
-import { updateWalletBalance } from "@/lib/db";
+import { updateWalletBalance, createTransaction } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const VALID_COINS = ["USDT", "BTC", "ETH", "BNB", "SOL"];
+const VALID_COINS = ["USDT", "BTC", "ETH", "BNB", "SOL", "XRP"];
 
 export async function POST(request: NextRequest) {
   const auth = await requireAdminSession(request);
@@ -41,19 +41,16 @@ export async function POST(request: NextRequest) {
   // Credit wallet
   await updateWalletBalance(userId, symbol, { available: amount });
 
-  // Log the admin deposit as a transaction (non-fatal if schema differs)
-  try {
-    await supabaseAdmin.from("transactions").insert({
-      user_id:  userId,
-      type:     "deposit",
-      asset:    symbol,
-      amount,
-      status:   "completed",
-      note:     note ? `[Admin deposit] ${note}` : "[Admin deposit]",
-      tx_hash:  null,
-      network:  "admin",
-    });
-  } catch { /* ignore */ }
+  // Log the admin deposit as a transaction
+  await createTransaction({
+    userId,
+    type:   "deposit",
+    asset:  symbol,
+    amount,
+    status: "completed",
+    date:   new Date().toISOString().split("T")[0],
+    desc:   note ? `[Admin deposit] ${note}` : "[Admin deposit]",
+  });
 
   return NextResponse.json({
     success: true,
