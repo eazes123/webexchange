@@ -86,7 +86,7 @@ export default function KycMobilePage() {
   const [loading, setLoading]   = useState(false);
   const [done, setDone]         = useState(false);
   const [err, setErr]           = useState("");
-  const [toast, setToastMsg]    = useState("");
+  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
 
   const [livenessMode, setLivenessMode]   = useState<"idle" | "active" | "done">("idle");
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
@@ -100,9 +100,9 @@ export default function KycMobilePage() {
     addressDoc: null as File | null,
   });
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(""), 3000);
+  const showToast = useCallback((msg: string, ok = false) => {
+    setToast({ msg, ok });
+    setTimeout(() => setToast(null), 3000);
   }, []);
 
   useEffect(() => {
@@ -115,6 +115,28 @@ export default function KycMobilePage() {
       .catch(() => setExpired(true))
       .finally(() => setValidating(false));
   }, []);
+
+  // Restore draft when token is confirmed
+  useEffect(() => {
+    if (!token) return;
+    try {
+      const saved = localStorage.getItem("kyc_mobile_" + token);
+      if (!saved) return;
+      const d = JSON.parse(saved) as {
+        step?: number; fullName?: string; dob?: string;
+        nationality?: string; address?: string; docType?: string;
+      };
+      if (d.step && d.step > 1) setStep(Math.min(d.step, 4));
+      setForm(prev => ({
+        ...prev,
+        fullName:    d.fullName    || prev.fullName,
+        dob:         d.dob         || prev.dob,
+        nationality: d.nationality || prev.nationality,
+        address:     d.address     || prev.address,
+        docType:     d.docType     || prev.docType,
+      }));
+    } catch {}
+  }, [token]);
 
   const uploadFile = async (file: File, type: string): Promise<string | null> => {
     const fd = new FormData();
@@ -142,7 +164,20 @@ export default function KycMobilePage() {
     if (step === 3 && !form.selfie)     { showToast("Please complete the liveness check"); return; }
     if (step === 4 && !form.addressDoc) { showToast("Please upload proof of address"); return; }
 
-    if (step < 5) { setStep(s => s + 1); return; }
+    if (step < 5) {
+      try {
+        localStorage.setItem("kyc_mobile_" + token, JSON.stringify({
+          step:        step + 1,
+          fullName:    form.fullName,
+          dob:         form.dob,
+          nationality: form.nationality,
+          address:     form.address,
+          docType:     form.docType,
+        }));
+      } catch {}
+      setStep(s => s + 1);
+      return;
+    }
 
     if (!form.fullName.trim() || !form.dob || !form.nationality.trim() || !form.address.trim()) {
       setErr("Personal information is incomplete. Go back to Step 1."); return;
@@ -173,6 +208,7 @@ export default function KycMobilePage() {
       });
       const data = await res.json();
       if (!res.ok) { setErr(data.error ?? "Submission failed. Please try again."); return; }
+      try { localStorage.removeItem("kyc_mobile_" + token); } catch {}
       setDone(true);
     } catch {
       setErr("Network error. Please try again.");
@@ -227,8 +263,10 @@ export default function KycMobilePage() {
     <div className="min-h-screen bg-ex-bg text-white" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>
       {/* Toast */}
       {toast && (
-        <div className="fixed top-4 left-4 right-4 z-50 bg-[#f6465d] text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg text-center">
-          {toast}
+        <div className={`fixed top-4 left-4 right-4 z-50 text-sm font-semibold px-4 py-3 rounded-xl shadow-lg text-center transition-all ${
+          toast.ok ? "bg-[#0ecb81] text-black" : "bg-[#f6465d] text-white"
+        }`}>
+          {toast.msg}
         </div>
       )}
 
@@ -346,7 +384,7 @@ export default function KycMobilePage() {
                   setForm(d => ({ ...d, selfie: file }));
                   setSelfiePreview(url);
                   setLivenessMode("done");
-                  showToast("Liveness check passed!");
+                  showToast("Liveness check passed!", true);
                 }}
                 onCancel={() => setLivenessMode("idle")}
               />

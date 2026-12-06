@@ -366,6 +366,10 @@ export default function AdminPage() {
   const [refWdNote, setRefWdNote]               = useState<Record<string, string>>({});
   const [refWdTx, setRefWdTx]                   = useState<Record<string, string>>({});
 
+  // Admin wallet deposit state
+  const [depositForm, setDepositForm] = useState<{ userId: string; symbol: string; amount: string; note: string } | null>(null);
+  const [depositLoading, setDepositLoading] = useState(false);
+
   // Loading state per section
   const [loadingStats, setLoadingStats]     = useState(false);
   const [loadingUsers, setLoadingUsers]     = useState(false);
@@ -1096,6 +1100,85 @@ export default function AdminPage() {
                                     className="text-xs px-2.5 py-1 rounded-lg bg-ex-yellow/10 text-ex-yellow border border-ex-yellow/30 hover:bg-ex-yellow/20 transition-colors disabled:opacity-50 flex items-center gap-1">
                                     {actionLoading === u.id + "promote_ref" ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Gift className="w-3 h-3" />}
                                     Promote to Marketer
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* ── Wallet Deposit ── */}
+                              <div className="mt-3 border-t border-ex-border pt-3">
+                                {depositForm?.userId === u.id ? (
+                                  <div className="flex flex-wrap items-end gap-2">
+                                    <div>
+                                      <label className="text-[10px] text-gray-500 block mb-1">Coin</label>
+                                      <select
+                                        className="ex-input h-8 text-xs w-24"
+                                        value={depositForm.symbol}
+                                        onChange={e => setDepositForm(f => f && { ...f, symbol: e.target.value })}
+                                      >
+                                        {["USDT","BTC","ETH","BNB","SOL"].map(c => (
+                                          <option key={c} value={c}>{c}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <div>
+                                      <label className="text-[10px] text-gray-500 block mb-1">Amount</label>
+                                      <input
+                                        type="number" min="0" step="any"
+                                        placeholder="0.00"
+                                        className="ex-input h-8 text-xs w-28"
+                                        value={depositForm.amount}
+                                        onChange={e => setDepositForm(f => f && { ...f, amount: e.target.value })}
+                                      />
+                                    </div>
+                                    <div className="flex-1 min-w-[140px]">
+                                      <label className="text-[10px] text-gray-500 block mb-1">Note (optional)</label>
+                                      <input
+                                        type="text"
+                                        placeholder="Reason..."
+                                        className="ex-input h-8 text-xs w-full"
+                                        value={depositForm.note}
+                                        onChange={e => setDepositForm(f => f && { ...f, note: e.target.value })}
+                                      />
+                                    </div>
+                                    <button
+                                      disabled={depositLoading || !depositForm.amount || Number(depositForm.amount) <= 0}
+                                      onClick={async () => {
+                                        setDepositLoading(true);
+                                        try {
+                                          const r = await fetch("/api/admin/wallet-deposit", {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({
+                                              userId: depositForm.userId,
+                                              symbol: depositForm.symbol,
+                                              amount: Number(depositForm.amount),
+                                              note: depositForm.note || undefined,
+                                            }),
+                                          });
+                                          const d = await r.json();
+                                          if (!r.ok) { toast.error(d.error ?? "Deposit failed"); return; }
+                                          toast.success(d.message);
+                                          setDepositForm(null);
+                                        } catch { toast.error("Network error"); }
+                                        finally { setDepositLoading(false); }
+                                      }}
+                                      className="h-8 px-3 rounded-lg bg-ex-green/10 border border-ex-green/30 text-ex-green text-xs font-semibold hover:bg-ex-green/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                                    >
+                                      {depositLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Deposit"}
+                                    </button>
+                                    <button
+                                      onClick={() => setDepositForm(null)}
+                                      className="h-8 px-2 rounded-lg bg-ex-card2 border border-ex-border text-gray-400 text-xs hover:text-white transition-colors"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => setDepositForm({ userId: u.id, symbol: "USDT", amount: "", note: "" })}
+                                    className="text-xs px-3 py-1.5 rounded-lg bg-ex-green/10 border border-ex-green/30 text-ex-green hover:bg-ex-green/20 transition-colors flex items-center gap-1.5"
+                                  >
+                                    <span>+ Deposit to Wallet</span>
                                   </button>
                                 )}
                               </div>

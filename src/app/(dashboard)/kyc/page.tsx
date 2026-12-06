@@ -106,6 +106,35 @@ export default function KycPage() {
     selfie: null as File | null, addressDoc: null as File | null,
   });
 
+  // ── Draft key (per-user) ────────────────────────────────────────────────────
+  const draftKey = "kyc_draft_" + (demoUser.uid != null ? String(demoUser.uid) : (demoUser.email || "guest"));
+
+  // Restore draft from localStorage on mount
+  useEffect(() => {
+    if (submitted) return;
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (!saved) return;
+      const d = JSON.parse(saved) as {
+        step?: number; fullName?: string; dob?: string;
+        nationality?: string; address?: string; docType?: string;
+      };
+      if (d.step && d.step > 1) {
+        setStep(Math.min(d.step, 4));
+        toast.info("Draft restored — please re-upload any files.", { duration: 4000 });
+      }
+      setFormData(prev => ({
+        ...prev,
+        fullName:    d.fullName    || prev.fullName,
+        dob:         d.dob         || "",
+        nationality: d.nationality || "",
+        address:     d.address     || "",
+        docType:     d.docType     || prev.docType,
+      }));
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -206,7 +235,21 @@ export default function KycPage() {
     if (step === 3 && !formData.selfie)    { toast.error(t("err_upload_selfie"));   return; }
     if (step === 4 && !formData.addressDoc){ toast.error(t("err_upload_address"));  return; }
 
-    if (step < 5) { setStep(s => s + 1); return; }
+    if (step < 5) {
+      // Save draft after each validated step
+      try {
+        localStorage.setItem(draftKey, JSON.stringify({
+          step:        step + 1,
+          fullName:    formData.fullName,
+          dob:         formData.dob,
+          nationality: formData.nationality,
+          address:     formData.address,
+          docType:     formData.docType,
+        }));
+      } catch {}
+      setStep(s => s + 1);
+      return;
+    }
 
     if (!formData.fullName.trim() || !formData.dob || !formData.nationality.trim() || !formData.address.trim()) {
       toast.error(t("err_incomplete_personal")); return;
@@ -260,6 +303,7 @@ export default function KycPage() {
       const data = await res.json();
       if (!res.ok) { toast.error(data.error); return; }
       setKycStatus("under_review"); setSubmitted(true);
+      try { localStorage.removeItem(draftKey); } catch {}
       gtmEvent("kyc_submitted");
       toast.success("KYC submitted! Under review. Usually 24-48 hours.");
       if (!isDesktop) { setMobileDone(true); return; }

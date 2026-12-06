@@ -22,9 +22,15 @@ export default function ThemedToaster() {
     <Toaster
       theme={isDark ? "dark" : "light"}
       toastOptions={{
-        style: isDark
-          ? { background: "#0d0d0d", border: "1px solid #1e1e1e", color: "#e8e8e8" }
-          : { background: "#ffffff", border: "1px solid #e5e0d9", color: "#1a1611" },
+        classNames: {
+          toast: isDark
+            ? "!bg-[#0d0d0d] !border !border-[#1e1e1e] !text-[#e8e8e8]"
+            : "!bg-white !border !border-[#e5e0d9] !text-[#1a1611]",
+          success: "!border-[#0ecb81]/50",
+          error:   "!border-[#f6465d]/50",
+          warning: "!border-[#f0b90b]/50",
+          info:    "!border-[#1890ff]/50",
+        },
       }}
     />
   );
