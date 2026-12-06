@@ -110,14 +110,14 @@ export function sendWelcomeEmail(to: string, fullName: string): Promise<void> {
     html: baseTemplate(`
       ${badge("Welcome to GROXchange")}
       ${h1(`Hello, ${firstName}! 👋`)}
-      ${p("Your account has been created. You're now on your way to unlocking the <strong style='color:#ffffff;'>$50,000 USDT interest-free loan</strong>.")}
+      ${p("Your account has been created. You're now ready to start earning daily rewards by staking your crypto on GROXchange.")}
       ${divider()}
       <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#ffffff;text-transform:uppercase;letter-spacing:0.08em;">Next Steps</p>
       <table cellpadding="0" cellspacing="0" width="100%">
         ${[
-          ["1", "Complete KYC", "Verify your identity to become eligible"],
-          ["2", "Deposit & Stake", "Stake 500 USDT to activate your loan slot"],
-          ["3", "Receive Loan",   "Get $50,000 USDT credited on Dec 31, 2026"],
+          ["1", "Complete KYC", "Verify your identity to unlock staking"],
+          ["2", "Deposit & Stake", "Deposit USDT and start earning daily rewards"],
+          ["3", "Earn Daily",   "Watch your rewards grow automatically every day"],
         ].map(([n, t, d]) => `
         <tr>
           <td style="padding:8px 0;" valign="top">
@@ -162,20 +162,19 @@ export function sendKycApprovedEmail(to: string, fullName: string): Promise<void
   const firstName = fullName.split(" ")[0];
   return sendEmail({
     to,
-    subject: "🎉 KYC Approved: Loan Unlocked",
+    subject: "🎉 KYC Approved — Start Earning",
     html: baseTemplate(`
       ${badge("✓ Identity Verified", "#0ecb81")}
       ${h1("KYC Approved!")}
       ${p(`Congratulations, ${firstName}! Your identity has been successfully verified.`)}
       <table cellpadding="0" cellspacing="0" width="100%" style="background:#0ecb8108;border:1px solid #0ecb8130;border-radius:12px;padding:4px 16px;margin:16px 0;">
         ${infoRow("KYC Status", "✓ Approved")}
-        ${infoRow("Loan Eligibility", "Unlocked")}
-        ${infoRow("Loan Amount", "$50,000 USDT")}
-        ${infoRow("Disbursement", "December 31, 2026")}
+        ${infoRow("Staking", "Unlocked")}
+        ${infoRow("Daily Rewards", "Active on every stake")}
       </table>
       ${divider()}
-      ${p("You are now eligible for the <strong style='color:#ffffff;'>$50,000 USDT interest-free loan</strong>. Deposit and stake 500 USDT to secure your slot.")}
-      ${btn("Stake Now", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/campaign`)}
+      ${p("You can now stake USDT and start earning <strong style='color:#ffffff;'>daily rewards</strong> automatically. Deposit funds and choose a staking plan to get started.")}
+      ${btn("Start Staking", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/earn`)}
     `),
   });
 }
@@ -218,17 +217,16 @@ export function sendStakeEmail(to: string, fullName: string, amount: number): Pr
     subject: `✅ ${amount.toLocaleString()} USDT Staked Successfully`,
     html: baseTemplate(`
       ${badge("✓ Stake Confirmed", "#0ecb81")}
-      ${h1("You're In!")}
-      ${p(`Hi ${firstName}, your stake of <strong style="color:#ffffff;">${amount.toLocaleString()} USDT</strong> in the New Year Campaign has been confirmed.`)}
+      ${h1("You're Earning!")}
+      ${p(`Hi ${firstName}, your stake of <strong style="color:#ffffff;">${amount.toLocaleString()} USDT</strong> has been confirmed and is now actively earning rewards.`)}
       <table cellpadding="0" cellspacing="0" width="100%" style="background:#0ecb8108;border:1px solid #0ecb8130;border-radius:12px;padding:4px 16px;margin:16px 0;">
         ${infoRow("Amount Staked", `${amount.toLocaleString()} USDT`)}
-        ${infoRow("Campaign", "New Year 2026")}
-        ${infoRow("Reward", "$50,000 USDT")}
-        ${infoRow("Disbursement", "December 31, 2026")}
+        ${infoRow("Status", "Active")}
+        ${infoRow("Rewards", "Credited daily")}
       </table>
       ${divider()}
-      ${p("Keep your stake active until December 31, 2026 to receive your <strong style=\"color:#ffffff;\">$50,000 USDT</strong> loan disbursement.")}
-      ${btn("View Campaign", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/campaign`)}
+      ${p("Your stake is live and earning <strong style=\"color:#ffffff;\">daily rewards</strong> automatically. You can track your earnings and manage positions any time.")}
+      ${btn("View My Positions", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/earn`)}
     `),
   });
 }
@@ -258,7 +256,7 @@ export function sendDepositConfirmedEmail(
         ${infoRow("Tx Hash", shortHash)}
       </table>
       ${divider()}
-      ${p("Your balance has been updated. You can now proceed to stake for the campaign.")}
+      ${p("Your balance has been updated. You can now stake and start earning daily rewards.")}
       ${btn("View Wallet", `${process.env.NEXT_PUBLIC_APP_URL ?? "https://groxchange.com"}/wallet`)}
     `),
   });
