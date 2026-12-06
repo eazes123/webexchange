@@ -3,6 +3,8 @@ import {
   getSessionUser, unstakePosition, claimPositionEarnings, restakePositionEarnings,
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
+import { totpVerify } from "@/lib/totp";
+import { verifyOtp } from "@/lib/otp-store";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,23 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const positionId = params.id;
-  const { action } = await req.json();
+  const { action, otp } = await req.json();
+
+  // Only unstake requires 2FA (claim / restake do not move principal)
+  if (action === "unstake") {
+    if (!otp || !/^\d{6}$/.test(String(otp))) {
+      return NextResponse.json({ error: "Enter a valid 6-digit code" }, { status: 400 });
+    }
+    if (user.totpEnabled && user.totpSecret) {
+      if (!totpVerify(user.totpSecret, String(otp))) {
+        return NextResponse.json({ error: "Invalid authenticator code" }, { status: 400 });
+      }
+    } else {
+      const result = verifyOtp(`staking:${user.id}`, String(otp));
+      if (result === "expired") return NextResponse.json({ error: "OTP expired. Request a new code." }, { status: 400 });
+      if (result === "invalid") return NextResponse.json({ error: "Invalid OTP. Please check and try again." }, { status: 400 });
+    }
+  }
 
   try {
     if (action === "unstake") {

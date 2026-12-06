@@ -11,17 +11,22 @@ import { formatPrice } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 interface StakingPlan { id: string; name: string; type: string; apy: number; minStake: number; }
-interface StakingPos  { id: string; amount: number; pendingEarnings: number; status: string; plan?: StakingPlan; }
+interface StakingPos  { id: string; amount: number; pendingEarnings: number; totalEarned: number; status: string; plan?: StakingPlan; }
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const { demoUser, coins, walletBalances } = useStore();
   const [stakingData, setStakingData] = useState<{ plans: StakingPlan[]; positions: StakingPos[] } | null>(null);
+  const [referralEarned, setReferralEarned] = useState(0);
 
   useEffect(() => {
     fetch("/api/staking")
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d) setStakingData({ plans: d.plans ?? [], positions: d.positions ?? [] }); })
+      .catch(() => {});
+    fetch("/api/referral/my-stats")
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.marketer) setReferralEarned(Number(d.marketer.totalEarned) || 0); })
       .catch(() => {});
   }, []);
 
@@ -40,6 +45,9 @@ export default function DashboardPage() {
   const availablePlans    = stakingData?.plans ?? [];
   const totalStaked       = activePositions.reduce((sum, p) => sum + Number(p.amount), 0);
   const totalEarnings     = activePositions.reduce((sum, p) => sum + Number(p.pendingEarnings), 0);
+  const positionsTotalEarned = activePositions.reduce((sum, p) => sum + Number(p.totalEarned ?? 0), 0);
+  const combinedTotalEarned  = positionsTotalEarned + referralEarned;
+  const dailyEarnings     = activePositions.reduce((sum, p) => sum + (Number(p.amount) * (p.plan?.apy ?? 0)) / 365, 0);
   const bestApy           = availablePlans.length > 0 ? Math.max(...availablePlans.map(p => p.apy)) : 0;
 
   return (
@@ -139,28 +147,28 @@ export default function DashboardPage() {
             sub: "USDT",
           },
           {
-            icon: Lock,
-            color: "text-ex-green",
-            bg: "bg-ex-green/10",
-            label: "Total Staked",
-            value: `${totalStaked.toFixed(2)}`,
-            sub: "USDT Locked",
-          },
-          {
             icon: Sparkles,
             color: "text-ex-yellow",
             bg: "bg-ex-yellow/10",
-            label: "Pending Earnings",
-            value: totalEarnings > 0 ? `+${totalEarnings.toFixed(4)}` : "—",
-            sub: totalEarnings > 0 ? "USDT" : "Start staking",
+            label: "Total Earned",
+            value: combinedTotalEarned > 0 ? `+${combinedTotalEarned.toFixed(4)}` : "—",
+            sub: combinedTotalEarned > 0 ? "Staking + Referral" : "Start staking",
           },
           {
             icon: TrendingUp,
+            color: "text-ex-green",
+            bg: "bg-ex-green/10",
+            label: "Daily Earning",
+            value: dailyEarnings > 0 ? `+${dailyEarnings.toFixed(4)}` : "—",
+            sub: dailyEarnings > 0 ? "USDT / day" : "No active positions",
+          },
+          {
+            icon: Users,
             color: "text-purple-400",
             bg: "bg-purple-500/10",
-            label: "Best APY",
-            value: bestApy > 0 ? `${(bestApy * 100).toFixed(0)}%` : "—",
-            sub: bestApy > 0 ? "Annual Yield" : "No plans yet",
+            label: "Referral Earned",
+            value: referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—",
+            sub: referralEarned > 0 ? "From referrals" : "No referral earnings",
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (
           <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
@@ -237,7 +245,8 @@ export default function DashboardPage() {
             <div className="space-y-3 flex-1">
               {activePositions.map(pos => {
                 const apy      = (pos.plan?.apy ?? 0) * 100;
-                const earnings = Number(pos.pendingEarnings);
+                const daily    = (Number(pos.amount) * (pos.plan?.apy ?? 0)) / 365;
+                const credited = Number(pos.pendingEarnings);
                 return (
                   <div key={pos.id} className="bg-ex-card2 border border-ex-border rounded-xl p-4">
                     <div className="flex items-start justify-between mb-3">
@@ -263,10 +272,15 @@ export default function DashboardPage() {
                         <div className="text-sm font-bold">{Number(pos.amount).toFixed(2)} USDT</div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[11px] text-gray-500 mb-0.5">Earned</div>
-                        <div className={`text-sm font-bold ${earnings > 0.000001 ? "text-ex-green" : "text-gray-500"}`}>
-                          {earnings > 0.000001 ? `+${earnings.toFixed(4)}` : "0.0000"} USDT
+                        <div className="text-[11px] text-gray-500 mb-0.5">Daily Earning</div>
+                        <div className="text-sm font-bold text-ex-green">
+                          +{daily.toFixed(4)} USDT
                         </div>
+                        {credited > 0.000001 && (
+                          <div className="text-[10px] text-ex-green/70 mt-0.5">
+                            +{credited.toFixed(4)} added
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

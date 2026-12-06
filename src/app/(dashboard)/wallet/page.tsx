@@ -140,6 +140,10 @@ export default function WalletPage() {
   const [withdrawAddress, setWithdrawAddress]   = useState("");
   const [withdrawLoading, setWithdrawLoading]   = useState(false);
   const [withdrawNetwork, setWithdrawNetwork]   = useState<"TRC20" | "BSC">("TRC20");
+  const [wdOtp, setWdOtp]                       = useState("");
+  const [wdOtpSending, setWdOtpSending]         = useState(false);
+  const [wdOtpSent, setWdOtpSent]               = useState(false);
+  const [wdResendIn, setWdResendIn]             = useState(0);
 
   const intervalRef    = useRef<ReturnType<typeof setInterval> | null>(null);
   const intervalRefBsc = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -297,6 +301,13 @@ export default function WalletPage() {
     return () => { if (intervalRefBsc.current) clearInterval(intervalRefBsc.current); };
   }, [bscDepositAddress, runDepositCheckBsc]);
 
+  // Resend countdown for withdraw OTP
+  useEffect(() => {
+    if (wdResendIn <= 0) return;
+    const t = setTimeout(() => setWdResendIn(r => r - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wdResendIn]);
+
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleCopyAddress = () => {
     if (!activeAddress) return;
@@ -308,18 +319,42 @@ export default function WalletPage() {
 
   const handleManualCheck = () => network === "TRC20" ? runDepositCheck(false) : runDepositCheckBsc(false);
 
+  const requestWdOtp = async () => {
+    setWdOtpSending(true);
+    try {
+      const r = await fetch("/api/wallet/request-withdraw-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: parseFloat(withdrawAmount) || 0,
+          coin: selectedAsset,
+          address: withdrawAddress,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) { toast.error(d.error ?? "Failed to send OTP"); return; }
+      setWdOtpSent(true);
+      setWdResendIn(30);
+      toast.success("OTP sent to your email");
+    } catch { toast.error("Network error"); }
+    finally { setWdOtpSending(false); }
+  };
+
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(withdrawAmount);
     if (!amt || amt <= 0)   { toast.error("Enter a valid amount"); return; }
     if (amt > avail)        { toast.error("Insufficient balance"); return; }
     if (!withdrawAddress)   { toast.error("Enter destination address"); return; }
+    if (!/^\d{6}$/.test(wdOtp)) { toast.error("Enter a valid 6-digit code"); return; }
+    if (!demoUser.totpEnabled && !wdOtpSent) { toast.error("Please send OTP first"); return; }
     setWithdrawLoading(true);
     try {
       const res  = await fetch("/api/wallet", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "withdraw", asset: selectedAsset, amount: amt, address: withdrawAddress,
+          otp: wdOtp,
           ...(selectedAsset === "USDT" && { network: withdrawNetwork }),
         }),
       });
@@ -337,7 +372,9 @@ export default function WalletPage() {
   };
 
   const openWithdraw = (asset: string) => {
-    setSelectedAsset(asset); setWithdrawAmount(""); setWithdrawAddress(""); setWithdrawNetwork("TRC20"); setShowWithdraw(true);
+    setSelectedAsset(asset); setWithdrawAmount(""); setWithdrawAddress(""); setWithdrawNetwork("TRC20");
+    setWdOtp(""); setWdOtpSent(false); setWdResendIn(0);
+    setShowWithdraw(true);
   };
 
   // ── Transfer handlers ──────────────────────────────────────────────────────
@@ -1242,7 +1279,43 @@ export default function WalletPage() {
                   </div>
                 )}
 
-                <button type="submit" className="btn-primary w-full py-4 font-black disabled:opacity-40" disabled={withdrawLoading}>
+                {/* ── 2FA verification ── */}
+                <div className="border border-ex-border rounded-xl p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    {demoUser.totpEnabled
+                      ? <><span className="w-5 h-5 rounded-full bg-ex-yellow/15 border border-ex-yellow/30 flex items-center justify-center shrink-0 text-ex-yellow text-xs">🔐</span> Enter authenticator code</>
+                      : <><span className="w-5 h-5 rounded-full bg-ex-blue/15 border border-ex-blue/30 flex items-center justify-center shrink-0 text-ex-blue text-xs">✉</span> Email verification</>
+                    }
+                  </div>
+                  {!demoUser.totpEnabled && (
+                    <div>
+                      {!wdOtpSent ? (
+                        <button type="button" onClick={requestWdOtp} disabled={wdOtpSending}
+                          className="text-xs flex items-center gap-1.5 text-ex-yellow hover:text-ex-yellow/80 disabled:text-gray-500 transition-colors">
+                          {wdOtpSending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending…</> : "Send OTP to my email"}
+                        </button>
+                      ) : (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-ex-green">✓ OTP sent — check your email</span>
+                          <button type="button" onClick={() => { setWdOtp(""); requestWdOtp(); }} disabled={wdResendIn > 0 || wdOtpSending}
+                            className="text-xs text-gray-400 hover:text-white disabled:text-gray-600 transition-colors">
+                            {wdResendIn > 0 ? `Resend in ${wdResendIn}s` : "Resend"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <input
+                    type="text" inputMode="numeric" maxLength={6}
+                    placeholder={demoUser.totpEnabled ? "Authenticator Code" : "Enter OTP"}
+                    value={wdOtp}
+                    onChange={e => setWdOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="ex-input w-full text-center font-mono text-xl tracking-[0.4em]"
+                  />
+                </div>
+
+                <button type="submit" className="btn-primary w-full py-4 font-black disabled:opacity-40"
+                  disabled={withdrawLoading || wdOtp.length !== 6 || (!demoUser.totpEnabled && !wdOtpSent)}>
                   {withdrawLoading ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Processing...</> : `Withdraw ${selectedAsset}`}
                 </button>
               </form>

@@ -4,6 +4,8 @@ import {
   getUserWithdrawalRequests, getSetting,
 } from "@/lib/db";
 import { SESSION_COOKIE, ASSETS, WITHDRAWAL_FEES_CONFIG } from "@/lib/auth-utils";
+import { totpVerify } from "@/lib/totp";
+import { verifyOtp } from "@/lib/otp-store";
 
 export async function GET(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -35,13 +37,26 @@ export async function POST(request: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { action, asset, amount, address, network: wdNetwork } = await request.json();
+  const { action, asset, amount, address, network: wdNetwork, otp } = await request.json();
 
   if (!ASSETS.includes(asset)) {
     return NextResponse.json({ error: "Invalid asset" }, { status: 400 });
   }
 
   if (action === "withdraw") {
+    // 2FA verification
+    if (!otp || !/^\d{6}$/.test(String(otp))) {
+      return NextResponse.json({ error: "Enter a valid 6-digit verification code" }, { status: 400 });
+    }
+    if (user.totpEnabled && user.totpSecret) {
+      if (!totpVerify(user.totpSecret, String(otp))) {
+        return NextResponse.json({ error: "Invalid authenticator code" }, { status: 400 });
+      }
+    } else {
+      const result = verifyOtp(`withdraw:${user.id}`, String(otp));
+      if (result === "expired") return NextResponse.json({ error: "OTP expired. Request a new code." }, { status: 400 });
+      if (result === "invalid") return NextResponse.json({ error: "Invalid OTP. Please check and try again." }, { status: 400 });
+    }
     const withdrawalsEnabled = (await getSetting("withdrawals_enabled")) !== "false";
     if (!withdrawalsEnabled) {
       return NextResponse.json({ error: "Withdrawals are temporarily paused by admin" }, { status: 400 });

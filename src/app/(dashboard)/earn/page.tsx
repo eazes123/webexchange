@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   TrendingUp, Lock, Zap, ChevronRight, RefreshCw, Wallet,
   Gift, ArrowUpRight, Info, CheckCircle,
-  Plus, Loader2, AlertCircle, Clock,
+  Plus, Loader2, AlertCircle, Clock, Eye,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
@@ -123,8 +123,8 @@ function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void
       <button
         onClick={() => onStake(plan)}
         className="w-full py-3 bg-ex-yellow text-black font-black rounded-xl hover:bg-ex-yellow/90 transition-colors flex items-center justify-center gap-2">
-        <Plus className="w-4 h-4" />
-        Confirm
+        <Eye className="w-4 h-4" />
+        Preview
       </button>
     </div>
   );
@@ -271,15 +271,18 @@ function PositionCard({
             </div>
       )}
 
-      {/* Pending earnings box */}
+      {/* Daily Earning box */}
       {pos.status === "active" && (
         <div className="bg-ex-card2 border border-ex-border rounded-xl p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
-            <div className="text-xs text-gray-400 font-semibold uppercase tracking-wide">Pending Earnings</div>
+            <div className="text-xs text-gray-400 font-semibold uppercase tracking-wide">Daily Earning</div>
             <div className="text-xs text-gray-500">Total earned: {fmtUsdt(pos.totalEarned)} {plan?.earnCoin ?? "USDT"}</div>
           </div>
-          <div className="text-3xl font-black text-ex-green mb-4">
+          <div className="text-3xl font-black text-ex-green mb-1">
             +{fmtUsdt(pos.pendingEarnings)} <span className="text-sm font-normal text-gray-400">{plan?.earnCoin ?? "USDT"}</span>
+          </div>
+          <div className="text-xs text-gray-500 mb-4">
+            ~+{fmtUsdt(dailyAmt)} {plan?.earnCoin ?? "USDT"} / day
           </div>
           {hasPending ? (
             <div className="grid grid-cols-2 gap-3">
@@ -299,7 +302,7 @@ function PositionCard({
               </button>
             </div>
           ) : (
-            <p className="text-xs text-gray-500 text-center">Earnings credited daily at midnight</p>
+            <p className="text-xs text-gray-500 text-center">Earnings credited daily at midnight UTC</p>
           )}
         </div>
       )}
@@ -317,6 +320,132 @@ function PositionCard({
       {pos.status === "unstaked" && (
         <div className="text-center text-xs text-gray-500 py-2">Position closed · {plan?.stakeCoin ?? "USDT"} returned to wallet</div>
       )}
+    </div>
+  );
+}
+
+// ── 2FA Modal ─────────────────────────────────────────────────────────────────
+function TwoFAModal({
+  totpEnabled, onVerified, onClose, action, amount, coin,
+}: {
+  totpEnabled: boolean;
+  onVerified: (code: string) => void;
+  onClose: () => void;
+  action: "stake" | "unstake";
+  amount: number;
+  coin: string;
+}) {
+  const [code,    setCode]    = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent,    setSent]    = useState(false);
+  const [error,   setError]   = useState("");
+  const [resendIn, setResendIn] = useState(0);
+
+  const requestOtp = useCallback(async () => {
+    setSending(true); setError("");
+    try {
+      const r = await fetch("/api/staking/request-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, amount, coin }),
+      });
+      const d = await r.json();
+      if (!r.ok) { setError(d.error ?? "Failed to send OTP"); return; }
+      setSent(true);
+      setResendIn(30);
+    } catch { setError("Network error"); }
+    finally { setSending(false); }
+  }, [action, amount, coin]);
+
+  // Auto-send on mount if email OTP
+  useEffect(() => {
+    if (!totpEnabled) requestOtp();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Resend countdown
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn(r => r - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const handleSubmit = () => {
+    if (!/^\d{6}$/.test(code)) { setError("Enter a valid 6-digit code"); return; }
+    onVerified(code);
+  };
+
+  const isStake = action === "stake";
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.75)" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-ex-card border border-ex-border rounded-2xl p-6 w-full max-w-sm">
+        <div className="text-center mb-5">
+          <div className="w-12 h-12 rounded-full bg-ex-yellow/10 border border-ex-yellow/30 flex items-center justify-center mx-auto mb-3">
+            {totpEnabled
+              ? <svg className="w-6 h-6 text-ex-yellow" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
+              : <svg className="w-6 h-6 text-ex-yellow" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>
+            }
+          </div>
+          <h3 className="font-black text-lg">Verification Required</h3>
+          <p className="text-sm text-gray-400 mt-1">
+            {totpEnabled
+              ? "Enter your authenticator app code to confirm"
+              : sent
+                ? `A 6-digit code was sent to your email`
+                : "Sending code to your email…"}
+          </p>
+        </div>
+
+        <div className="mb-1 text-xs text-gray-500 text-center font-semibold uppercase tracking-wide">
+          {isStake ? "Staking" : "Unstaking"} {amount} {coin}
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 text-xs text-ex-red bg-ex-red/5 border border-ex-red/20 rounded-xl px-3 py-2 mb-3 mt-3">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            {error}
+          </div>
+        )}
+
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          placeholder="000000"
+          value={code}
+          onChange={e => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
+          onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
+          className="w-full text-center text-2xl font-mono tracking-[0.4em] bg-ex-card2 border border-ex-border rounded-xl px-4 py-4 text-white focus:outline-none focus:border-ex-yellow/50 mt-4 mb-4"
+          autoFocus
+        />
+
+        {!totpEnabled && (
+          <div className="text-center mb-4">
+            <button
+              disabled={resendIn > 0 || sending}
+              onClick={() => { setCode(""); requestOtp(); }}
+              className="text-xs text-ex-yellow hover:text-ex-yellow/80 disabled:text-gray-500 disabled:cursor-not-allowed transition-colors">
+              {resendIn > 0 ? `Resend in ${resendIn}s` : sending ? "Sending…" : "Resend code"}
+            </button>
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          <button onClick={onClose}
+            className="flex-1 py-3 border border-ex-border text-gray-400 font-bold rounded-xl hover:bg-ex-card2 transition-colors text-sm">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={code.length !== 6 || (!totpEnabled && !sent)}
+            className="flex-1 py-3 bg-ex-yellow text-black font-black rounded-xl disabled:opacity-50 hover:bg-ex-yellow/90 transition-colors text-sm">
+            Confirm
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -412,7 +541,7 @@ function StakeModal({ plan, onConfirm, onClose, loading }: {
             disabled={!valid || loading}
             className="flex-1 py-3 bg-ex-yellow text-black font-black rounded-xl disabled:opacity-50 hover:bg-ex-yellow/90 transition-colors flex items-center justify-center gap-2">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            Confirm Stake
+            Confirm
           </button>
         </div>
       </div>
@@ -432,6 +561,13 @@ export default function EarnPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [stakeModal,    setStakeModal]    = useState<Plan | null>(null);
   const [stakeLoading,  setStakeLoading]  = useState(false);
+  // 2FA state
+  const [twoFA, setTwoFA] = useState<{
+    action: "stake" | "unstake";
+    amount: number;
+    coin: string;
+    posId?: string;
+  } | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -450,17 +586,25 @@ export default function EarnPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const handleStake = async (amount: number) => {
+  // Called when StakeModal "Confirm" is pressed — open 2FA
+  const handleStakeIntent = (amount: number) => {
     if (!stakeModal) return;
+    setTwoFA({ action: "stake", amount, coin: stakeModal.stakeCoin ?? "USDT" });
+  };
+
+  // Called after 2FA verified for stake
+  const handleStakeVerified = async (otp: string) => {
+    if (!stakeModal || !twoFA) return;
     setStakeLoading(true);
     try {
       const res  = await fetch("/api/staking", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: stakeModal.id, amount }),
+        body: JSON.stringify({ planId: stakeModal.id, amount: twoFA.amount, otp }),
       });
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Stake failed"); return; }
-      toast.success(`Successfully staked ${amount} ${stakeModal.stakeCoin}!`);
+      toast.success(`Successfully staked ${twoFA.amount} ${twoFA.coin}!`);
+      setTwoFA(null);
       setStakeModal(null);
       await Promise.all([fetchData(), hydrate()]);
     } catch { toast.error("Network error"); }
@@ -468,6 +612,17 @@ export default function EarnPage() {
   };
 
   const handlePositionAction = async (posId: string, action: "claim" | "restake" | "unstake") => {
+    // unstake requires 2FA — open modal first
+    if (action === "unstake") {
+      const pos = positions.find(p => p.id === posId);
+      setTwoFA({
+        action: "unstake",
+        amount: pos?.amount ?? 0,
+        coin: pos?.plan?.stakeCoin ?? "USDT",
+        posId,
+      });
+      return;
+    }
     setActionLoading(posId + action);
     try {
       const res  = await fetch(`/api/staking/${posId}`, {
@@ -477,6 +632,25 @@ export default function EarnPage() {
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? "Action failed"); return; }
       toast.success(data.message ?? "Done!");
+      await Promise.all([fetchData(), hydrate()]);
+    } catch { toast.error("Network error"); }
+    finally { setActionLoading(null); }
+  };
+
+  // Called after 2FA verified for unstake
+  const handleUnstakeVerified = async (otp: string) => {
+    if (!twoFA?.posId) return;
+    const posId = twoFA.posId;
+    setActionLoading(posId + "unstake");
+    try {
+      const res  = await fetch(`/api/staking/${posId}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unstake", otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error ?? "Unstake failed"); return; }
+      toast.success(data.message ?? "Unstaked successfully!");
+      setTwoFA(null);
       await Promise.all([fetchData(), hydrate()]);
     } catch { toast.error("Network error"); }
     finally { setActionLoading(null); }
@@ -590,12 +764,36 @@ export default function EarnPage() {
       )}
 
       {/* Stake modal */}
-      {stakeModal && (
+      {stakeModal && !twoFA && (
         <StakeModal
           plan={stakeModal}
-          onConfirm={handleStake}
+          onConfirm={handleStakeIntent}
           onClose={() => setStakeModal(null)}
           loading={stakeLoading}
+        />
+      )}
+
+      {/* 2FA modal — stake */}
+      {twoFA?.action === "stake" && (
+        <TwoFAModal
+          totpEnabled={demoUser.totpEnabled}
+          action="stake"
+          amount={twoFA.amount}
+          coin={twoFA.coin}
+          onVerified={handleStakeVerified}
+          onClose={() => setTwoFA(null)}
+        />
+      )}
+
+      {/* 2FA modal — unstake */}
+      {twoFA?.action === "unstake" && (
+        <TwoFAModal
+          totpEnabled={demoUser.totpEnabled}
+          action="unstake"
+          amount={twoFA.amount}
+          coin={twoFA.coin}
+          onVerified={handleUnstakeVerified}
+          onClose={() => setTwoFA(null)}
         />
       )}
     </div>

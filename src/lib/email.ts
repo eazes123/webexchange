@@ -353,3 +353,61 @@ export function sendTransferReceivedEmail(to: string, fullName: string, amount: 
     `),
   });
 }
+
+// ── 10. Withdrawal OTP ─────────────────────────────────────────────────────
+export function sendWithdrawOtpEmail(
+  to: string,
+  code: string,
+  amount: number,
+  coin: string,
+  address: string,
+): Promise<void> {
+  const short = address.length > 12 ? address.slice(0, 6) + "…" + address.slice(-6) : address;
+  return sendEmail({
+    to,
+    subject: `GROXchange Withdrawal Verification Code`,
+    html: baseTemplate(`
+      ${badge("Withdrawal Verification")}
+      ${h1("Confirm Your Withdrawal")}
+      ${p(`You are about to withdraw <strong style="color:#ffffff;">${amount} ${coin}</strong> to the address below. Use the code to confirm.`)}
+      <div style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:16px;padding:32px;text-align:center;margin:24px 0;">
+        <span style="font-size:40px;font-weight:900;color:#f0b90b;letter-spacing:0.5em;font-family:monospace;">${code}</span>
+      </div>
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Amount", `${amount} ${coin}`)}
+        ${infoRow("To Address", short)}
+        ${infoRow("Expires in", "10 minutes")}
+      </table>
+      ${p("If you did not initiate this withdrawal, please secure your account immediately.")}
+    `),
+  });
+}
+
+// ── 11. Staking action OTP ──────────────────────────────────────────────────
+export function sendStakingOtpEmail(
+  to: string,
+  code: string,
+  action: "stake" | "unstake",
+  amount: number,
+  coin: string,
+): Promise<void> {
+  const isStake = action === "stake";
+  return sendEmail({
+    to,
+    subject: `GROXchange ${isStake ? "Stake" : "Unstake"} Verification Code`,
+    html: baseTemplate(`
+      ${badge(isStake ? "Stake Verification" : "Unstake Verification")}
+      ${h1(isStake ? "Confirm Your Stake" : "Confirm Unstake")}
+      ${p(`You are about to <strong style="color:#ffffff;">${isStake ? "stake" : "unstake"} ${amount} ${coin}</strong>. Use the code below to confirm.`)}
+      <div style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:16px;padding:32px;text-align:center;margin:24px 0;">
+        <span style="font-size:40px;font-weight:900;color:#f0b90b;letter-spacing:0.5em;font-family:monospace;">${code}</span>
+      </div>
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Action", isStake ? "Stake" : "Unstake")}
+        ${infoRow("Amount", `${amount} ${coin}`)}
+        ${infoRow("Expires in", "10 minutes")}
+      </table>
+      ${p("If you did not initiate this action, please ignore this email and your account remains safe.")}
+    `),
+  });
+}
