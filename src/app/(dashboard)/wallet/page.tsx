@@ -894,7 +894,7 @@ export default function WalletPage() {
                   {/* Asset selector */}
                   <div>
                     <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Asset</label>
-                    <div className="grid grid-cols-6 gap-1.5">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                       {ASSETS.map(a => (
                         <button key={a} onClick={() => setTxAsset(a)}
                           className={`py-2 rounded-lg text-xs font-black transition-all ${

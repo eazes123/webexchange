@@ -300,6 +300,18 @@ body {
 }
 
 /* =========================================
+   MARKET TABLE
+   ========================================= */
+.market-table-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 100px;
+}
+@media (max-width: 480px) {
+  .market-table-row { grid-template-columns: 2fr 1fr 1fr; }
+  .market-col-trade { display: none; }
+}
+
+/* =========================================
    STAT CARD
    ========================================= */
 .stat-card {

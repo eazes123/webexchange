@@ -160,7 +160,7 @@ export default function LandingPage() {
               </div>
 
               {/* Stats row */}
-              <div className="flex flex-wrap gap-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4" style={{ maxWidth: "420px" }}>
                 {[
                   { label: "24h Volume", value: "$2.4B+",  color: "#f0b90b" },
                   { label: "Trading Pairs", value: "350+",   color: "var(--ex-fg)" },
@@ -168,8 +168,8 @@ export default function LandingPage() {
                   { label: "Trading Fee",  value: "0.10%",  color: "var(--ex-fg-secondary)" },
                 ].map(s => (
                   <div key={s.label}>
-                    <div style={{ fontSize: "20px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{s.value}</div>
-                    <div style={{ fontSize: "10px", color: "var(--ex-fg-muted)", marginTop: "2px", letterSpacing: "0.07em", textTransform: "uppercase" }}>{s.label}</div>
+                    <div style={{ fontSize: "18px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{s.value}</div>
+                    <div style={{ fontSize: "10px", color: "var(--ex-fg-muted)", marginTop: "2px", letterSpacing: "0.06em", textTransform: "uppercase" }}>{s.label}</div>
                   </div>
                 ))}
               </div>
@@ -265,10 +265,11 @@ export default function LandingPage() {
         </div>
 
         {/* Table header */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 120px", gap: "0", padding: "0 16px 10px", borderBottom: "1px solid var(--ex-border)" }}>
-          {["Name", "Price", "24h Change", "Market Cap", ""].map((h, i) => (
-            <div key={i} style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: i > 1 ? "right" : "left" }}>{h}</div>
-          ))}
+        <div className="market-table-row" style={{ padding: "0 16px 10px", borderBottom: "1px solid var(--ex-border)" }}>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Name</div>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>Price</div>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>24h Change</div>
+          <div className="market-col-trade" style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}></div>
         </div>
 
         {sortedCoins.map((coin, i) => (
@@ -277,18 +278,18 @@ export default function LandingPage() {
             transition={{ delay: i * 0.03, duration: 0.3 }} viewport={{ once: true }}
           >
             <Link href={`/trade/${coin.symbol}-USDT`}
+              className="market-table-row"
               style={{
-                display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 120px",
-                alignItems: "center", padding: "14px 16px",
-                borderBottom: "1px solid var(--ex-border)", gap: "0",
+                alignItems: "center", padding: "13px 16px",
+                borderBottom: "1px solid var(--ex-border)",
                 transition: "background 0.1s",
               }}
               onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "var(--ex-card)")}
               onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "transparent")}
             >
               {/* Name */}
-              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <img src={coin.image} alt={coin.symbol} style={{ width: "36px", height: "36px", borderRadius: "50%", flexShrink: 0 }}
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <img src={coin.image} alt={coin.symbol} style={{ width: "32px", height: "32px", borderRadius: "50%", flexShrink: 0 }}
                   onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: "13px", color: "var(--ex-fg)" }}>{coin.symbol}<span style={{ color: "var(--ex-fg-muted)", fontWeight: 400, fontSize: "11px" }}>/USDT</span></div>
@@ -311,12 +312,8 @@ export default function LandingPage() {
                   {formatChange(coin.change24h)}
                 </span>
               </div>
-              {/* Market cap (synthetic from price * supply estimate) */}
-              <div style={{ fontSize: "12px", color: "var(--ex-fg-secondary)", fontVariantNumeric: "tabular-nums", textAlign: "right" }}>
-                —
-              </div>
               {/* Trade button */}
-              <div style={{ textAlign: "right" }}>
+              <div className="market-col-trade" style={{ textAlign: "right" }}>
                 <span style={{
                   display: "inline-block", padding: "5px 14px", borderRadius: "8px", fontSize: "11px", fontWeight: 700,
                   background: "rgba(240,185,11,0.08)", border: "1px solid rgba(240,185,11,0.2)", color: "#f0b90b",

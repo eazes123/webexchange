@@ -28,7 +28,7 @@ export default function Footer() {
     {
       heading: t("campaign_section"),
       items: [
-        { label: t("loan_campaign"), href: "/campaign" },
+        { label: t("loan_campaign"), href: "/earn" },
         { label: t("how_it_works"),  href: "/#how-it-works" },
         { label: t("faq"),           href: "/#faq" },
         { label: t("contact"),       href: "#" },

@@ -19,16 +19,15 @@ const BASE_URL = "https://groxchange.com";
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "GROXchange — Crypto Trading & $50,000 USDT Loans",
+    default: "GROXchange — Professional Crypto Trading Exchange",
     template: "%s | GROXchange",
   },
   description:
-    "GROXchange: Trade BTC, ETH, BNB, SOL & more with zero fees. First 1,000 verified users who stake 500 USDT receive a $50,000 USDT interest-free loan for 10 years.",
+    "GROXchange: Trade BTC, ETH, BNB, SOL & 300+ spot pairs with 0.1% fees, deep liquidity, and professional charts. Earn up to 120% APY on Simple Earn.",
   keywords: [
-    "crypto exchange", "cryptocurrency trading", "USDT loan", "crypto loan",
-    "bitcoin trading", "BTC USDT", "ETH trading", "crypto staking",
-    "interest free loan", "USDT TRC20", "BEP20 USDT", "GROXchange",
-    "crypto KYC", "50000 USDT loan", "spot trading", "BNB BSC",
+    "crypto exchange", "cryptocurrency trading", "spot trading", "bitcoin trading",
+    "BTC USDT", "ETH trading", "crypto staking", "simple earn", "crypto APY",
+    "USDT TRC20", "BEP20 USDT", "GROXchange", "crypto KYC", "BNB BSC",
   ],
   authors: [{ name: "GROXchange" }],
   creator: "GROXchange",
@@ -46,15 +45,15 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: BASE_URL,
     siteName: "GROXchange",
-    title: "GROXchange — Crypto Trading & $50,000 USDT Loans",
+    title: "GROXchange — Professional Crypto Trading Exchange",
     description:
-      "Trade BTC, ETH & more on GROXchange. First 1,000 stakers get a $50,000 USDT interest-free loan. Register today.",
+      "Trade BTC, ETH & 300+ pairs on GROXchange with 0.1% fees and deep liquidity. Earn up to 120% APY with Simple Earn.",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "GROXchange — Crypto Trading & $50K USDT Loan Program",
+        alt: "GROXchange — Professional Crypto Trading Exchange",
       },
     ],
   },
@@ -62,9 +61,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@groxchange",
     creator: "@groxchange",
-    title: "GROXchange — Crypto Trading & $50,000 USDT Loans",
+    title: "GROXchange — Professional Crypto Trading Exchange",
     description:
-      "Trade crypto spot markets and earn a $50,000 USDT interest-free loan. First 1,000 stakers only.",
+      "Trade crypto spot markets with 0.1% fees. Earn up to 120% APY with Simple Earn staking plans.",
     images: ["/og-image.png"],
   },
   icons: {

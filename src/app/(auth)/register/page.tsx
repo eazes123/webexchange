@@ -19,7 +19,6 @@ export default function RegisterPage() {
   const [loading, setLoading]         = useState(false);
   const [showPw, setShowPw]           = useState(false);
   const [otp, setOtp]                 = useState("");
-  const [spotsLeft, setSpotsLeft]     = useState(985);
   const [dialCountry, setDialCountry] = useState<Country>(DEFAULT_COUNTRY);
   const [phoneRaw, setPhoneRaw]       = useState("");
   const [resendRemaining, setResendRemaining] = useState(3);
@@ -36,11 +35,6 @@ export default function RegisterPage() {
     hydrate().then(() => {
       if (useStore.getState().isLoggedIn) { router.replace("/dashboard"); return; }
     });
-    fetch("/api/stats")
-      .then(r => r.json())
-      .then(d => setSpotsLeft(d.spotsLeft ?? Math.max(10, 1000 - (d.stakedCount ?? 0))))
-      .catch(() => {});
-
     // Capture referral code from URL and lock it in localStorage
     const urlRef = new URLSearchParams(window.location.search).get("ref");
     try {
@@ -199,8 +193,8 @@ export default function RegisterPage() {
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 bg-ex-yellow/10 border border-ex-yellow/30 text-ex-yellow text-sm px-3 py-1.5 rounded-full mb-4">
-            <Zap className="w-4 h-4" /> {t("limited_spots", { count: spotsLeft })}
+          <div className="inline-flex items-center gap-2 bg-ex-green/10 border border-ex-green/30 text-ex-green text-sm px-3 py-1.5 rounded-full mb-4">
+            <Zap className="w-4 h-4" /> {t("limited_spots")}
           </div>
           <h1 className="text-3xl font-black">{t("register_title")}</h1>
           <p className="text-gray-400 mt-1">{t("join_campaign")}</p>
