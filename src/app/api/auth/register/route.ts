@@ -85,17 +85,15 @@ export async function POST(request: NextRequest) {
   try { depositAddress = deriveAddress(tronMnemonic, addressIndex); } catch {}
   try { bscDepositAddress = deriveEvmAddress(bscMnemonic, addressIndex); } catch {}
 
-  const uid = await generateUniqueUid();
-  const user = await createUser({
-    uid,
+  const userPayload = {
     fullName,
     email: normalizedEmail,
     phone,
     country,
     passwordHash: hashPassword(password),
     queuePosition,
-    kycStatus: "none",
-    loanStatus: "none",
+    kycStatus: "none" as const,
+    loanStatus: "none" as const,
     loanAmount: 50_000,
     activationFeePaid: false,
     activationFeeRefundRequested: false,
@@ -105,13 +103,30 @@ export async function POST(request: NextRequest) {
     bscDepositAddress,
     bscWalletIndex: addressIndex,
     stakeAmount: 0,
-    stakeStatus: "none",
+    stakeStatus: "none" as const,
     stakedAt: null,
     rewardDistributed: false,
     totpEnabled: false,
     totpSecret: null,
     emailVerified: false,
-  });
+  };
+
+  // generateUniqueUid does a pre-check; the DB unique index is the true guard.
+  // Retry up to 3 times in case a concurrent registration took the same UID.
+  let user: Awaited<ReturnType<typeof createUser>> | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const uid = await generateUniqueUid();
+    try {
+      user = await createUser({ uid, ...userPayload });
+      break;
+    } catch (e: any) {
+      const isUidConflict = String(e?.message ?? "").toLowerCase().includes("unique")
+        || String(e?.code ?? "") === "23505";
+      if (attempt < 2 && isUidConflict) continue;
+      throw e;
+    }
+  }
+  if (!user) return NextResponse.json({ error: "Registration failed. Please try again." }, { status: 500 });
 
   await createInitialWallets(user.id, ASSETS);
   ensureUserMarketer(user.id).catch(() => {});

@@ -49,6 +49,8 @@ export interface DbTransaction {
   desc?: string;
   address?: string;
   txHash?: string;
+  network?: string;
+  withdrawalId?: string;
 }
 
 export interface DbKyc {
@@ -124,6 +126,8 @@ function rowToTx(r: any): DbTransaction {
     amount: Number(r.amount), fee: r.fee ? Number(r.fee) : undefined,
     status: r.status, date: r.date ?? r.created_at?.split("T")[0],
     desc: r.description, address: r.address, txHash: r.tx_hash,
+    network: r.network ?? undefined,
+    withdrawalId: r.withdrawal_id ?? undefined,
   };
 }
 
@@ -208,7 +212,9 @@ export async function createUser(user: Omit<DbUser, "id" | "createdAt">): Promis
 }
 
 // ── UID helpers ────────────────────────────────────────────────────────────────
-/** Generate a unique 9-digit numeric UID not already in the users table. */
+/** Generate a unique 9-digit numeric UID not already in the users table.
+ *  The DB-level unique index on users.uid is the authoritative guard;
+ *  this pre-check just reduces retries under normal load. */
 export async function generateUniqueUid(): Promise<number> {
   for (let attempts = 0; attempts < 20; attempts++) {
     const candidate = Math.floor(100_000_000 + Math.random() * 900_000_000);
@@ -370,6 +376,8 @@ export async function createTransaction(tx: Omit<DbTransaction, "id">): Promise<
     user_id: tx.userId, type: tx.type, asset: tx.asset, amount: tx.amount,
     fee: tx.fee ?? 0, status: tx.status, date: tx.date,
     description: tx.desc, address: tx.address, tx_hash: tx.txHash,
+    network: tx.network ?? null,
+    withdrawal_id: tx.withdrawalId ?? null,
   });
 }
 
@@ -532,12 +540,15 @@ export async function distributeReward(userId: string, stakeAmount: number): Pro
 
 // ── Withdrawal requests ────────────────────────────────────────────────────────
 export async function createWithdrawalRequest(req: {
-  userId: string; asset: string; amount: number; fee: number; destinationAddress: string;
+  userId: string; asset: string; amount: number; fee: number;
+  destinationAddress: string; network?: string;
 }): Promise<void> {
-  await supabaseAdmin.from("withdrawal_requests").insert({
+  const { data, error } = await supabaseAdmin.from("withdrawal_requests").insert({
     user_id: req.userId, asset: req.asset, amount: req.amount,
     fee: req.fee, destination_address: req.destinationAddress, status: "pending",
-  });
+  }).select("id").single();
+  if (error) throw new Error(error.message);
+
   // Immediately lock the amount so user can't double-spend
   await updateWalletBalance(req.userId, req.asset, { available: -req.amount, locked: req.amount });
   await createTransaction({
@@ -545,6 +556,8 @@ export async function createWithdrawalRequest(req: {
     fee: req.fee, status: "pending", date: new Date().toISOString().split("T")[0],
     desc: `${req.asset} Withdrawal: Pending Admin Approval`,
     address: req.destinationAddress,
+    network: req.network,
+    withdrawalId: data.id,
   });
 }
 
@@ -576,15 +589,9 @@ export async function approveWithdrawal(id: string): Promise<void> {
     status: "approved", processed_at: new Date().toISOString(),
   }).eq("id", id);
   await updateWalletBalance(data.user_id, data.asset, { locked: -Number(data.amount) });
-  // Match on address too — reduces risk of updating a wrong tx if user has two pending
-  // withdrawals of the same amount to different addresses.
   await supabaseAdmin.from("transactions")
     .update({ status: "completed" })
-    .eq("user_id", data.user_id)
-    .eq("type", "withdrawal")
-    .eq("asset", data.asset)
-    .eq("amount", data.amount)
-    .eq("address", data.destination_address)
+    .eq("withdrawal_id", id)
     .eq("status", "pending");
 }
 
@@ -617,10 +624,7 @@ export async function finalizeWithdrawal(id: string, txHash: string): Promise<vo
       tx_hash: txHash,
       description: `${data.asset} Withdrawal: Sent on-chain`,
     })
-    .eq("user_id", data.user_id)
-    .eq("type", "withdrawal")
-    .eq("asset", data.asset)
-    .eq("address", data.destination_address)
+    .eq("withdrawal_id", id)
     .eq("status", "pending");
 }
 
@@ -641,11 +645,7 @@ export async function rejectWithdrawal(id: string, adminNote?: string): Promise<
   await updateWalletBalance(data.user_id, data.asset, { available: Number(data.amount), locked: -Number(data.amount) });
   await supabaseAdmin.from("transactions")
     .update({ status: "failed", description: `Rejected: ${adminNote ?? "Admin rejection"}` })
-    .eq("user_id", data.user_id)
-    .eq("type", "withdrawal")
-    .eq("asset", data.asset)
-    .eq("amount", data.amount)
-    .eq("address", data.destination_address)
+    .eq("withdrawal_id", id)
     .eq("status", "pending");
 }
 

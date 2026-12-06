@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
       status: "completed", date: new Date().toISOString().split("T")[0],
       desc: `USDT BEP20 Deposit: On-chain confirmed`,
       txHash: dep.txHash,
+      network: "BEP20",
     });
 
     credited += dep.amount;

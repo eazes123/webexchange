@@ -102,6 +102,7 @@ export async function POST(request: NextRequest) {
       await createWithdrawalRequest({
         userId: user.id, asset, amount: amt,
         fee: feeConfig.fee, destinationAddress: address.trim(),
+        network: wdNetwork,
       });
     } catch (e: any) {
       if (e?.message?.includes("INSUFFICIENT")) {

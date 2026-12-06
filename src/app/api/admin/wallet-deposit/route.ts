@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     status: "completed",
     date:   new Date().toISOString().split("T")[0],
     desc:   note ? `[Admin deposit] ${note}` : "[Admin deposit]",
+    network: "admin",
   });
 
   return NextResponse.json({
