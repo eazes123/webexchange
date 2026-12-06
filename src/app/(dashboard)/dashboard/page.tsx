@@ -101,6 +101,23 @@ export default function DashboardPage() {
               ${totalPortfolio.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className="text-xs text-gray-500 mt-1">Total Portfolio Value</div>
+            {/* Per-coin balances as pills */}
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {["USDT","BTC","ETH","BNB","SOL","XRP"].map(sym => {
+                const bal = (walletBalances[sym]?.available ?? 0) + (walletBalances[sym]?.locked ?? 0);
+                const coin   = coins.find(c => c.symbol === sym);
+                const imgSrc = coin?.image ?? (sym === "USDT" ? "https://assets.coingecko.com/coins/images/325/large/Tether.png" : null);
+                const decimals = sym === "USDT" ? 2 : 6;
+                return (
+                  <div key={sym} className="flex items-center gap-1 bg-white/5 border border-white/8 rounded-full px-2 py-0.5">
+                    {imgSrc
+                      ? <img src={imgSrc} alt={sym} className="w-3.5 h-3.5 rounded-full shrink-0" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
+                      : <div className="w-3.5 h-3.5 rounded-full bg-white/15 flex items-center justify-center text-[7px] font-black shrink-0">{sym[0]}</div>}
+                    <span className="text-[11px] font-semibold text-gray-300">{bal.toLocaleString("en-US", { maximumFractionDigits: decimals })}</span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Center: stats */}
@@ -108,13 +125,6 @@ export default function DashboardPage() {
             <div className="text-center">
               <div className="text-xl font-black text-ex-green">{totalStaked.toFixed(2)}</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Staked (USDT)</div>
-            </div>
-            <div className="w-px bg-ex-border" />
-            <div className="text-center">
-              <div className={`text-xl font-black ${totalEarnings > 0 ? "text-ex-yellow" : "text-gray-500"}`}>
-                {totalEarnings > 0 ? `+${totalEarnings.toFixed(4)}` : "0.0000"}
-              </div>
-              <div className="text-[11px] text-gray-500 mt-0.5">Pending Earned</div>
             </div>
             <div className="w-px bg-ex-border" />
             <div className="text-center">

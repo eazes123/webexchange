@@ -2,10 +2,10 @@ import { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "GROXchange — Crypto Trading & $50K Loans",
+    name: "GROXchange — Crypto Trading & Staking",
     short_name: "GROXchange",
     description:
-      "Trade crypto spot markets and earn a $50,000 USDT interest-free loan. Stake 500 USDT, complete KYC, and receive your loan instantly.",
+      "Trade crypto spot markets and earn daily rewards by staking. Deposit USDT, choose a staking plan, and start earning automatically.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait-primary",
