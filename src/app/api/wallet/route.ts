@@ -12,12 +12,14 @@ export async function GET(request: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [wallets, withdrawals, withdrawalsEnabled, trc20Fee, bscFee] = await Promise.all([
+  const [wallets, withdrawals, withdrawalsEnabled, trc20Fee, bscFee, transferMin, transferMax] = await Promise.all([
     getUserWallet(user.id),
     getUserWithdrawalRequests(user.id),
     getSetting("withdrawals_enabled").then(v => v !== "false"),
     getSetting("withdrawal_fee_trc20"),
     getSetting("withdrawal_fee_bsc"),
+    getSetting("transfer_min"),
+    getSetting("transfer_max"),
   ]);
 
   return NextResponse.json({
@@ -28,6 +30,10 @@ export async function GET(request: NextRequest) {
     withdrawalFees: {
       trc20: parseFloat(trc20Fee ?? "1"),
       bsc:   parseFloat(bscFee   ?? "1"),
+    },
+    transferLimits: {
+      min: parseFloat(transferMin ?? "1"),
+      max: parseFloat(transferMax ?? "50000"),
     },
   });
 }

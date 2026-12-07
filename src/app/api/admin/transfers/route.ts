@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminSession } from "@/lib/admin-auth";
+import { getSetting, setSetting } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,11 @@ export async function GET(request: NextRequest) {
     assetBreakdown[t.asset] = (assetBreakdown[t.asset] ?? 0) + t.amount;
   }
 
+  const [minSetting, maxSetting] = await Promise.all([
+    getSetting("transfer_min"),
+    getSetting("transfer_max"),
+  ]);
+
   return NextResponse.json({
     transfers,
     stats: {
@@ -63,5 +69,32 @@ export async function GET(request: NextRequest) {
       uniqueSenders,
       assetBreakdown,
     },
+    limits: {
+      min: parseFloat(minSetting ?? "1"),
+      max: parseFloat(maxSetting ?? "50000"),
+    },
   });
+}
+
+export async function POST(request: NextRequest) {
+  const auth = await requireAdminSession(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const body = await request.json();
+  const { action, min, max } = body;
+
+  if (action === "update_transfer_limits") {
+    const minVal = parseFloat(min);
+    const maxVal = parseFloat(max);
+    if (isNaN(minVal) || minVal < 0) return NextResponse.json({ error: "Invalid minimum" }, { status: 400 });
+    if (isNaN(maxVal) || maxVal <= 0) return NextResponse.json({ error: "Invalid maximum" }, { status: 400 });
+    if (minVal >= maxVal) return NextResponse.json({ error: "Minimum must be less than maximum" }, { status: 400 });
+    await Promise.all([
+      setSetting("transfer_min", String(minVal)),
+      setSetting("transfer_max", String(maxVal)),
+    ]);
+    return NextResponse.json({ success: true, message: "Transfer limits updated", min: minVal, max: maxVal });
+  }
+
+  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

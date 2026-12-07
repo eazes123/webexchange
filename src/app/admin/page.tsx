@@ -319,6 +319,9 @@ export default function AdminPage() {
   const [transferSearch, setTransferSearch] = useState("");
   const [transferAssetFilter, setTransferAssetFilter] = useState("all");
   const [loadingTransfers, setLoadingTransfers] = useState(false);
+  const [transferLimits, setTransferLimits] = useState({ min: 1, max: 50000 });
+  const [editingTransferLimits, setEditingTransferLimits] = useState(false);
+  const [transferLimitsForm, setTransferLimitsForm] = useState({ min: "1", max: "50000" });
   const [campaign, setCampaign]     = useState<CampaignData | null>(null);
   const [exchangeWallet, setExchangeWallet] = useState<string | null>(null);
 
@@ -481,6 +484,10 @@ export default function AdminPage() {
         if (d.error === "migration_pending") { setTransferMigrationPending(true); return; }
         setTransfers(d.transfers ?? []);
         setTransferStats(d.stats ?? null);
+        if (d.limits) {
+          setTransferLimits(d.limits);
+          setTransferLimitsForm({ min: String(d.limits.min), max: String(d.limits.max) });
+        }
       }
     } finally { setLoadingTransfers(false); }
   }, []);
@@ -719,6 +726,22 @@ export default function AdminPage() {
       setEditingWdFees(false);
       toast.success(data.message);
     } catch { toast.error("Failed to save fees"); }
+    finally { setActionLoading(null); }
+  };
+
+  const saveTransferLimits = async () => {
+    setActionLoading("save_transfer_limits");
+    try {
+      const res = await fetch("/api/admin/transfers", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "update_transfer_limits", min: transferLimitsForm.min, max: transferLimitsForm.max }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error); return; }
+      setTransferLimits({ min: data.min, max: data.max });
+      setEditingTransferLimits(false);
+      toast.success(data.message);
+    } catch { toast.error("Failed to save transfer limits"); }
     finally { setActionLoading(null); }
   };
 
@@ -2423,6 +2446,62 @@ export default function AdminPage() {
                     ))}
                   </div>
                 )}
+
+                {/* Transfer limits settings card */}
+                <div className="bg-ex-card border border-ex-border rounded-2xl p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Settings className="w-4 h-4 text-teal-400" />
+                      <span className="font-bold text-sm">Transfer Limits</span>
+                    </div>
+                    {!editingTransferLimits ? (
+                      <button onClick={() => setEditingTransferLimits(true)}
+                        className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg border text-gray-400 border-ex-border hover:text-white transition-colors">
+                        <Edit3 className="w-3 h-3" /> Edit
+                      </button>
+                    ) : (
+                      <div className="flex gap-2">
+                        <button onClick={saveTransferLimits} disabled={actionLoading === "save_transfer_limits"}
+                          className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg bg-ex-green/10 text-ex-green border border-ex-green/30 hover:bg-ex-green/20 disabled:opacity-50 transition-colors">
+                          <Save className="w-3 h-3" /> Save
+                        </button>
+                        <button onClick={() => { setEditingTransferLimits(false); setTransferLimitsForm({ min: String(transferLimits.min), max: String(transferLimits.max) }); }}
+                          className="flex items-center gap-1 px-3 py-1 text-xs rounded-lg bg-ex-card2 text-gray-400 border border-ex-border hover:text-white transition-colors">
+                          <X className="w-3 h-3" /> Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {!editingTransferLimits ? (
+                    <div className="flex gap-6">
+                      <div>
+                        <div className="text-xs text-gray-500 mb-0.5">Minimum</div>
+                        <div className="font-mono font-bold text-teal-400">{transferLimits.min.toLocaleString()} USDT</div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-gray-500 mb-0.5">Maximum</div>
+                        <div className="font-mono font-bold text-teal-400">{transferLimits.max.toLocaleString()} USDT</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs text-gray-500 block mb-1">Minimum Amount (USDT)</label>
+                        <input type="number" step="any" min="0"
+                          value={transferLimitsForm.min}
+                          onChange={e => setTransferLimitsForm(f => ({ ...f, min: e.target.value }))}
+                          className="w-full bg-ex-bg border border-ex-border rounded-lg px-3 py-1.5 text-sm font-num text-white" />
+                      </div>
+                      <div>
+                        <label className="text-xs text-gray-500 block mb-1">Maximum Amount (USDT)</label>
+                        <input type="number" step="any" min="0"
+                          value={transferLimitsForm.max}
+                          onChange={e => setTransferLimitsForm(f => ({ ...f, max: e.target.value }))}
+                          className="w-full bg-ex-bg border border-ex-border rounded-lg px-3 py-1.5 text-sm font-num text-white" />
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 {/* Filters */}
                 <div className="flex flex-wrap gap-3 items-center">

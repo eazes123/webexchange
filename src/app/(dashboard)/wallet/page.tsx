@@ -133,6 +133,7 @@ export default function WalletPage() {
   const [incoming, setIncoming]             = useState<IncomingDeposit[]>([]);
   const [incomingBsc, setIncomingBsc]       = useState<IncomingDeposit[]>([]);
   const [adminFees, setAdminFees]           = useState({ trc20: 1, bsc: 1 });
+  const [transferLimits, setTransferLimits] = useState({ min: 1, max: 50000 });
   const [, setTick]                         = useState(0);
 
   // ── Withdraw ───────────────────────────────────────────────────────────────
@@ -217,7 +218,8 @@ export default function WalletPage() {
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
     fetch("/api/wallet").then(r => r.json()).then(d => {
-      if (d.withdrawalFees) setAdminFees(d.withdrawalFees);
+      if (d.withdrawalFees)  setAdminFees(d.withdrawalFees);
+      if (d.transferLimits)  setTransferLimits(d.transferLimits);
     }).catch(() => {});
   }, []);
 
@@ -430,9 +432,11 @@ export default function WalletPage() {
   const openTransferConfirm = () => {
     const amt = parseFloat(txAmount);
     const bal = walletBalances[txAsset]?.available ?? 0;
-    if (!txRecipient)        { toast.error("Look up a recipient first"); return; }
-    if (!amt || amt <= 0)    { toast.error("Enter an amount"); return; }
-    if (amt > bal)           { toast.error("Insufficient balance"); return; }
+    if (!txRecipient)                       { toast.error("Look up a recipient first"); return; }
+    if (!amt || amt <= 0)                   { toast.error("Enter an amount"); return; }
+    if (amt < transferLimits.min)           { toast.error(`Minimum transfer is ${transferLimits.min} ${txAsset}`); return; }
+    if (amt > transferLimits.max)           { toast.error(`Maximum transfer is ${transferLimits.max} ${txAsset}`); return; }
+    if (amt > bal)                          { toast.error("Insufficient balance"); return; }
     setTxOtp(""); setTxOtpSent(false); setTxError(""); setTxShowConfirm(true);
   };
 
@@ -963,6 +967,10 @@ export default function WalletPage() {
                         placeholder="0.00"
                         value={txAmount} onChange={e => setTxAmount(e.target.value)} />
                       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-black text-gray-500">{txAsset}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-gray-500 px-0.5">
+                      <span>Min: <span className="font-num text-gray-400">{transferLimits.min.toLocaleString()} {txAsset}</span></span>
+                      <span>Max: <span className="font-num text-gray-400">{transferLimits.max.toLocaleString()} {txAsset}</span></span>
                     </div>
                   </div>
 

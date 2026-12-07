@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser, findUserByUid, executeInternalTransfer,
-  getUserWallet,
+  getUserWallet, getSetting,
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { totpVerify } from "@/lib/totp";
@@ -32,6 +32,20 @@ export async function POST(request: NextRequest) {
   }
   if (!amount || amount <= 0) {
     return NextResponse.json({ error: "Amount must be greater than 0" }, { status: 400 });
+  }
+
+  // Enforce admin-configured min/max limits
+  const [minSetting, maxSetting] = await Promise.all([
+    getSetting("transfer_min"),
+    getSetting("transfer_max"),
+  ]);
+  const transferMin = parseFloat(minSetting ?? "1");
+  const transferMax = parseFloat(maxSetting ?? "50000");
+  if (amount < transferMin) {
+    return NextResponse.json({ error: `Minimum transfer amount is ${transferMin} ${asset}` }, { status: 400 });
+  }
+  if (amount > transferMax) {
+    return NextResponse.json({ error: `Maximum transfer amount is ${transferMax} ${asset}` }, { status: 400 });
   }
   if (!otp || !/^\d{6}$/.test(otp)) {
     return NextResponse.json({ error: "Enter a valid 6-digit code" }, { status: 400 });
