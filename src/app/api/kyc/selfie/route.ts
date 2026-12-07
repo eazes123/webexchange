@@ -48,10 +48,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ url: null, stored: false });
   }
 
-  // Use signed URL (72 hours) — bucket must be set to private in Supabase dashboard
   const { data: signedData } = await supabaseAdmin.storage
     .from("kyc-selfies")
-    .createSignedUrl(path, 72 * 3600);
+    .createSignedUrl(path, 30 * 60);
 
   return NextResponse.json({ url: signedData?.signedUrl ?? null, stored: true, path });
 }

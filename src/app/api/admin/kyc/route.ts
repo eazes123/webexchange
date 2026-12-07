@@ -6,6 +6,17 @@ import { sendKycApprovedEmail, sendKycRejectedEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
+const SIGNED_URL_TTL = 30 * 60; // 30 minutes
+
+/** Generate a fresh signed URL from a stored path or legacy signed URL. */
+async function freshUrl(bucket: string, storedPath: string | null): Promise<string | null> {
+  if (!storedPath) return null;
+  // Legacy: stored value is a full URL — return as-is until it expires naturally
+  if (storedPath.startsWith("http")) return storedPath;
+  const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(storedPath, SIGNED_URL_TTL);
+  return data?.signedUrl ?? null;
+}
+
 export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
   if (auth instanceof NextResponse) return auth;
@@ -29,25 +40,28 @@ export async function GET(request: NextRequest) {
     (details ?? []).forEach((k: any) => { kycDetailsMap[k.user_id] = k; });
   }
 
-  const pending = (pendingUsers ?? []).map((u: any) => ({
-    userId: u.id,
-    fullName: u.full_name,
-    email: u.email,
-    country: u.country ?? "",
-    kycStatus: u.kyc_status,
-    createdAt: u.created_at,
-    kycDetail: kycDetailsMap[u.id] ? {
-      fullName:    kycDetailsMap[u.id].full_name ?? "",
-      dob:         kycDetailsMap[u.id].dob ?? "",
-      nationality: kycDetailsMap[u.id].nationality ?? "",
-      idType:      kycDetailsMap[u.id].id_type ?? "",
-      address:     kycDetailsMap[u.id].address ?? "",
-      submittedAt: kycDetailsMap[u.id].submitted_at ?? "",
-      selfieUrl:      kycDetailsMap[u.id].selfie_url      ?? null,
-      docFrontUrl:    kycDetailsMap[u.id].doc_front_url   ?? null,
-      docBackUrl:     kycDetailsMap[u.id].doc_back_url    ?? null,
-      addressDocUrl:  kycDetailsMap[u.id].address_doc_url ?? null,
-    } : null,
+  const pending = await Promise.all((pendingUsers ?? []).map(async (u: any) => {
+    const kd = kycDetailsMap[u.id];
+    return {
+      userId: u.id,
+      fullName: u.full_name,
+      email: u.email,
+      country: u.country ?? "",
+      kycStatus: u.kyc_status,
+      createdAt: u.created_at,
+      kycDetail: kd ? {
+        fullName:    kd.full_name ?? "",
+        dob:         kd.dob ?? "",
+        nationality: kd.nationality ?? "",
+        idType:      kd.id_type ?? "",
+        address:     kd.address ?? "",
+        submittedAt: kd.submitted_at ?? "",
+        selfieUrl:    await freshUrl("kyc-selfies", kd.selfie_url      ?? null),
+        docFrontUrl:  await freshUrl("kyc-docs",    kd.doc_front_url   ?? null),
+        docBackUrl:   await freshUrl("kyc-docs",    kd.doc_back_url    ?? null),
+        addressDocUrl:await freshUrl("kyc-docs",    kd.address_doc_url ?? null),
+      } : null,
+    };
   }));
 
   // ── Completed: from kyc_submissions table ─────────────────────────────────

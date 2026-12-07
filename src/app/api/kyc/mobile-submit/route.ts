@@ -3,6 +3,16 @@ import { getSessionUser, upsertKyc, updateUser } from "@/lib/db";
 import { verifyMobileToken } from "@/lib/kyc-mobile-tokens";
 import { sendKycSubmittedEmail } from "@/lib/email";
 
+function extractPath(urlOrPath: string | null): string | null {
+  if (!urlOrPath) return null;
+  if (!urlOrPath.startsWith("http")) return urlOrPath;
+  try {
+    const pathname = new URL(urlOrPath).pathname;
+    const match = pathname.match(/^\/storage\/v1\/object\/sign\/[^/]+\/(.+)$/);
+    return match ? decodeURIComponent(match[1]) : urlOrPath;
+  } catch { return urlOrPath; }
+}
+
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
@@ -35,10 +45,10 @@ export async function POST(request: NextRequest) {
     idType:       body.idType,
     idNumber:     "",
     nationality:  body.nationality,
-    selfieUrl:    body.selfieUrl ?? null,
-    docFrontUrl:  body.docFrontUrl ?? null,
-    docBackUrl:   body.docBackUrl ?? null,
-    addressDocUrl: body.addressDocUrl ?? null,
+    selfieUrl:    extractPath(body.selfieUrl    ?? null),
+    docFrontUrl:  extractPath(body.docFrontUrl  ?? null),
+    docBackUrl:   extractPath(body.docBackUrl   ?? null),
+    addressDocUrl:extractPath(body.addressDocUrl ?? null),
     status:       "under_review",
   });
 

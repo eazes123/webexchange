@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
 
   const { data: signedData } = await supabaseAdmin.storage
     .from(bucket)
-    .createSignedUrl(path, 72 * 3600);
+    .createSignedUrl(path, 30 * 60);
 
   return NextResponse.json({ url: signedData?.signedUrl ?? null, stored: true });
 }

@@ -3,6 +3,17 @@ import { getSessionUser, getKyc, upsertKyc, updateUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { sendKycSubmittedEmail } from "@/lib/email";
 
+/** Extract the storage path from a Supabase signed URL, or return the value unchanged if it is already a plain path. */
+function extractPath(urlOrPath: string | null): string | null {
+  if (!urlOrPath) return null;
+  if (!urlOrPath.startsWith("http")) return urlOrPath;
+  try {
+    const pathname = new URL(urlOrPath).pathname;
+    const match = pathname.match(/^\/storage\/v1\/object\/sign\/[^/]+\/(.+)$/);
+    return match ? decodeURIComponent(match[1]) : urlOrPath;
+  } catch { return urlOrPath; }
+}
+
 export async function GET(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const user = await getSessionUser(token);
@@ -32,10 +43,10 @@ export async function POST(request: NextRequest) {
     idType: body.idType ?? "",
     idNumber: body.idNumber ?? "",
     nationality: body.nationality ?? user.country,
-    selfieUrl: body.selfieUrl ?? null,
-    docFrontUrl: body.docFrontUrl ?? null,
-    docBackUrl: body.docBackUrl ?? null,
-    addressDocUrl: body.addressDocUrl ?? null,
+    selfieUrl:    extractPath(body.selfieUrl    ?? null),
+    docFrontUrl:  extractPath(body.docFrontUrl  ?? null),
+    docBackUrl:   extractPath(body.docBackUrl   ?? null),
+    addressDocUrl:extractPath(body.addressDocUrl ?? null),
     status: "under_review",
   });
 
