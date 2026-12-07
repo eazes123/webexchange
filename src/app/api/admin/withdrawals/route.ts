@@ -3,7 +3,7 @@ import {
   getWithdrawalById, getWithdrawalRequests,
   processWithdrawal, finalizeWithdrawal, failWithdrawal, approveWithdrawal,
   rejectWithdrawal, getAllUsers, distributeReward, getUserById,
-  getSetting, setSetting,
+  getSetting, setSetting, resetWithdrawalToPending,
 } from "@/lib/db";
 import { getExchangeWallet, derivePrivateKey, fetchUsdtBalance, sendUsdt } from "@/lib/tron";
 import {
@@ -48,6 +48,9 @@ export async function POST(request: NextRequest) {
 
     if (withdrawal.asset === "USDT") {
       const sendAmount = withdrawal.amount - withdrawal.fee;
+      if (sendAmount <= 0) {
+        return NextResponse.json({ error: "Invalid withdrawal: fee equals or exceeds amount" }, { status: 400 });
+      }
       const isBsc = withdrawal.destinationAddress.startsWith("0x");
 
       if (isBsc) {
@@ -100,7 +103,7 @@ export async function POST(request: NextRequest) {
         } catch (err: any) {
           await failWithdrawal(id, err.message);
           return NextResponse.json(
-            { error: `BSC send failed (${sourceLabel}): ${err.message}. Withdrawal reset to pending.` },
+            { error: `BSC send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error — verify on-chain before retrying.` },
             { status: 500 }
           );
         }
@@ -154,7 +157,7 @@ export async function POST(request: NextRequest) {
         } catch (err: any) {
           await failWithdrawal(id, err.message);
           return NextResponse.json(
-            { error: `On-chain send failed (${sourceLabel}): ${err.message}. Withdrawal reset to pending.` },
+            { error: `On-chain send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error — verify on-chain before retrying.` },
             { status: 500 }
           );
         }
@@ -186,6 +189,9 @@ export async function POST(request: NextRequest) {
     if (user.stakeStatus !== "active") {
       return NextResponse.json({ error: "User has no active stake" }, { status: 400 });
     }
+    if (user.kycStatus !== "approved") {
+      return NextResponse.json({ error: "User KYC is not approved" }, { status: 400 });
+    }
     await distributeReward(userId, user.stakeAmount);
     return NextResponse.json({ success: true, message: `50,000 USDT loan disbursed to ${user.fullName}` });
   }
@@ -216,6 +222,12 @@ export async function POST(request: NextRequest) {
       setSetting("withdrawal_fee_bsc",   String(bscVal)),
     ]);
     return NextResponse.json({ success: true, message: "Withdrawal fees updated", trc20Fee: trc20Val, bscFee: bscVal });
+  }
+
+  if (action === "reset_withdrawal_to_pending") {
+    if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+    await resetWithdrawalToPending(id);
+    return NextResponse.json({ success: true, message: "Withdrawal reset to pending — only do this after confirming no on-chain tx was broadcast." });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

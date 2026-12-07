@@ -2,40 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { findUserByEmail, createSession, getUserWallet, getUserTransactions } from "@/lib/db";
 import { verifyPassword, generateToken, SESSION_COOKIE } from "@/lib/auth-utils";
 import { storePendingLogin } from "@/lib/totp";
-import { createOtp } from "@/lib/otp-store";
+import { createOtpDb, checkRateLimitDb, recordRateLimitDb, clearRateLimitDb } from "@/lib/db-otp";
 import { sendOtpEmail } from "@/lib/email";
 
-// Brute-force protection: max 5 failed attempts per email per 15 minutes
-declare global { var __loginFailMap: Map<string, { count: number; resetAt: number }> | undefined; }
-function failMap() { if (!globalThis.__loginFailMap) globalThis.__loginFailMap = new Map(); return globalThis.__loginFailMap; }
-const MAX_ATTEMPTS = 5;
-const LOCKOUT_MS   = 15 * 60 * 1000;
-
-function checkLoginRate(email: string): { allowed: boolean; retryAfter?: number } {
-  const key = email.toLowerCase().trim();
-  const now = Date.now();
-  const entry = failMap().get(key);
-  if (!entry || now > entry.resetAt) return { allowed: true };
-  if (entry.count >= MAX_ATTEMPTS) {
-    return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
-
-function recordLoginFail(email: string) {
-  const key = email.toLowerCase().trim();
-  const now = Date.now();
-  const entry = failMap().get(key);
-  if (!entry || now > entry.resetAt) {
-    failMap().set(key, { count: 1, resetAt: now + LOCKOUT_MS });
-  } else {
-    entry.count++;
-  }
-}
-
-function clearLoginFail(email: string) {
-  failMap().delete(email.toLowerCase().trim());
-}
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS   = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   const { email, password } = await request.json();
@@ -44,7 +15,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Email and password required" }, { status: 400 });
   }
 
-  const rateCheck = checkLoginRate(email);
+  const rateKey = `login:${email.toLowerCase().trim()}`;
+  const rateCheck = await checkRateLimitDb(rateKey, MAX_LOGIN_ATTEMPTS, LOGIN_LOCKOUT_MS);
   if (!rateCheck.allowed) {
     return NextResponse.json(
       { error: "Too many failed attempts. Try again later." },
@@ -66,16 +38,22 @@ export async function POST(request: NextRequest) {
     );
   }
   if (!user || !verifyPassword(password, user.passwordHash)) {
-    recordLoginFail(email);
+    await recordRateLimitDb(rateKey, LOGIN_LOCKOUT_MS);
     // Same message for both "not found" and "wrong password" — prevents email enumeration
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
 
-  clearLoginFail(email);
+  await clearRateLimitDb(rateKey);
 
-  // If email not verified, send new OTP and ask them to verify first
+  // If email not verified, rate-limit OTP resends and ask them to verify
   if (!user.emailVerified) {
-    const otpCode = createOtp(user.email);
+    const otpResendKey = `email_verify_otp:${user.email.toLowerCase()}`;
+    const resendCheck = await checkRateLimitDb(otpResendKey, 3, 60 * 60 * 1000);
+    if (!resendCheck.allowed) {
+      return NextResponse.json({ needs_email_verify: true });
+    }
+    const otpCode = await createOtpDb(user.email);
+    await recordRateLimitDb(otpResendKey, 60 * 60 * 1000);
     try {
       await sendOtpEmail(user.email, otpCode, "verify");
     } catch {

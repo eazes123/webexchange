@@ -25,7 +25,8 @@ export async function POST(request: NextRequest) {
     const already = await isDepositProcessed(dep.txHash);
     if (already) continue;
 
-    await markDepositProcessed(dep.txHash, user.id, dep.amount);
+    const wasNew = await markDepositProcessed(dep.txHash, user.id, dep.amount);
+    if (!wasNew) continue; // concurrent request claimed this txHash first — skip to avoid double-credit
     await updateWalletBalance(user.id, "USDT", { available: dep.amount });
     await createTransaction({
       userId: user.id, type: "deposit", asset: "USDT", amount: dep.amount,

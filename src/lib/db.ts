@@ -166,16 +166,31 @@ export async function getSessionUser(token: string | undefined): Promise<DbUser 
   return rowToUser(data.users);
 }
 
+const MAX_SESSIONS_PER_USER = 10;
+
 export async function createSession(userId: string, token: string): Promise<void> {
   await supabaseAdmin.from("sessions").insert({
     token,
     user_id: userId,
     expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   });
+  // Trim oldest sessions beyond the per-user cap
+  const { data: existing } = await supabaseAdmin.from("sessions")
+    .select("token, expires_at")
+    .eq("user_id", userId)
+    .order("expires_at", { ascending: true });
+  if (existing && existing.length > MAX_SESSIONS_PER_USER) {
+    const toDelete = existing.slice(0, existing.length - MAX_SESSIONS_PER_USER).map(s => s.token);
+    await supabaseAdmin.from("sessions").delete().in("token", toDelete);
+  }
 }
 
 export async function deleteSession(token: string): Promise<void> {
   await supabaseAdmin.from("sessions").delete().eq("token", token);
+}
+
+export async function deleteAllUserSessions(userId: string): Promise<void> {
+  await supabaseAdmin.from("sessions").delete().eq("user_id", userId);
 }
 
 // ── User helpers ───────────────────────────────────────────────────────────────
@@ -217,7 +232,8 @@ export async function createUser(user: Omit<DbUser, "id" | "createdAt">): Promis
  *  this pre-check just reduces retries under normal load. */
 export async function generateUniqueUid(): Promise<number> {
   for (let attempts = 0; attempts < 20; attempts++) {
-    const candidate = Math.floor(100_000_000 + Math.random() * 900_000_000);
+    const buf = crypto.getRandomValues(new Uint32Array(1));
+    const candidate = 100_000_000 + (buf[0] % 900_000_000);
     const { data } = await supabaseAdmin
       .from("users").select("id").eq("uid", candidate).maybeSingle();
     if (!data) return candidate;
@@ -294,8 +310,25 @@ export async function countUsers(): Promise<number> {
   return count ?? 0;
 }
 
-export async function getAllUsers(): Promise<DbUser[]> {
-  const { data } = await supabaseAdmin.from("users").select("*").order("created_at");
+// Returns the next safe address index by taking MAX(address_index) + 1.
+// Safer than countUsers() under concurrent registrations: two registrations reading
+// the same MAX still collide, but MAX shrinks the window vs COUNT on a sparse table.
+// True fix requires a DB SEQUENCE; add UNIQUE constraint on deposit_address in schema.
+export async function getMaxAddressIndex(): Promise<number> {
+  const { data } = await supabaseAdmin.from("users")
+    .select("address_index")
+    .order("address_index", { ascending: false })
+    .limit(1)
+    .single();
+  return data?.address_index ?? -1;
+}
+
+export async function getAllUsers(opts?: { limit?: number; offset?: number }): Promise<DbUser[]> {
+  let q = supabaseAdmin.from("users").select("*").order("created_at");
+  const lim = opts?.limit ?? 1000;
+  const off = opts?.offset ?? 0;
+  q = q.range(off, off + lim - 1);
+  const { data } = await q;
   return (data ?? []).map(rowToUser);
 }
 
@@ -365,9 +398,9 @@ export async function updateWalletBalance(
 }
 
 // ── Transaction helpers ────────────────────────────────────────────────────────
-export async function getUserTransactions(userId: string): Promise<DbTransaction[]> {
+export async function getUserTransactions(userId: string, limit = 500): Promise<DbTransaction[]> {
   const { data } = await supabaseAdmin.from("transactions").select("*")
-    .eq("user_id", userId).order("created_at", { ascending: false });
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []).map(rowToTx);
 }
 
@@ -462,10 +495,15 @@ export async function isDepositProcessed(txHash: string): Promise<boolean> {
   return !!data;
 }
 
-export async function markDepositProcessed(txHash: string, userId: string, amount: number): Promise<void> {
-  await supabaseAdmin.from("processed_deposits").insert({
+export async function markDepositProcessed(txHash: string, userId: string, amount: number): Promise<boolean> {
+  const { error } = await supabaseAdmin.from("processed_deposits").insert({
     tx_hash: txHash, user_id: userId, asset: "USDT", amount,
   });
+  if (error) {
+    if (error.code === "23505") return false; // unique_violation — already claimed by a concurrent request
+    throw new Error(`markDepositProcessed failed: ${error.message}`);
+  }
+  return true;
 }
 
 // ── Campaign / Staking ─────────────────────────────────────────────────────────
@@ -598,13 +636,13 @@ export async function approveWithdrawal(id: string): Promise<void> {
 // Two-step USDT auto-send flow:
 // 1. processWithdrawal  — mark as "processing" before sending on-chain
 // 2. finalizeWithdrawal — deduct balance + set approved + store txHash
-// 3. failWithdrawal     — reset to pending so admin can retry
+// 3. failWithdrawal     — set to "broadcast_error" so admin must verify before retrying
 
 export async function processWithdrawal(id: string): Promise<DbWithdrawalRequest> {
   const { data, error } = await supabaseAdmin.from("withdrawal_requests")
     .update({ status: "processing" })
     .eq("id", id)
-    .eq("status", "pending")
+    .in("status", ["pending", "broadcast_error"]) // allow deliberate admin retry from broadcast_error
     .select("*")
     .single();
   if (error || !data) throw new Error("Withdrawal not found or already processing");
@@ -630,16 +668,26 @@ export async function finalizeWithdrawal(id: string, txHash: string): Promise<vo
 
 export async function failWithdrawal(id: string, errorMsg: string): Promise<void> {
   await supabaseAdmin.from("withdrawal_requests").update({
-    status: "pending",
-    admin_note: `Auto-send failed: ${errorMsg.slice(0, 300)}`,
+    status: "broadcast_error",
+    admin_note: `Broadcast attempted — verify on-chain before retrying. Error: ${errorMsg.slice(0, 500)}`,
   }).eq("id", id);
+}
+
+export async function resetWithdrawalToPending(id: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("withdrawal_requests")
+    .update({ status: "pending", admin_note: "Manually reset by admin after verifying no on-chain tx." })
+    .eq("id", id)
+    .eq("status", "broadcast_error");
+  if (error) throw new Error(`resetWithdrawalToPending failed: ${error.message}`);
 }
 
 export async function rejectWithdrawal(id: string, adminNote?: string): Promise<void> {
   const { data } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", id).single();
-  if (!data || data.status !== "pending") throw new Error("Not found or already processed");
+  if (!data || !["pending", "broadcast_error"].includes(data.status)) throw new Error("Not found or already processed");
   await supabaseAdmin.from("withdrawal_requests").update({
-    status: "rejected", admin_note: adminNote ?? null, processed_at: new Date().toISOString(),
+    status: "rejected",
+    admin_note: adminNote ? adminNote.slice(0, 500) : null,
+    processed_at: new Date().toISOString(),
   }).eq("id", id);
   // Return locked amount to available
   await updateWalletBalance(data.user_id, data.asset, { available: Number(data.amount), locked: -Number(data.amount) });

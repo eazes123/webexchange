@@ -6,6 +6,7 @@ interface OtpEntry {
   expiresAt: number;
   resendCount: number;
   resendLockedUntil: number;
+  attempts: number; // failed verification attempts
 }
 
 declare global {
@@ -19,8 +20,12 @@ function store(): Map<string, OtpEntry> {
 }
 
 function generate6(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return String(100000 + (buf[0] % 900000));
 }
+
+const MAX_OTP_ATTEMPTS = 5;
 
 /** Create or refresh an OTP for `key` (usually email). Returns the code. */
 export function createOtp(key: string): string {
@@ -31,16 +36,22 @@ export function createOtp(key: string): string {
     expiresAt: Date.now() + 10 * 60 * 1000,
     resendCount: existing?.resendCount ?? 0,
     resendLockedUntil: existing?.resendLockedUntil ?? 0,
+    attempts: 0, // reset on new code
   });
   return code;
 }
 
-/** Verify `code` for `key`. Invalidates on success. */
-export function verifyOtp(key: string, code: string): "ok" | "invalid" | "expired" {
+/** Verify `code` for `key`. Invalidates on success. Returns "locked" after MAX_OTP_ATTEMPTS failures. */
+export function verifyOtp(key: string, code: string): "ok" | "invalid" | "expired" | "locked" {
   const entry = store().get(key);
   if (!entry) return "invalid";
   if (Date.now() > entry.expiresAt) { store().delete(key); return "expired"; }
-  if (entry.code !== code) return "invalid";
+  if ((entry.attempts ?? 0) >= MAX_OTP_ATTEMPTS) { store().delete(key); return "locked"; }
+  if (entry.code !== code) {
+    entry.attempts = (entry.attempts ?? 0) + 1;
+    if (entry.attempts >= MAX_OTP_ATTEMPTS) store().delete(key); // invalidate after last allowed attempt
+    return "invalid";
+  }
   store().delete(key);
   return "ok";
 }
@@ -66,6 +77,7 @@ export function recordResend(key: string): string {
     expiresAt: Date.now() + 10 * 60 * 1000,
     resendCount: (existing?.resendCount ?? 0) + 1,
     resendLockedUntil: Date.now() + 30 * 1000,
+    attempts: 0, // reset on resend
   });
   return code;
 }

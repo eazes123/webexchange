@@ -5,7 +5,10 @@ import {
 } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { totpVerify } from "@/lib/totp";
-import { verifyOtp } from "@/lib/otp-store";
+import { verifyOtpDb, checkRateLimitDb, recordRateLimitDb, clearRateLimitDb } from "@/lib/db-otp";
+
+const MAX_TOTP_ATTEMPTS = 5;
+const TOTP_LOCKOUT_MS   = 15 * 60 * 1000;
 import { sendTransferReceivedEmail } from "@/lib/email";
 
 const SUPPORTED_ASSETS = ["USDT", "BTC", "ETH", "BNB", "SOL", "XRP"];
@@ -30,7 +33,7 @@ export async function POST(request: NextRequest) {
   if (!asset || !SUPPORTED_ASSETS.includes(asset)) {
     return NextResponse.json({ error: "Unsupported asset" }, { status: 400 });
   }
-  if (!amount || amount <= 0) {
+  if (!amount || amount <= 0 || !isFinite(amount)) {
     return NextResponse.json({ error: "Amount must be greater than 0" }, { status: 400 });
   }
 
@@ -58,13 +61,26 @@ export async function POST(request: NextRequest) {
 
   // Verify OTP / TOTP
   if (me.totpEnabled && me.totpSecret) {
+    const totpRateKey   = `totp:${me.id}`;
+    const totpRateCheck = await checkRateLimitDb(totpRateKey, MAX_TOTP_ATTEMPTS, TOTP_LOCKOUT_MS);
+    if (!totpRateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many failed attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(totpRateCheck.retryAfter) } }
+      );
+    }
     if (!totpVerify(me.totpSecret, otp)) {
+      await recordRateLimitDb(totpRateKey, TOTP_LOCKOUT_MS);
       return NextResponse.json({ error: "Invalid authenticator code" }, { status: 400 });
     }
+    await clearRateLimitDb(totpRateKey);
   } else {
-    const result = verifyOtp(`transfer:${me.id}`, otp);
+    const result = await verifyOtpDb(`transfer:${me.id}`, otp);
     if (result === "expired") {
       return NextResponse.json({ error: "OTP has expired. Please request a new code." }, { status: 400 });
+    }
+    if (result === "locked") {
+      return NextResponse.json({ error: "Too many failed attempts. Request a new transfer code." }, { status: 429 });
     }
     if (result === "invalid") {
       return NextResponse.json({ error: "Invalid OTP. Please check and try again." }, { status: 400 });

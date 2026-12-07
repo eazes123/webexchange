@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { fetchDailyProofs } from "@/lib/tron-proofs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 min — TRONSCAN caps at 50/page so we may need 100 pages
 
-export async function GET(request: NextRequest) {
-  // Verify cron secret (Vercel sends Authorization header)
-  const authHeader = request.headers.get("authorization");
+function verifyCronSecret(authHeader: string | null): boolean {
   const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !authHeader) return false;
+  const expected = `Bearer ${cronSecret}`;
+  if (authHeader.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected));
+  } catch { return false; }
+}
+
+export async function GET(request: NextRequest) {
+  if (!verifyCronSecret(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

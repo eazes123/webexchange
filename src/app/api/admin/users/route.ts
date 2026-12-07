@@ -8,7 +8,9 @@ export async function GET(request: NextRequest) {
   const auth = await requireAdminSession(request);
   if (auth instanceof NextResponse) return auth;
 
-  const all = await getAllUsers();
+  const limit  = Math.min(parseInt(request.nextUrl.searchParams.get("limit")  ?? "1000"), 5000);
+  const offset = Math.max(parseInt(request.nextUrl.searchParams.get("offset") ?? "0"), 0);
+  const all = await getAllUsers({ limit, offset });
   const users = all.map((u) => ({
     id: u.id,
     uid: u.uid,

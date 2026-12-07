@@ -243,7 +243,8 @@ function Badge({ status }: { status: string }) {
     active:      "text-ex-green  bg-ex-green/10  border-ex-green/30",
     rewarded:    "text-ex-yellow bg-ex-yellow/10 border-ex-yellow/30",
     unstaked:    "text-gray-400  bg-gray-800     border-gray-700",
-    processing:  "text-blue-400  bg-blue-400/10  border-blue-400/30",
+    processing:       "text-blue-400  bg-blue-400/10  border-blue-400/30",
+    broadcast_error:  "text-orange-400 bg-orange-400/10 border-orange-400/30",
     completed:   "text-ex-green  bg-ex-green/10  border-ex-green/30",
     failed:      "text-ex-red    bg-ex-red/10    border-ex-red/30",
   };

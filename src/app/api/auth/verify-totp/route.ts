@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { popPendingLogin, totpVerify } from "@/lib/totp";
 import { getUserById, createSession, getUserWallet, getUserTransactions } from "@/lib/db";
 import { generateToken, SESSION_COOKIE } from "@/lib/auth-utils";
+import { checkRateLimitDb, recordRateLimitDb, clearRateLimitDb } from "@/lib/db-otp";
+
+const MAX_TOTP_ATTEMPTS = 5;
+const TOTP_LOCKOUT_MS   = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   const { pendingToken, code } = await request.json();
@@ -14,15 +18,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Session expired. Please log in again." }, { status: 401 });
   }
 
+  const rateKey   = `totp:${userId}`;
+  const rateCheck = await checkRateLimitDb(rateKey, MAX_TOTP_ATTEMPTS, TOTP_LOCKOUT_MS);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "Too many failed attempts. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfter) } }
+    );
+  }
+
   const user = await getUserById(userId);
   if (!user || !user.totpEnabled || !user.totpSecret) {
     return NextResponse.json({ error: "TOTP not configured." }, { status: 400 });
   }
 
   if (!totpVerify(user.totpSecret, code.trim())) {
+    await recordRateLimitDb(rateKey, TOTP_LOCKOUT_MS);
     return NextResponse.json({ error: "Invalid authenticator code." }, { status: 401 });
   }
 
+  await clearRateLimitDb(rateKey);
   const token = generateToken();
   await createSession(user.id, token);
 

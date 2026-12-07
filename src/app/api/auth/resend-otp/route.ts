@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { canResend, recordResend, getResendInfo } from "@/lib/otp-store";
+import { canResendDb, recordResendDb, getResendInfoDb } from "@/lib/db-otp";
 import { sendOtpEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
   if (!email) return NextResponse.json({ error: "Email required" }, { status: 400 });
 
   const key = email.toLowerCase().trim();
-  const block = canResend(key);
+  const block = await canResendDb(key);
 
   if (block === "max_resend") {
     return NextResponse.json({ error: "Maximum resend attempts reached." }, { status: 429 });
@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const code = recordResend(key);
-  const info = getResendInfo(key);
+  const code = await recordResendDb(key);
+  const info = await getResendInfoDb(key);
 
   try {
     await sendOtpEmail(key, code, type ?? "verify");

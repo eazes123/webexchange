@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase";
 import { verifyMobileToken } from "@/lib/kyc-mobile-tokens";
+import { checkRateLimitDb, recordRateLimitDb } from "@/lib/db-otp";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,12 @@ export async function POST(request: NextRequest) {
 
   const user = await getUserFromToken(kycToken);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const uploadRateKey = `mobile_upload:${user.id}`;
+  const uploadCheck = await checkRateLimitDb(uploadRateKey, 20, 60 * 60 * 1000);
+  if (!uploadCheck.allowed) {
+    return NextResponse.json({ error: "Too many upload attempts. Please try again later." }, { status: 429 });
+  }
 
   if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
   if (!type || !ALLOWED_TYPES.includes(type as DocType)) {
@@ -67,6 +74,7 @@ export async function POST(request: NextRequest) {
     console.error(`${bucket} upload failed:`, error.message);
     return NextResponse.json({ url: null, stored: false });
   }
+  await recordRateLimitDb(uploadRateKey, 60 * 60 * 1000);
 
   const { data: signedData } = await supabaseAdmin.storage
     .from(bucket)

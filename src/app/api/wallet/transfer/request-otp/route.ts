@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, findUserByUid } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
-import { createOtp, canResend, recordResend } from "@/lib/otp-store";
+import { createOtpDb, canResendDb, recordResendDb, hasOtpDb } from "@/lib/db-otp";
 import { sendTransferOtpEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   if (!recipient) return NextResponse.json({ error: "Recipient not found" }, { status: 404 });
 
   const otpKey = `transfer:${me.id}`;
-  const resendCheck = canResend(otpKey);
+  const resendCheck = await canResendDb(otpKey);
   if (resendCheck) {
     if (resendCheck === "max_resend") {
       return NextResponse.json({ error: "Too many OTP requests. Please try again later." }, { status: 429 });
@@ -37,8 +37,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const existing = (globalThis as any).__otpStore?.get(otpKey);
-  const code = existing ? recordResend(otpKey) : createOtp(otpKey);
+  const hasExisting = await hasOtpDb(otpKey);
+  const code = hasExisting ? await recordResendDb(otpKey) : await createOtpDb(otpKey);
 
   try {
     await sendTransferOtpEmail(me.email, code, amount, asset, recipient.fullName);

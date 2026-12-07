@@ -1,7 +1,7 @@
 // TOTP (RFC 6238) implementation using @noble/hashes
 // Compatible with Google Authenticator and all standard TOTP apps.
 
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha1 } from "@noble/hashes/legacy.js";
 
@@ -67,7 +67,44 @@ export function totpUri(email: string, secret: string, issuer = "GROXchange"): s
 // Works across Next.js route module instances and serverless function invocations.
 
 function signingKey(): string {
-  return process.env.SUPABASE_SECRET_KEY ?? process.env.CRON_SECRET ?? "change-me-in-env";
+  const key = process.env.LOGIN_PENDING_SECRET
+    ?? process.env.SUPABASE_SECRET_KEY
+    ?? process.env.CRON_SECRET;
+  if (!key) throw new Error("[totp] LOGIN_PENDING_SECRET is not set — cannot sign pending-login tokens");
+  return key;
+}
+
+// ── TOTP Setup Token — prevents client-supplied secrets during enrollment ─────
+/** Sign a setup token that binds userId + secret for 10 minutes. */
+export function signSetupToken(userId: string, secret: string): string {
+  const expiresAt = Date.now() + 10 * 60 * 1000;
+  const payload = `totp_setup:${userId}:${secret}:${expiresAt}`;
+  const sig = createHmac("sha256", signingKey()).update(payload).digest("hex");
+  return Buffer.from(payload).toString("base64url") + "." + sig;
+}
+
+/** Verify a setup token; returns {userId, secret} or null on failure/expiry. */
+export function verifySetupToken(token: string): { userId: string; secret: string } | null {
+  try {
+    const dot = token.lastIndexOf(".");
+    if (dot === -1) return null;
+    const payloadB64 = token.slice(0, dot);
+    const sig = token.slice(dot + 1);
+    const payload = Buffer.from(payloadB64, "base64url").toString();
+    const expected = createHmac("sha256", signingKey()).update(payload).digest("hex");
+    const sigBuf = Buffer.from(sig, "hex");
+    const expBuf = Buffer.from(expected, "hex");
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null;
+    const parts = payload.split(":");
+    if (parts.length < 4 || parts[0] !== "totp_setup") return null;
+    const userId = parts[1];
+    const secret = parts[2];
+    const expiresAt = parseInt(parts[3], 10);
+    if (!userId || !secret || isNaN(expiresAt) || Date.now() > expiresAt) return null;
+    return { userId, secret };
+  } catch {
+    return null;
+  }
 }
 
 /** Create a signed pending-login token encoding userId + expiry. */
@@ -87,7 +124,9 @@ export function popPendingLogin(token: string): string | null {
     const sig = token.slice(dot + 1);
     const payload = Buffer.from(payloadB64, "base64url").toString();
     const expected = createHmac("sha256", signingKey()).update(payload).digest("hex");
-    if (sig !== expected) return null;
+    const sigBuf = Buffer.from(sig, "hex");
+    const expBuf = Buffer.from(expected, "hex");
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null;
     const colon = payload.lastIndexOf(":");
     const userId = payload.slice(0, colon);
     const expiresAt = parseInt(payload.slice(colon + 1), 10);

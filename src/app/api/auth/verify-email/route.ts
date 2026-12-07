@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyOtp } from "@/lib/otp-store";
+import { verifyOtpDb } from "@/lib/db-otp";
 import {
   findUserByEmail, updateUserSecurity, createSession,
   getUserWallet, getUserTransactions,
@@ -13,10 +13,13 @@ export async function POST(request: NextRequest) {
   }
 
   const normalizedEmail = email.toLowerCase().trim();
-  const result = verifyOtp(normalizedEmail, code.trim());
+  const result = await verifyOtpDb(normalizedEmail, code.trim());
 
   if (result === "expired") {
     return NextResponse.json({ error: "Code expired. Request a new one." }, { status: 400 });
+  }
+  if (result === "locked") {
+    return NextResponse.json({ error: "Too many failed attempts. Request a new code." }, { status: 429 });
   }
   if (result === "invalid") {
     return NextResponse.json({ error: "Invalid verification code." }, { status: 400 });

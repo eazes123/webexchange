@@ -13,7 +13,7 @@ export async function requireAdminUserSession(request: NextRequest): Promise<Adm
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const user = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!ADMIN_EMAIL || user.email !== ADMIN_EMAIL) {
+  if (!ADMIN_EMAIL || user.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   return { user };

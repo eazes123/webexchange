@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
-import { createOtp, canResend, recordResend } from "@/lib/otp-store";
+import { createOtpDb, canResendDb, recordResendDb, hasOtpDb } from "@/lib/db-otp";
 import { sendWithdrawOtpEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const address = String(body.address || "");
 
   const otpKey = `withdraw:${me.id}`;
-  const resendCheck = canResend(otpKey);
+  const resendCheck = await canResendDb(otpKey);
   if (resendCheck) {
     if (resendCheck === "max_resend") {
       return NextResponse.json({ error: "Too many OTP requests. Please try again later." }, { status: 429 });
@@ -32,8 +32,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const existing = (globalThis as any).__otpStore?.get(otpKey);
-  const code = existing ? recordResend(otpKey) : createOtp(otpKey);
+  const hasExisting = await hasOtpDb(otpKey);
+  const code = hasExisting ? await recordResendDb(otpKey) : await createOtpDb(otpKey);
 
   try {
     await sendWithdrawOtpEmail(me.email, code, amount, coin, address);
