@@ -5,10 +5,13 @@ import {
   rejectWithdrawal, getAllUsers, distributeReward, getUserById,
   getSetting, setSetting, resetWithdrawalToPending,
 } from "@/lib/db";
-import { getExchangeWallet, derivePrivateKey, fetchUsdtBalance, sendUsdt } from "@/lib/tron";
+import { getExchangeWallet, fetchUsdtBalance } from "@/lib/tron";
+import { getEvmExchangeWallet, fetchBep20Balance } from "@/lib/bsc";
 import {
-  deriveEvmPrivateKey, getEvmExchangeWallet, sendBep20Usdt, fetchBep20Balance,
-} from "@/lib/bsc";
+  signAndSendBep20Usdt, signAndSendBep20UsdtFromHotWallet,
+  signAndSendTrc20Usdt, signAndSendTrc20UsdtFromHotWallet,
+} from "@/lib/signer";
+import { calcWithdrawalNet } from "@/lib/money";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { logAdminAction } from "@/lib/audit-log";
 
@@ -48,10 +51,13 @@ export async function POST(request: NextRequest) {
     if (!withdrawal) return NextResponse.json({ error: "Withdrawal not found" }, { status: 404 });
 
     if (withdrawal.asset === "USDT") {
-      const sendAmount = withdrawal.amount - withdrawal.fee;
-      if (sendAmount <= 0) {
+      let sendAmount: number;
+      try {
+        sendAmount = calcWithdrawalNet(withdrawal.amount, withdrawal.fee).net.toNumber();
+      } catch {
         return NextResponse.json({ error: "Invalid withdrawal: fee equals or exceeds amount" }, { status: 400 });
       }
+
       const isBsc = withdrawal.destinationAddress.startsWith("0x");
 
       if (isBsc) {
@@ -62,9 +68,9 @@ export async function POST(request: NextRequest) {
         }
 
         const withdrawalUser = await getUserById(withdrawal.userId);
-        let fromPrivateKey: Uint8Array;
         let fromAddress: string;
         let sourceLabel: string;
+        let sendFn: (to: string, amount: number) => Promise<string>;
 
         const userHasBscAddr =
           withdrawalUser?.bscDepositAddress &&
@@ -74,26 +80,25 @@ export async function POST(request: NextRequest) {
         if (userHasBscAddr) {
           const onChainBalance = await fetchBep20Balance(withdrawalUser!.bscDepositAddress!);
           if (onChainBalance >= sendAmount) {
-            fromPrivateKey = deriveEvmPrivateKey(mnemonic, withdrawalUser!.bscWalletIndex!);
-            fromAddress    = withdrawalUser!.bscDepositAddress!;
-            sourceLabel    = "user BSC deposit address";
+            const idx = withdrawalUser!.bscWalletIndex!;
+            fromAddress = withdrawalUser!.bscDepositAddress!;
+            sourceLabel = "user BSC deposit address";
+            sendFn = (to, amt) => signAndSendBep20Usdt(mnemonic, idx, fromAddress, to, amt);
           } else {
-            const hw = getEvmExchangeWallet(mnemonic);
-            fromPrivateKey = hw.privateKey;
-            fromAddress    = hw.address;
-            sourceLabel    = "BSC exchange hot wallet";
+            fromAddress = getEvmExchangeWallet(mnemonic).address;
+            sourceLabel = "BSC exchange hot wallet";
+            sendFn = (to, amt) => signAndSendBep20UsdtFromHotWallet(mnemonic, fromAddress, to, amt);
           }
         } else {
-          const hw = getEvmExchangeWallet(mnemonic);
-          fromPrivateKey = hw.privateKey;
-          fromAddress    = hw.address;
-          sourceLabel    = "BSC exchange hot wallet";
+          fromAddress = getEvmExchangeWallet(mnemonic).address;
+          sourceLabel = "BSC exchange hot wallet";
+          sendFn = (to, amt) => signAndSendBep20UsdtFromHotWallet(mnemonic, fromAddress, to, amt);
         }
 
         await processWithdrawal(id);
 
         try {
-          const txHash = await sendBep20Usdt(fromPrivateKey, fromAddress, withdrawal.destinationAddress, sendAmount);
+          const txHash = await sendFn(withdrawal.destinationAddress, sendAmount);
           await finalizeWithdrawal(id, txHash);
           logAdminAction(request, auth.user.email, "withdrawal.approve", "withdrawal", id, {
             asset: "USDT", network: "BSC", amount: sendAmount, txHash, source: sourceLabel,
@@ -101,8 +106,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             success: true,
             message: `${sendAmount} USDT (BEP20) sent on-chain via ${sourceLabel}`,
-            txHash,
-            source: sourceLabel,
+            txHash, source: sourceLabel,
           });
         } catch (err: any) {
           await failWithdrawal(id, err.message);
@@ -119,9 +123,9 @@ export async function POST(request: NextRequest) {
         }
 
         const withdrawalUser = await getUserById(withdrawal.userId);
-        let fromPrivateKey: Uint8Array;
         let fromAddress: string;
         let sourceLabel: string;
+        let sendFn: (to: string, amount: number) => Promise<string>;
 
         const userHasDepositAddr =
           withdrawalUser?.depositAddress &&
@@ -131,26 +135,25 @@ export async function POST(request: NextRequest) {
         if (userHasDepositAddr) {
           const onChainBalance = await fetchUsdtBalance(withdrawalUser!.depositAddress!);
           if (onChainBalance >= sendAmount) {
-            fromPrivateKey = derivePrivateKey(mnemonic, withdrawalUser!.addressIndex!);
-            fromAddress    = withdrawalUser!.depositAddress!;
-            sourceLabel    = "user deposit address";
+            const idx = withdrawalUser!.addressIndex!;
+            fromAddress = withdrawalUser!.depositAddress!;
+            sourceLabel = "user deposit address";
+            sendFn = (to, amt) => signAndSendTrc20Usdt(mnemonic, idx, fromAddress, to, amt);
           } else {
-            const hw = getExchangeWallet(mnemonic);
-            fromPrivateKey = hw.privateKey;
-            fromAddress    = hw.address;
-            sourceLabel    = "exchange hot wallet";
+            fromAddress = getExchangeWallet(mnemonic).address;
+            sourceLabel = "exchange hot wallet";
+            sendFn = (to, amt) => signAndSendTrc20UsdtFromHotWallet(mnemonic, fromAddress, to, amt);
           }
         } else {
-          const hw = getExchangeWallet(mnemonic);
-          fromPrivateKey = hw.privateKey;
-          fromAddress    = hw.address;
-          sourceLabel    = "exchange hot wallet";
+          fromAddress = getExchangeWallet(mnemonic).address;
+          sourceLabel = "exchange hot wallet";
+          sendFn = (to, amt) => signAndSendTrc20UsdtFromHotWallet(mnemonic, fromAddress, to, amt);
         }
 
         await processWithdrawal(id);
 
         try {
-          const txHash = await sendUsdt(fromPrivateKey, fromAddress, withdrawal.destinationAddress, sendAmount);
+          const txHash = await sendFn(withdrawal.destinationAddress, sendAmount);
           await finalizeWithdrawal(id, txHash);
           logAdminAction(request, auth.user.email, "withdrawal.approve", "withdrawal", id, {
             asset: "USDT", network: "TRC20", amount: sendAmount, txHash, source: sourceLabel,
@@ -158,8 +161,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({
             success: true,
             message: `${sendAmount} USDT sent on-chain via ${sourceLabel}`,
-            txHash,
-            source: sourceLabel,
+            txHash, source: sourceLabel,
           });
         } catch (err: any) {
           await failWithdrawal(id, err.message);

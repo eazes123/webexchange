@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import SupportPanels from "@/components/SupportPanels";
 
-type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral" | "staking";
+type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral" | "staking" | "audit";
 
 interface AdminUser {
   id: string;
@@ -372,6 +372,34 @@ export default function AdminPage() {
   const [refWdNote, setRefWdNote]               = useState<Record<string, string>>({});
   const [refWdTx, setRefWdTx]                   = useState<Record<string, string>>({});
 
+  // Audit log state
+  const [auditLogs, setAuditLogs]       = useState<any[]>([]);
+  const [auditTotal, setAuditTotal]     = useState(0);
+  const [auditPage, setAuditPage]       = useState(0);
+  const [auditFilter, setAuditFilter]   = useState("");
+  const [loadingAudit, setLoadingAudit] = useState(false);
+  const AUDIT_PAGE_SIZE = 50;
+
+  const fetchAuditLogs = async (page = 0, action = "") => {
+    setLoadingAudit(true);
+    try {
+      const params = new URLSearchParams({
+        limit: String(AUDIT_PAGE_SIZE),
+        offset: String(page * AUDIT_PAGE_SIZE),
+        ...(action ? { action } : {}),
+      });
+      const r = await fetch(`/api/admin/audit-log?${params}`);
+      if (r.ok) {
+        const d = await r.json();
+        setAuditLogs(d.logs ?? []);
+        setAuditTotal(d.total ?? 0);
+        setAuditPage(page);
+      }
+    } finally {
+      setLoadingAudit(false);
+    }
+  };
+
   // Admin wallet deposit state
   const [depositForm, setDepositForm] = useState<{ userId: string; symbol: string; amount: string; note: string } | null>(null);
   const [depositLoading, setDepositLoading] = useState(false);
@@ -643,6 +671,7 @@ export default function AdminPage() {
     if (tab === "support") fetchSupport();
     if (tab === "referral" && refMarketers.length === 0 && !loadingRef) fetchReferral();
     if (tab === "staking" && stakingPlans.length === 0 && !loadingStaking) fetchStaking();
+    if (tab === "audit" && auditLogs.length === 0 && !loadingAudit) fetchAuditLogs(0, auditFilter);
   }, [tab]);
 
   // Always poll support chats for tab badge
@@ -663,6 +692,7 @@ export default function AdminPage() {
     if (tab === "support")      fetchSupport();
     if (tab === "staking")      fetchStaking();
     if (tab === "referral")     fetchReferral();
+    if (tab === "audit")        fetchAuditLogs(0, auditFilter);
   };
 
   // ── Actions ────────────────────────────────────────────────────────────────
@@ -819,6 +849,7 @@ export default function AdminPage() {
     { id: "support",      label: "Support",      icon: Headset,       badge: supportPending.length },
     { id: "referral",     label: "Referral",     icon: Gift,          badge: refWithdrawals.filter(w => w.status === "pending").length },
     { id: "staking",      label: "Staking",      icon: TrendingUp,    badge: stakingPositions.filter((p: any) => p.status === "active").length },
+    { id: "audit",        label: "Audit Log",    icon: Shield },
   ];
 
   return (
@@ -3274,6 +3305,145 @@ export default function AdminPage() {
               <div className="text-center py-16 text-gray-500">
                 <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-30" />
                 <p>No staking plans yet. Create one above to get started.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── AUDIT LOG ─────────────────────────────────────────────────────── */}
+        {tab === "audit" && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-black text-lg flex items-center gap-2">
+                <Shield className="w-5 h-5 text-ex-yellow" /> Admin Audit Log
+              </h2>
+              <button
+                onClick={() => fetchAuditLogs(0, auditFilter)}
+                className="text-xs text-gray-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingAudit ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
+
+            {/* Filter bar */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-4 flex flex-wrap items-center gap-3">
+              <select
+                value={auditFilter}
+                onChange={e => { setAuditFilter(e.target.value); fetchAuditLogs(0, e.target.value); }}
+                className="ex-input text-xs py-1.5 min-w-[180px]"
+              >
+                <option value="">All actions</option>
+                <option value="withdrawal.approve">Withdrawal Approve</option>
+                <option value="withdrawal.reject">Withdrawal Reject</option>
+                <option value="withdrawal.reset_to_pending">Withdrawal Reset</option>
+                <option value="kyc.approve">KYC Approve</option>
+                <option value="kyc.reject">KYC Reject</option>
+                <option value="reward.distribute">Reward Distribute</option>
+                <option value="reward.distribute_all">Reward Distribute All</option>
+                <option value="settings.update">Settings Update</option>
+                <option value="settings.toggle_withdrawals">Toggle Withdrawals</option>
+                <option value="settings.update_fees">Update Fees</option>
+                <option value="sweep.execute">Sweep Execute</option>
+              </select>
+              <span className="text-xs text-gray-500 ml-auto">
+                {auditTotal} total entries
+              </span>
+            </div>
+
+            {/* Log table */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+              {loadingAudit ? (
+                <div className="text-center py-16 text-gray-500">
+                  <div className="w-6 h-6 border-2 border-ex-yellow border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                  <p className="text-xs">Loading audit log…</p>
+                </div>
+              ) : auditLogs.length === 0 ? (
+                <div className="text-center py-16 text-gray-500">
+                  <Shield className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                  <p className="text-sm">No audit entries found</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-ex-border text-gray-400">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Time</th>
+                        <th className="px-4 py-3 font-semibold">Admin</th>
+                        <th className="px-4 py-3 font-semibold">Action</th>
+                        <th className="px-4 py-3 font-semibold">Target</th>
+                        <th className="px-4 py-3 font-semibold">IP</th>
+                        <th className="px-4 py-3 font-semibold">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ex-border/40">
+                      {auditLogs.map((entry: any) => (
+                        <tr key={entry.id} className="hover:bg-ex-card2/30 transition-colors">
+                          <td className="px-4 py-2.5 text-gray-400 whitespace-nowrap font-mono text-[11px]">
+                            {new Date(entry.created_at).toLocaleString([], {
+                              month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+                            })}
+                          </td>
+                          <td className="px-4 py-2.5 text-gray-300 max-w-[160px] truncate">{entry.admin_email}</td>
+                          <td className="px-4 py-2.5">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px] border ${
+                              entry.action.startsWith("withdrawal.approve") ? "bg-ex-green/10 text-ex-green border-ex-green/20" :
+                              entry.action.startsWith("withdrawal.reject")  ? "bg-red-500/10 text-red-400 border-red-500/20" :
+                              entry.action.startsWith("kyc")               ? "bg-blue-500/10 text-blue-400 border-blue-500/20" :
+                              entry.action.startsWith("sweep")             ? "bg-purple-500/10 text-purple-400 border-purple-500/20" :
+                              entry.action.startsWith("reward")            ? "bg-ex-yellow/10 text-ex-yellow border-ex-yellow/20" :
+                              entry.action.startsWith("settings")          ? "bg-orange-500/10 text-orange-400 border-orange-500/20" :
+                                                                             "bg-gray-500/10 text-gray-400 border-gray-500/20"
+                            }`}>{entry.action}</span>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500 max-w-[120px] truncate">
+                            {entry.target_type && <span className="text-gray-600 mr-1">{entry.target_type}:</span>}
+                            {entry.target_id ? entry.target_id.slice(0, 12) + "…" : "—"}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-[11px] text-gray-600">{entry.ip_address ?? "—"}</td>
+                          <td className="px-4 py-2.5 max-w-[200px]">
+                            {entry.details ? (
+                              <details className="cursor-pointer">
+                                <summary className="text-gray-500 hover:text-gray-300 text-[11px] select-none">
+                                  View details
+                                </summary>
+                                <pre className="mt-1 text-[10px] text-gray-400 bg-black/30 rounded p-2 max-h-32 overflow-auto whitespace-pre-wrap">
+                                  {JSON.stringify(entry.details, null, 2)}
+                                </pre>
+                              </details>
+                            ) : <span className="text-gray-700">—</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Pagination */}
+            {auditTotal > AUDIT_PAGE_SIZE && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs text-gray-500">
+                  Showing {auditPage * AUDIT_PAGE_SIZE + 1}–{Math.min((auditPage + 1) * AUDIT_PAGE_SIZE, auditTotal)} of {auditTotal}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={auditPage === 0 || loadingAudit}
+                    onClick={() => fetchAuditLogs(auditPage - 1, auditFilter)}
+                    className="px-3 py-1.5 text-xs border border-ex-border rounded-lg disabled:opacity-30 hover:bg-white/5 transition-colors"
+                  >
+                    ← Prev
+                  </button>
+                  <span className="text-xs text-gray-500">Page {auditPage + 1} / {Math.ceil(auditTotal / AUDIT_PAGE_SIZE)}</span>
+                  <button
+                    disabled={(auditPage + 1) * AUDIT_PAGE_SIZE >= auditTotal || loadingAudit}
+                    onClick={() => fetchAuditLogs(auditPage + 1, auditFilter)}
+                    className="px-3 py-1.5 text-xs border border-ex-border rounded-lg disabled:opacity-30 hover:bg-white/5 transition-colors"
+                  >
+                    Next →
+                  </button>
+                </div>
               </div>
             )}
           </div>

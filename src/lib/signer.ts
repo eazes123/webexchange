@@ -61,7 +61,7 @@ export async function signAndSendTrx(
   }
 }
 
-/** Sign and broadcast a BEP20 USDT transfer, then zero the key. */
+/** Sign and broadcast a BEP20 USDT transfer from a derived user wallet, then zero the key. */
 export async function signAndSendBep20Usdt(
   mnemonic: string,
   walletIndex: number,
@@ -74,6 +74,36 @@ export async function signAndSendBep20Usdt(
     return await sendBep20Usdt(privKey, fromAddress, toAddress, amount);
   } finally {
     zeroBuffer(privKey);
+  }
+}
+
+/** Sign and broadcast a BEP20 USDT transfer from the exchange hot wallet, then zero the key. */
+export async function signAndSendBep20UsdtFromHotWallet(
+  mnemonic: string,
+  fromAddress: string,
+  toAddress: string,
+  amount: number,
+): Promise<string> {
+  const { privateKey } = getEvmExchangeWallet(mnemonic);
+  try {
+    return await sendBep20Usdt(privateKey, fromAddress, toAddress, amount);
+  } finally {
+    zeroBuffer(privateKey);
+  }
+}
+
+/** Sign and broadcast a TRC20 USDT transfer from the exchange hot wallet, then zero the key. */
+export async function signAndSendTrc20UsdtFromHotWallet(
+  mnemonic: string,
+  fromAddress: string,
+  toAddress: string,
+  amount: number,
+): Promise<string> {
+  const { privateKey } = getExchangeWallet(mnemonic);
+  try {
+    return await sendUsdt(privateKey, fromAddress, toAddress, amount);
+  } finally {
+    zeroBuffer(privateKey);
   }
 }
 

@@ -5,7 +5,7 @@ import {
   X, Clock, TrendingUp, Eye, EyeOff, RefreshCw, Shield,
   Info, ArrowRightLeft, Loader2, ExternalLink, AlertTriangle,
   Lock, Zap, Radio, Send, QrCode, UserCheck, ScanLine, ChevronRight,
-  LayoutGrid, History, Layers
+  LayoutGrid, History, Layers, ShieldCheck, Plus, Trash2, CheckCircle2
 } from "lucide-react";
 import { useStore, type Transaction } from "@/lib/store";
 import { COINS, WITHDRAWAL_FEES } from "@/lib/mock-data";
@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from "next-intl";
 
-type ActiveTab = "overview" | "assets" | "deposit" | "transfer" | "history";
+type ActiveTab = "overview" | "assets" | "deposit" | "transfer" | "history" | "whitelist";
 type HistoryFilter = "all" | "deposit" | "withdrawal" | "transfer" | "other";
 
 const ASSETS = ["USDT", "BTC", "ETH", "BNB", "SOL", "XRP"];
@@ -146,6 +146,40 @@ export default function WalletPage() {
   const [wdOtpSent, setWdOtpSent]               = useState(false);
   const [wdResendIn, setWdResendIn]             = useState(0);
 
+  // ── Whitelist ──────────────────────────────────────────────────────────────
+  interface WhitelistEntry { id: string; network: string; address: string; label: string; status: string; activatedAt: string | null; activationInHours: number | null; createdAt: string; }
+  const [wlEntries,    setWlEntries]    = useState<WhitelistEntry[]>([]);
+  const [wlEnforced,   setWlEnforced]   = useState(false);
+  const [wlLoading,    setWlLoading]    = useState(false);
+  const [wlAddOpen,    setWlAddOpen]    = useState(false);
+  const [wlNetwork,    setWlNetwork]    = useState<"TRC20" | "BSC">("TRC20");
+  const [wlAddress,    setWlAddress]    = useState("");
+  const [wlLabel,      setWlLabel]      = useState("");
+  const [wlSubmitting, setWlSubmitting] = useState(false);
+  const [wlOtpEntry,   setWlOtpEntry]   = useState<{ id: string; network: string; address: string; label: string } | null>(null);
+  const [wlOtp,        setWlOtp]        = useState("");
+  const [wlVerifying,  setWlVerifying]  = useState(false);
+  const [wlOtpSending, setWlOtpSending] = useState(false);
+
+  const fetchWhitelist = async () => {
+    setWlLoading(true);
+    try {
+      const r = await fetch("/api/wallet/whitelist");
+      if (r.ok) {
+        const d = await r.json();
+        setWlEntries(d.entries ?? []);
+        setWlEnforced(d.enforcementEnabled ?? false);
+      }
+    } finally {
+      setWlLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "whitelist") fetchWhitelist();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
   const intervalRef    = useRef<ReturnType<typeof setInterval> | null>(null);
   const intervalRefBsc = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -218,9 +252,13 @@ export default function WalletPage() {
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
     fetch("/api/wallet").then(r => r.json()).then(d => {
-      if (d.withdrawalFees)  setAdminFees(d.withdrawalFees);
-      if (d.transferLimits)  setTransferLimits(d.transferLimits);
+      if (d.withdrawalFees)       setAdminFees(d.withdrawalFees);
+      if (d.transferLimits)       setTransferLimits(d.transferLimits);
+      if (d.whitelistEnforced !== undefined) setWlEnforced(d.whitelistEnforced);
     }).catch(() => {});
+    // also load whitelist entries so the withdraw form can show them
+    fetchWhitelist();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -541,11 +579,12 @@ export default function WalletPage() {
       {/* ═══════════════ TAB NAVIGATION ═══════════════ */}
       <div className="flex bg-ex-card2 border border-ex-border rounded-xl p-1 mb-4 gap-1 overflow-x-auto scrollbar-hide">
         {([
-          { id: "overview" as const, labelKey: "overview_tab", icon: <LayoutGrid    className="w-3.5 h-3.5" /> },
-          { id: "assets"   as const, labelKey: "assets_tab",   icon: <Layers        className="w-3.5 h-3.5" /> },
-          { id: "deposit"  as const, labelKey: "deposit_tab",  icon: <ArrowDownLeft className="w-3.5 h-3.5" /> },
-          { id: "transfer" as const, labelKey: "transfer_tab", icon: <Send          className="w-3.5 h-3.5" /> },
-          { id: "history"  as const, labelKey: "history_tab",  icon: <History       className="w-3.5 h-3.5" /> },
+          { id: "overview"   as const, labelKey: "overview_tab",   icon: <LayoutGrid    className="w-3.5 h-3.5" /> },
+          { id: "assets"     as const, labelKey: "assets_tab",     icon: <Layers        className="w-3.5 h-3.5" /> },
+          { id: "deposit"    as const, labelKey: "deposit_tab",    icon: <ArrowDownLeft className="w-3.5 h-3.5" /> },
+          { id: "transfer"   as const, labelKey: "transfer_tab",   icon: <Send          className="w-3.5 h-3.5" /> },
+          { id: "history"    as const, labelKey: "history_tab",    icon: <History       className="w-3.5 h-3.5" /> },
+          { id: "whitelist"  as const, labelKey: "whitelist_tab",  icon: <ShieldCheck   className="w-3.5 h-3.5" /> },
         ]).map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-1.5 flex-1 justify-center px-3 py-2.5 text-xs font-bold whitespace-nowrap rounded-lg transition-all ${
@@ -1186,6 +1225,211 @@ export default function WalletPage() {
         </div>
       )}
 
+      {/* ═══════════════ TAB: WHITELIST ═══════════════ */}
+      {activeTab === "whitelist" && (
+        <div className="space-y-4">
+          {/* Header */}
+          <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-ex-yellow" />
+                <h3 className="font-black text-base">Withdrawal Address Whitelist</h3>
+              </div>
+              <button onClick={() => setWlAddOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-2 bg-ex-yellow/10 border border-ex-yellow/30 text-ex-yellow rounded-xl text-xs font-bold hover:bg-ex-yellow/20 transition-colors">
+                <Plus className="w-3.5 h-3.5" /> Add Address
+              </button>
+            </div>
+            <div className={`flex items-center gap-2 text-xs rounded-xl px-3 py-2 ${wlEnforced ? "bg-ex-yellow/10 border border-ex-yellow/20 text-ex-yellow" : "bg-ex-blue/10 border border-ex-blue/20 text-ex-blue"}`}>
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              {wlEnforced
+                ? "Whitelist enforced — withdrawals only allowed to active addresses below."
+                : "Whitelist not enforced — you can withdraw to any address."}
+            </div>
+          </div>
+
+          {/* Entry list */}
+          {wlLoading ? (
+            <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-gray-500" /></div>
+          ) : wlEntries.length === 0 ? (
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-8 text-center">
+              <ShieldCheck className="w-10 h-10 text-gray-700 mx-auto mb-3" />
+              <p className="text-gray-500 text-sm">No whitelisted addresses yet.</p>
+              <p className="text-gray-600 text-xs mt-1">Add an address to protect your withdrawals.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {wlEntries.map(e => {
+                const isActive     = e.status === "active";
+                const isPendingOtp = e.status === "pending_otp";
+                const isCooling    = e.status === "pending_activation";
+                return (
+                  <div key={e.id} className="bg-ex-card border border-ex-border rounded-2xl p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-bold text-sm truncate">{e.label}</span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                            isActive     ? "bg-ex-green/15 text-ex-green" :
+                            isCooling    ? "bg-ex-yellow/15 text-ex-yellow" :
+                            isPendingOtp ? "bg-ex-blue/15 text-ex-blue" :
+                                           "bg-gray-800 text-gray-500"
+                          }`}>
+                            {isActive ? "Active" : isCooling ? `~${e.activationInHours}h left` : isPendingOtp ? "Verify OTP" : e.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${e.network === "TRC20" ? "bg-red-900/40 text-red-400" : "bg-yellow-900/30 text-yellow-400"}`}>{e.network}</span>
+                          <span className="font-mono text-xs text-gray-400 truncate">{e.address.slice(0,10)}…{e.address.slice(-8)}</span>
+                          <button onClick={async () => { await navigator.clipboard.writeText(e.address).catch(() => {}); toast.success("Copied"); }}
+                            className="text-gray-600 hover:text-gray-300 transition-colors shrink-0">
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        </div>
+                        {isCooling && (
+                          <p className="text-[10px] text-gray-600">24-hour security cooling period. Active {e.activatedAt ? new Date(e.activatedAt).toLocaleString() : "soon"}.</p>
+                        )}
+                        {isPendingOtp && (
+                          <div className="flex gap-2 mt-2">
+                            <button onClick={() => { setWlOtpEntry({ id: e.id, network: e.network, address: e.address, label: e.label }); setWlOtp(""); }}
+                              className="text-xs px-3 py-1.5 bg-ex-blue/15 border border-ex-blue/30 text-ex-blue rounded-lg font-bold hover:bg-ex-blue/25 transition-colors">
+                              Enter OTP
+                            </button>
+                            <button onClick={async () => {
+                              setWlOtpSending(true);
+                              try {
+                                const r = await fetch("/api/wallet/whitelist/request-otp", {
+                                  method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ entryId: e.id, network: e.network, address: e.address, label: e.label }),
+                                });
+                                toast[r.ok ? "success" : "error"](r.ok ? "OTP resent to your email" : "Failed to resend OTP");
+                              } catch { toast.error("Network error"); }
+                              finally { setWlOtpSending(false); }
+                            }} disabled={wlOtpSending}
+                              className="text-xs px-3 py-1.5 bg-ex-card2 border border-ex-border text-gray-400 rounded-lg font-bold hover:text-white transition-colors disabled:opacity-50">
+                              {wlOtpSending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Resend OTP"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <button onClick={async () => {
+                        if (!confirm(`Remove "${e.label}" from whitelist?`)) return;
+                        const r = await fetch("/api/wallet/whitelist", {
+                          method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "remove", entryId: e.id }),
+                        });
+                        if (r.ok) { toast.success("Address removed"); fetchWhitelist(); }
+                        else toast.error("Failed to remove");
+                      }} className="text-gray-600 hover:text-ex-red transition-colors shrink-0 mt-0.5">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Add address modal */}
+          {wlAddOpen && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-ex-card border border-ex-border rounded-2xl w-full max-w-md shadow-2xl">
+                <div className="flex items-center justify-between p-5 border-b border-ex-border">
+                  <h3 className="font-black text-base">Add Withdrawal Address</h3>
+                  <button onClick={() => { setWlAddOpen(false); setWlAddress(""); setWlLabel(""); }} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-5 space-y-4">
+                  <div className="flex items-start gap-2 bg-ex-yellow/8 border border-ex-yellow/20 rounded-xl p-3 text-xs text-ex-yellow">
+                    <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>After OTP verification, the address enters a <strong>24-hour security cooling period</strong> before it can be used for withdrawals.</span>
+                  </div>
+                  <div className="flex p-1 bg-ex-bg border border-ex-border rounded-xl gap-1">
+                    {(["TRC20", "BSC"] as const).map(n => (
+                      <button key={n} type="button" onClick={() => { setWlNetwork(n); setWlAddress(""); }}
+                        className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${wlNetwork === n ? (n === "TRC20" ? "bg-red-500/20 text-red-400" : "bg-yellow-500/20 text-yellow-400") : "text-gray-500 hover:text-white"}`}>
+                        {n === "TRC20" ? "🔴 TRC20" : "🟡 BEP20"}
+                      </button>
+                    ))}
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Label</label>
+                    <input className="ex-input w-full" placeholder="e.g. My Binance Wallet" maxLength={50}
+                      value={wlLabel} onChange={e => setWlLabel(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+                      {wlNetwork === "TRC20" ? "TRON Address (T...)" : "BSC Address (0x...)"}
+                    </label>
+                    <input className="ex-input font-mono text-sm w-full"
+                      placeholder={wlNetwork === "TRC20" ? "T..." : "0x..."}
+                      value={wlAddress} onChange={e => setWlAddress(e.target.value)} />
+                  </div>
+                  <button disabled={wlSubmitting || !wlAddress.trim() || !wlLabel.trim()}
+                    onClick={async () => {
+                      setWlSubmitting(true);
+                      try {
+                        const r = await fetch("/api/wallet/whitelist", {
+                          method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "add", network: wlNetwork, address: wlAddress.trim(), label: wlLabel.trim() }),
+                        });
+                        const d = await r.json();
+                        if (!r.ok) { toast.error(d.error ?? "Failed to add address"); return; }
+                        toast.success("Address added — check your email for the verification code.");
+                        setWlAddOpen(false); setWlAddress(""); setWlLabel("");
+                        await fetchWhitelist();
+                      } catch { toast.error("Network error"); }
+                      finally { setWlSubmitting(false); }
+                    }}
+                    className="btn-primary w-full py-3 font-black disabled:opacity-40">
+                    {wlSubmitting ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Adding…</> : "Add & Send Verification Code"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* OTP verification modal */}
+          {wlOtpEntry && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-ex-card border border-ex-border rounded-2xl w-full max-w-sm shadow-2xl">
+                <div className="flex items-center justify-between p-5 border-b border-ex-border">
+                  <h3 className="font-black text-base">Verify Address</h3>
+                  <button onClick={() => { setWlOtpEntry(null); setWlOtp(""); }} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-5 space-y-4">
+                  <p className="text-sm text-gray-400">Enter the 6-digit code sent to your email to verify <strong className="text-white">{wlOtpEntry.label}</strong>.</p>
+                  <div className="bg-ex-card2 border border-ex-border rounded-xl p-3 text-xs font-mono text-gray-500 truncate">{wlOtpEntry.address}</div>
+                  <input type="text" inputMode="numeric" maxLength={6}
+                    placeholder="000000"
+                    value={wlOtp}
+                    onChange={e => setWlOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="ex-input w-full text-center font-mono text-2xl tracking-[0.5em]" />
+                  <button disabled={wlVerifying || wlOtp.length !== 6}
+                    onClick={async () => {
+                      setWlVerifying(true);
+                      try {
+                        const r = await fetch("/api/wallet/whitelist", {
+                          method: "POST", headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "verify_otp", entryId: wlOtpEntry!.id, otp: wlOtp }),
+                        });
+                        const d = await r.json();
+                        if (!r.ok) { toast.error(d.error ?? "Verification failed"); return; }
+                        toast.success(d.message ?? "Address verified — cooling period started.");
+                        setWlOtpEntry(null); setWlOtp("");
+                        await fetchWhitelist();
+                      } catch { toast.error("Network error"); }
+                      finally { setWlVerifying(false); }
+                    }}
+                    className="btn-primary w-full py-3 font-black disabled:opacity-40">
+                    {wlVerifying ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Verifying…</> : <><CheckCircle2 className="w-4 h-4 inline mr-2" />Confirm Address</>}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ═══════════════ WITHDRAW MODAL ═══════════════ */}
       {showWithdraw && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -1250,11 +1494,38 @@ export default function WalletPage() {
                       ? withdrawNetwork === "TRC20" ? "TRON Address (T...)" : "BSC Address (0x...)"
                       : `${selectedAsset} Address`}
                   </label>
-                  <input className="ex-input font-mono text-sm w-full" type="text" required
-                    placeholder={selectedAsset === "USDT"
-                      ? withdrawNetwork === "TRC20" ? "T..." : "0x..."
-                      : `Enter ${selectedAsset} address`}
-                    value={withdrawAddress} onChange={e => setWithdrawAddress(e.target.value)} />
+                  {/* When whitelist is enforced for USDT, show dropdown of active addresses */}
+                  {wlEnforced && selectedAsset === "USDT" ? (
+                    (() => {
+                      const activeEntries = wlEntries.filter(e => e.status === "active" && e.network === withdrawNetwork);
+                      return activeEntries.length === 0 ? (
+                        <div className="flex items-center gap-2 text-xs text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 rounded-xl px-4 py-3">
+                          <Shield className="w-3.5 h-3.5 shrink-0" />
+                          No active {withdrawNetwork} addresses in your whitelist. Add one in the Whitelist tab (24h activation required).
+                        </div>
+                      ) : (
+                        <select
+                          required
+                          className="ex-input font-mono text-sm w-full"
+                          value={withdrawAddress}
+                          onChange={e => setWithdrawAddress(e.target.value)}
+                        >
+                          <option value="">— Select whitelisted address —</option>
+                          {activeEntries.map(e => (
+                            <option key={e.id} value={e.address}>
+                              {e.label ? `${e.label} · ` : ""}{e.address}
+                            </option>
+                          ))}
+                        </select>
+                      );
+                    })()
+                  ) : (
+                    <input className="ex-input font-mono text-sm w-full" type="text" required
+                      placeholder={selectedAsset === "USDT"
+                        ? withdrawNetwork === "TRC20" ? "T..." : "0x..."
+                        : `Enter ${selectedAsset} address`}
+                      value={withdrawAddress} onChange={e => setWithdrawAddress(e.target.value)} />
+                  )}
                 </div>
 
                 <div>

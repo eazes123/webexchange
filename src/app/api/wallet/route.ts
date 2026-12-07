@@ -3,6 +3,7 @@ import {
   getSessionUser, getUserWallet, createWithdrawalRequest,
   getUserWithdrawalRequests, getSetting, getActiveWhitelistEntry,
 } from "@/lib/db";
+import { toDecimal } from "@/lib/money";
 import { SESSION_COOKIE, ASSETS, WITHDRAWAL_FEES_CONFIG } from "@/lib/auth-utils";
 import { totpVerify } from "@/lib/totp";
 import { verifyOtpDb, checkRateLimitDb, recordRateLimitDb, clearRateLimitDb } from "@/lib/db-otp";
@@ -84,8 +85,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Withdrawals are temporarily paused by admin" }, { status: 400 });
     }
 
-    const amt = parseFloat(amount);
-    if (!amt || amt <= 0 || !isFinite(amt)) return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+    let amtDecimal;
+    try { amtDecimal = toDecimal(amount); } catch { return NextResponse.json({ error: "Invalid amount" }, { status: 400 }); }
+    if (amtDecimal.lte(0)) return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+    const amt = amtDecimal.toNumber();
 
     // For USDT, read admin-configured fee based on network; fall back to WITHDRAWAL_FEES_CONFIG for others
     let feeConfig: { fee: number; min: number };

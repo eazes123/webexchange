@@ -433,6 +433,7 @@
     "deposit_tab": "Deposit",
     "withdraw_tab": "Withdraw",
     "history_tab": "History",
+    "whitelist_tab": "Whitelist",
     "deposit_address": "Deposit Address",
     "deposit_instructions": "Send only {asset} to this address. Other assets will be lost.",
     "scan_qr": "Scan QR code or copy the address below",
