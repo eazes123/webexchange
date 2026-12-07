@@ -381,6 +381,39 @@ export function sendWithdrawOtpEmail(
   });
 }
 
+// ── 11b. Whitelist address OTP ──────────────────────────────────────────────
+export function sendWhitelistOtpEmail(
+  to: string,
+  code: string,
+  address: string,
+  network: string,
+  label: string,
+): Promise<void> {
+  const short = address.length > 16
+    ? `${address.slice(0, 8)}…${address.slice(-8)}`
+    : address;
+  return sendEmail({
+    to,
+    subject: "GROXchange — Whitelist Address Verification",
+    html: baseTemplate(`
+      ${badge("Whitelist Verification")}
+      ${h1("Confirm Withdrawal Address")}
+      ${p(`You requested to add <strong style="color:#ffffff;">${label}</strong> to your withdrawal whitelist. Use the code below to confirm.`)}
+      <div style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:16px;padding:32px;text-align:center;margin:24px 0;">
+        <span style="font-size:40px;font-weight:900;color:#f0b90b;letter-spacing:0.5em;font-family:monospace;">${code}</span>
+      </div>
+      <table cellpadding="0" cellspacing="0" width="100%" style="background:#0d0d0d;border:1px solid #1e1e1e;border-radius:12px;padding:4px 16px;margin:16px 0;">
+        ${infoRow("Address", short)}
+        ${infoRow("Network", network)}
+        ${infoRow("Label", label)}
+        ${infoRow("Expires in", "10 minutes")}
+        ${infoRow("Activation", "Active after 24-hour cooling period")}
+      </table>
+      ${p("If you did not initiate this request, please change your password immediately.")}
+    `),
+  });
+}
+
 // ── 11. Staking action OTP ──────────────────────────────────────────────────
 export function sendStakingOtpEmail(
   to: string,

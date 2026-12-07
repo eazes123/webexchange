@@ -907,6 +907,195 @@ export async function executeInternalTransfer(params: {
   return transfer.id as string;
 }
 
+// ── Withdrawal Whitelist (M11) ─────────────────────────────────────────────────
+
+export interface DbWhitelistEntry {
+  id: string;
+  userId: string;
+  network: "TRC20" | "BSC";
+  address: string;
+  label: string;
+  status: "pending_otp" | "pending_activation" | "active" | "removed";
+  otpVerifiedAt: string | null;
+  activatedAt: string | null;
+  removedAt: string | null;
+  createdAt: string;
+}
+
+function rowToWhitelist(r: any): DbWhitelistEntry {
+  return {
+    id: r.id, userId: r.user_id, network: r.network,
+    address: r.address, label: r.label, status: r.status,
+    otpVerifiedAt: r.otp_verified_at ?? null,
+    activatedAt: r.activated_at ?? null,
+    removedAt: r.removed_at ?? null,
+    createdAt: r.created_at,
+  };
+}
+
+export async function getWhitelistEntries(userId: string): Promise<DbWhitelistEntry[]> {
+  const { data } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .select("*")
+    .eq("user_id", userId)
+    .neq("status", "removed")
+    .order("created_at", { ascending: false });
+  return (data ?? []).map(rowToWhitelist);
+}
+
+export async function getWhitelistEntry(id: string, userId: string): Promise<DbWhitelistEntry | null> {
+  const { data } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .single();
+  return data ? rowToWhitelist(data) : null;
+}
+
+export async function getActiveWhitelistEntry(
+  userId: string,
+  network: string,
+  address: string,
+): Promise<DbWhitelistEntry | null> {
+  const { data } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("network", network)
+    .eq("address", address)
+    .eq("status", "active")
+    .single();
+  return data ? rowToWhitelist(data) : null;
+}
+
+export async function countActiveWhitelistEntries(userId: string, network: string): Promise<number> {
+  const { count } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("network", network)
+    .in("status", ["pending_otp", "pending_activation", "active"]);
+  return count ?? 0;
+}
+
+export async function createWhitelistEntry(params: {
+  userId: string;
+  network: "TRC20" | "BSC";
+  address: string;
+  label: string;
+  otpCode: string;
+  otpExpiresAt: string;
+}): Promise<DbWhitelistEntry> {
+  const { data, error } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .insert({
+      user_id: params.userId, network: params.network,
+      address: params.address, label: params.label,
+      status: "pending_otp",
+      otp_code: params.otpCode, otp_expires_at: params.otpExpiresAt,
+    })
+    .select().single();
+  if (error) {
+    if (error.code === "23505") throw new Error("ADDRESS_EXISTS");
+    throw new Error(error.message);
+  }
+  return rowToWhitelist(data);
+}
+
+export async function verifyWhitelistOtp(
+  id: string,
+  userId: string,
+  otpCode: string,
+): Promise<{ ok: boolean; entry?: DbWhitelistEntry; error?: string }> {
+  const { data } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .single();
+
+  if (!data) return { ok: false, error: "Entry not found" };
+  if (data.status !== "pending_otp") return { ok: false, error: "Entry is not awaiting OTP" };
+  if (!data.otp_code || !data.otp_expires_at) return { ok: false, error: "No OTP set" };
+  if (new Date(data.otp_expires_at) < new Date()) return { ok: false, error: "OTP expired" };
+  if (data.otp_code !== otpCode) return { ok: false, error: "Invalid OTP" };
+
+  const activatesAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const { data: updated, error } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .update({
+      status: "pending_activation",
+      otp_code: null,
+      otp_expires_at: null,
+      otp_verified_at: new Date().toISOString(),
+      activated_at: activatesAt,
+    })
+    .eq("id", id)
+    .select().single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, entry: rowToWhitelist(updated) };
+}
+
+export async function activatePendingWhitelistEntries(): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .update({ status: "active" })
+    .eq("status", "pending_activation")
+    .lt("activated_at", new Date().toISOString())
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
+}
+
+export async function removeWhitelistEntry(id: string, userId: string): Promise<boolean> {
+  const { error } = await supabaseAdmin
+    .from("withdrawal_whitelist")
+    .update({ status: "removed", removed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId);
+  return !error;
+}
+
+// ── Sweep Logs (M22) ───────────────────────────────────────────────────────────
+
+export async function checkSweepLog(
+  userId: string,
+  chain: string,
+  sweepDate: string,
+): Promise<{ alreadySwept: boolean; txHash?: string }> {
+  const { data } = await supabaseAdmin
+    .from("sweep_logs")
+    .select("tx_hash")
+    .eq("user_id", userId)
+    .eq("chain", chain)
+    .eq("sweep_date", sweepDate)
+    .eq("status", "completed")
+    .single();
+  if (!data) return { alreadySwept: false };
+  return { alreadySwept: true, txHash: data.tx_hash };
+}
+
+export async function recordSweepLog(params: {
+  userId: string;
+  chain: string;
+  sweepDate: string;
+  amount: number;
+  txHash: string;
+  gasTxHash?: string;
+}): Promise<void> {
+  await supabaseAdmin.from("sweep_logs").insert({
+    user_id: params.userId,
+    chain: params.chain,
+    sweep_date: params.sweepDate,
+    amount: params.amount,
+    tx_hash: params.txHash,
+    gas_tx_hash: params.gasTxHash ?? null,
+    status: "completed",
+  });
+}
+
 export async function getUserInternalTransfers(userId: string, limit = 50): Promise<DbInternalTransfer[]> {
   const { data } = await supabaseAdmin
     .from("internal_transfers")

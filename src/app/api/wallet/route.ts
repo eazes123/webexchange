@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser, getUserWallet, createWithdrawalRequest,
-  getUserWithdrawalRequests, getSetting,
+  getUserWithdrawalRequests, getSetting, getActiveWhitelistEntry,
 } from "@/lib/db";
 import { SESSION_COOKIE, ASSETS, WITHDRAWAL_FEES_CONFIG } from "@/lib/auth-utils";
 import { totpVerify } from "@/lib/totp";
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [wallets, withdrawals, withdrawalsEnabled, trc20Fee, bscFee, transferMin, transferMax] = await Promise.all([
+  const [wallets, withdrawals, withdrawalsEnabled, trc20Fee, bscFee, transferMin, transferMax, whitelistEnforced] = await Promise.all([
     getUserWallet(user.id),
     getUserWithdrawalRequests(user.id),
     getSetting("withdrawals_enabled").then(v => v !== "false"),
@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     getSetting("withdrawal_fee_bsc"),
     getSetting("transfer_min"),
     getSetting("transfer_max"),
+    getSetting("whitelist_enforcement").then(v => v !== "false"),
   ]);
 
   return NextResponse.json({
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     depositAddress: user.depositAddress,
     withdrawals,
     withdrawalsEnabled,
+    whitelistEnforced,
     withdrawalFees: {
       trc20: parseFloat(trc20Fee ?? "1"),
       bsc:   parseFloat(bscFee   ?? "1"),
@@ -110,6 +112,19 @@ export async function POST(request: NextRequest) {
 
     if (!address || address.trim().length < 10) {
       return NextResponse.json({ error: "Invalid destination address" }, { status: 400 });
+    }
+
+    // Whitelist enforcement: if enabled, destination must be an active whitelisted address
+    const whitelistEnforced = (await getSetting("whitelist_enforcement")) !== "false";
+    if (whitelistEnforced) {
+      const networkKey = wdNetwork === "BSC" ? "BSC" : "TRC20";
+      const whitelisted = await getActiveWhitelistEntry(user.id, networkKey, address.trim());
+      if (!whitelisted) {
+        return NextResponse.json(
+          { error: "Destination address is not in your active whitelist. Add and activate it first." },
+          { status: 403 },
+        );
+      }
     }
 
     const wallets = await getUserWallet(user.id);

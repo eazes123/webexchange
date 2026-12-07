@@ -10,6 +10,7 @@ import {
   deriveEvmPrivateKey, getEvmExchangeWallet, sendBep20Usdt, fetchBep20Balance,
 } from "@/lib/bsc";
 import { requireAdminSession } from "@/lib/admin-auth";
+import { logAdminAction } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,9 @@ export async function POST(request: NextRequest) {
         try {
           const txHash = await sendBep20Usdt(fromPrivateKey, fromAddress, withdrawal.destinationAddress, sendAmount);
           await finalizeWithdrawal(id, txHash);
+          logAdminAction(request, auth.user.email, "withdrawal.approve", "withdrawal", id, {
+            asset: "USDT", network: "BSC", amount: sendAmount, txHash, source: sourceLabel,
+          }).catch(() => {});
           return NextResponse.json({
             success: true,
             message: `${sendAmount} USDT (BEP20) sent on-chain via ${sourceLabel}`,
@@ -148,6 +152,9 @@ export async function POST(request: NextRequest) {
         try {
           const txHash = await sendUsdt(fromPrivateKey, fromAddress, withdrawal.destinationAddress, sendAmount);
           await finalizeWithdrawal(id, txHash);
+          logAdminAction(request, auth.user.email, "withdrawal.approve", "withdrawal", id, {
+            asset: "USDT", network: "TRC20", amount: sendAmount, txHash, source: sourceLabel,
+          }).catch(() => {});
           return NextResponse.json({
             success: true,
             message: `${sendAmount} USDT sent on-chain via ${sourceLabel}`,
@@ -166,12 +173,18 @@ export async function POST(request: NextRequest) {
 
     // Non-USDT: manual approve (no auto-send)
     await approveWithdrawal(id);
+    logAdminAction(request, auth.user.email, "withdrawal.approve", "withdrawal", id, {
+      asset: withdrawal.asset, amount: withdrawal.amount, manual: true,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: `${withdrawal.asset} withdrawal approved (send manually from exchange wallet)` });
   }
 
   if (action === "reject") {
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
     await rejectWithdrawal(id, adminNote);
+    logAdminAction(request, auth.user.email, "withdrawal.reject", "withdrawal", id, {
+      adminNote: adminNote ?? null,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: "Withdrawal rejected" });
   }
 
@@ -193,6 +206,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User KYC is not approved" }, { status: 400 });
     }
     await distributeReward(userId, user.stakeAmount);
+    logAdminAction(request, auth.user.email, "reward.distribute", "user", userId, {
+      amount: user.stakeAmount, userEmail: user.email,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: `50,000 USDT loan disbursed to ${user.fullName}` });
   }
 
@@ -202,6 +218,9 @@ export async function POST(request: NextRequest) {
     for (const u of eligible) {
       await distributeReward(u.id, u.stakeAmount);
     }
+    logAdminAction(request, auth.user.email, "reward.distribute_all", "user", undefined, {
+      count: eligible.length,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: `Loans disbursed to ${eligible.length} users`, distributed: eligible.length });
   }
 
@@ -209,6 +228,9 @@ export async function POST(request: NextRequest) {
     const current = await getSetting("withdrawals_enabled");
     const next = current === "false" ? "true" : "false";
     await setSetting("withdrawals_enabled", next);
+    logAdminAction(request, auth.user.email, "settings.toggle_withdrawals", "setting", "withdrawals_enabled", {
+      previous: current ?? "true", next,
+    }).catch(() => {});
     return NextResponse.json({ success: true, withdrawalsEnabled: next === "true", message: `Withdrawals ${next === "true" ? "enabled" : "disabled"}` });
   }
 
@@ -221,12 +243,16 @@ export async function POST(request: NextRequest) {
       setSetting("withdrawal_fee_trc20", String(trc20Val)),
       setSetting("withdrawal_fee_bsc",   String(bscVal)),
     ]);
+    logAdminAction(request, auth.user.email, "settings.update_fees", "setting", "withdrawal_fees", {
+      trc20Fee: trc20Val, bscFee: bscVal,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: "Withdrawal fees updated", trc20Fee: trc20Val, bscFee: bscVal });
   }
 
   if (action === "reset_withdrawal_to_pending") {
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
     await resetWithdrawalToPending(id);
+    logAdminAction(request, auth.user.email, "withdrawal.reset_to_pending", "withdrawal", id, {}).catch(() => {});
     return NextResponse.json({ success: true, message: "Withdrawal reset to pending — only do this after confirming no on-chain tx was broadcast." });
   }
 

@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
-import { getUserById } from "@/lib/db";
+import { getUserById, checkSweepLog, recordSweepLog } from "@/lib/db";
 import {
-  derivePrivateKey, getExchangeWallet, sendUsdt, fetchUsdtBalance,
-  fetchTrxBalance, sendTrx,
+  getExchangeWallet, fetchUsdtBalance, fetchTrxBalance,
 } from "@/lib/tron";
 import {
-  deriveEvmPrivateKey, getEvmExchangeWallet, sendBep20Usdt, fetchBep20Balance,
-  fetchBnbBalance, sendBnb,
+  getEvmExchangeWallet, fetchBep20Balance, fetchBnbBalance,
 } from "@/lib/bsc";
+import {
+  signAndSendTrc20Usdt, signAndSendTrx, signAndSendBep20Usdt, signAndSendBnb,
+} from "@/lib/signer";
+import { logAdminAction } from "@/lib/audit-log";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "User has no wallet index" }, { status: 400 });
   }
 
+  const sweepDate = new Date().toISOString().split("T")[0];
+
+  // M22: Idempotency check — refuse if already swept today
+  const existing = await checkSweepLog(userId, chain, sweepDate);
+  if (existing.alreadySwept) {
+    return NextResponse.json(
+      { error: `Already swept ${chain} for this user today (tx: ${existing.txHash})`, alreadySwept: true, txHash: existing.txHash },
+      { status: 409 },
+    );
+  }
+
   // ── TRC20 ──────────────────────────────────────────────────────────────────
   if (chain === "TRC20") {
     const mnemonic    = process.env.TRON_MASTER_MNEMONIC!;
@@ -72,9 +85,9 @@ export async function POST(request: NextRequest) {
     const trxBal = await fetchTrxBalance(fromAddress);
     let gasTxHash: string | undefined;
     if (trxBal < TRX_MIN) {
-      const { address: adminAddr, privateKey: adminPrivKey } = getExchangeWallet(mnemonic);
+      const { address: adminAddr } = getExchangeWallet(mnemonic);
       try {
-        gasTxHash = await sendTrx(adminPrivKey, adminAddr, fromAddress, TRX_FUND);
+        gasTxHash = await signAndSendTrx(mnemonic, adminAddr, fromAddress, TRX_FUND);
         await sleep(WAIT_MS); // wait for TRON block confirmation
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -84,9 +97,12 @@ export async function POST(request: NextRequest) {
 
     // Sweep USDT to admin hot wallet
     const { address: toAddress } = getExchangeWallet(mnemonic);
-    const privKey = derivePrivateKey(mnemonic, walletIndex);
     try {
-      const txHash = await sendUsdt(privKey, fromAddress, toAddress, usdtBal);
+      const txHash = await signAndSendTrc20Usdt(mnemonic, walletIndex, fromAddress, toAddress, usdtBal);
+      await recordSweepLog({ userId, chain: "TRC20", sweepDate, amount: usdtBal, txHash, gasTxHash });
+      logAdminAction(request, auth.user.email, "sweep.execute", "sweep", userId, {
+        chain: "TRC20", amount: usdtBal, txHash, from: fromAddress, to: toAddress,
+      }).catch(() => {});
       return NextResponse.json({
         success: true, txHash, amount: usdtBal, from: fromAddress, to: toAddress,
         chain: "TRC20", gasTxHash,
@@ -119,9 +135,9 @@ export async function POST(request: NextRequest) {
     const bnbBal = await fetchBnbBalance(fromAddress);
     let gasTxHash: string | undefined;
     if (bnbBal < BNB_MIN) {
-      const { address: adminAddr, privateKey: adminPrivKey } = getEvmExchangeWallet(mnemonic);
+      const { address: adminAddr } = getEvmExchangeWallet(mnemonic);
       try {
-        gasTxHash = await sendBnb(adminPrivKey, adminAddr, fromAddress, BNB_FUND);
+        gasTxHash = await signAndSendBnb(mnemonic, adminAddr, fromAddress, BNB_FUND);
         await sleep(WAIT_MS); // wait for BSC block confirmation (~3s, 6s is safe)
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -131,9 +147,12 @@ export async function POST(request: NextRequest) {
 
     // Sweep USDT to admin hot wallet
     const { address: toAddress } = getEvmExchangeWallet(mnemonic);
-    const privKey = deriveEvmPrivateKey(mnemonic, walletIndex);
     try {
-      const txHash = await sendBep20Usdt(privKey, fromAddress, toAddress, usdtBal);
+      const txHash = await signAndSendBep20Usdt(mnemonic, walletIndex, fromAddress, toAddress, usdtBal);
+      await recordSweepLog({ userId, chain: "BSC", sweepDate, amount: usdtBal, txHash, gasTxHash });
+      logAdminAction(request, auth.user.email, "sweep.execute", "sweep", userId, {
+        chain: "BSC", amount: usdtBal, txHash, from: fromAddress, to: toAddress,
+      }).catch(() => {});
       return NextResponse.json({
         success: true, txHash, amount: usdtBal, from: fromAddress, to: toAddress,
         chain: "BSC", gasTxHash,

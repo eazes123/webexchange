@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getUserById, updateUser, updateKycStatus } from "@/lib/db";
 import { requireAdminSession } from "@/lib/admin-auth";
+import { logAdminAction } from "@/lib/audit-log";
 import { sendKycApprovedEmail, sendKycRejectedEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -106,6 +107,9 @@ export async function POST(request: NextRequest) {
     // Best-effort update of kyc_submissions (may not exist)
     try { await updateKycStatus(userId, "approved"); } catch {}
     sendKycApprovedEmail(user.email, user.fullName).catch(e => console.error("[email:kyc-approved]", e?.message ?? e));
+    logAdminAction(request, auth.user.email, "kyc.approve", "kyc", userId, {
+      userEmail: user.email, userName: user.fullName,
+    }).catch(() => {});
     return NextResponse.json({
       success: true,
       message: `KYC approved for ${user.fullName}. Loan will be disbursed on Dec 31, 2026.`,
@@ -120,6 +124,9 @@ export async function POST(request: NextRequest) {
     }
     try { await updateKycStatus(userId, "rejected"); } catch {}
     sendKycRejectedEmail(user.email, user.fullName).catch(() => {});
+    logAdminAction(request, auth.user.email, "kyc.reject", "kyc", userId, {
+      userEmail: user.email, userName: user.fullName,
+    }).catch(() => {});
     return NextResponse.json({ success: true, message: `KYC rejected for ${user.fullName}.` });
   }
 
