@@ -79,10 +79,89 @@ function dailyEarning(amount: number, apy: number) {
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
+function PlanInfoPopup({ plan, onClose }: { plan: Plan; onClose: () => void }) {
+  const daily   = dailyEarning(1000, plan.apy);
+  const monthly = daily * 30;
+  const yearly  = 1000 * plan.apy;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.65)" }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="bg-ex-card border border-ex-border rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <Info className="w-5 h-5 text-ex-blue" />
+            <h2 className="font-black text-lg">Plan Details</h2>
+          </div>
+          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors text-xl leading-none">×</button>
+        </div>
+
+        <div className="space-y-4">
+          {/* Plan info */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Plan Info</div>
+            <ul className="space-y-1.5 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Name: <span className="font-semibold text-white ml-auto">{plan.name}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Type: <span className="font-semibold text-white ml-auto">{plan.type === "fixed" ? "Fixed (Locked)" : "Flexible"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> APY: <span className="font-black text-ex-yellow ml-auto">{(plan.apy * 100).toFixed(0)}%</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Minimum Stake: <span className="font-semibold text-white ml-auto">{plan.minStake} {plan.stakeCoin}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Earn Coin: <span className="font-semibold text-white ml-auto">{plan.earnCoin}</span></li>
+              {plan.lockDays
+                ? <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Lock Period: <span className="font-semibold text-white ml-auto">{Math.round(plan.lockDays / 365)} Year{plan.lockDays > 365 ? "s" : ""}</span></li>
+                : <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Lock Period: <span className="font-semibold text-ex-green ml-auto">None — Withdraw Anytime</span></li>}
+            </ul>
+          </div>
+
+          {/* Earning breakdown per 1000 */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Earning Breakdown <span className="normal-case font-normal">(per 1,000 {plan.stakeCoin})</span></div>
+            <ul className="space-y-1.5 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Daily: <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(daily)} {plan.earnCoin}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Monthly (est.): <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(monthly)} {plan.earnCoin}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-green mt-0.5">•</span> Yearly (est.): <span className="font-bold text-ex-green ml-auto">+{fmtUsdt(yearly)} {plan.earnCoin}</span></li>
+            </ul>
+          </div>
+
+          {/* How it works */}
+          <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">How It Works</div>
+            <ul className="space-y-2 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> Earnings are credited automatically every 24 hours at midnight UTC</li>
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Send to Wallet</strong>: Moves your earned {plan.earnCoin} to your available balance instantly</li>
+              <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Restake</strong>: Compounds your earnings back into the position for higher future rewards</li>
+              {plan.type === "fixed"
+                ? <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Fixed</strong> — principal is locked for the full lock period and cannot be withdrawn early</li>
+                : <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">Flexible</strong> — you can unstake anytime and your principal returns to your wallet</li>}
+            </ul>
+          </div>
+
+          {/* Referral */}
+          <div className="bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl p-4">
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">Referral Program</div>
+            <ul className="space-y-2 text-sm text-gray-300">
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> If you registered via a referral link, your referrer earns a commission on your staked amount</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> You can also earn by referring others — share your unique link from the <strong className="text-white">Referral</strong> page</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Commission rate is set by the platform and shown on your Referral page</li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> Commissions clear after a waiting period and can then be withdrawn to your wallet</li>
+            </ul>
+          </div>
+        </div>
+
+        <button onClick={onClose}
+          className="w-full mt-5 py-3 border border-ex-border text-gray-400 font-bold rounded-xl hover:bg-ex-card2 transition-colors">
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void }) {
   const daily = dailyEarning(1000, plan.apy);
+  const [showInfo, setShowInfo] = useState(false);
   return (
     <div className="bg-ex-card border border-ex-border rounded-2xl p-5 flex flex-col gap-4">
+      {showInfo && <PlanInfoPopup plan={plan} onClose={() => setShowInfo(false)} />}
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -92,6 +171,11 @@ function PlanCard({ plan, onStake }: { plan: Plan; onStake: (plan: Plan) => void
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               {plan.type === "fixed" ? "Fixed Deposit" : "Flexible Staking"}
             </span>
+            <button onClick={() => setShowInfo(true)}
+              className="ml-1 w-5 h-5 rounded-full bg-ex-blue/10 border border-ex-blue/25 flex items-center justify-center hover:bg-ex-blue/20 transition-colors"
+              title="Plan details">
+              <Info className="w-3 h-3 text-ex-blue" />
+            </button>
           </div>
           <h3 className="font-black text-lg text-white">{plan.name}</h3>
         </div>
