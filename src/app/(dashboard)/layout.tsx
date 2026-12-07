@@ -33,16 +33,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const NAV = [
     { href: "/dashboard",  label: t("nav_dashboard"),  icon: LayoutDashboard },
-    { href: "/earn",       label: "Simple Earn",       icon: Zap },
-    { href: "/referral",   label: "Referral",          icon: Users },
+    { href: "/earn",       label: t("nav_earn"),       icon: Zap },
+    { href: "/referral",   label: t("nav_referral"),   icon: Users },
     { href: "/kyc",        label: t("nav_kyc"),        icon: Shield },
     { href: "/wallet",     label: t("nav_wallet"),     icon: Wallet },
   ];
 
   const BOTTOM_NAV = [
     { href: "/dashboard", label: t("nav_home"),    icon: LayoutDashboard },
-    { href: "/earn",      label: "Simple Earn",    icon: Zap },
-    { href: "/referral",  label: "Referral",       icon: Users },
+    { href: "/earn",      label: t("nav_earn"),    icon: Zap },
+    { href: "/referral",  label: t("nav_referral"), icon: Users },
     { href: "/wallet",    label: t("nav_wallet"),  icon: Wallet },
   ];
   const [loading, setLoading] = useState(true);

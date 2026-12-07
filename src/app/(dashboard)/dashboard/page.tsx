@@ -74,7 +74,7 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-500">{t("kyc_rejected_banner_desc")}</p>
           </div>
           <Link href="/kyc" className="text-xs font-bold text-red-400 border border-red-500/30 rounded-lg px-3 py-1.5 hover:bg-red-500/10 transition-colors shrink-0">
-            Resubmit
+            {t("resubmit_btn")}
           </Link>
         </div>
       )}
@@ -92,15 +92,15 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2 mb-2">
               {kycDone && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-ex-green bg-ex-green/10 border border-ex-green/20 rounded-full px-2 py-0.5">
-                  <CheckCircle className="w-3 h-3" /> KYC Verified
+                  <CheckCircle className="w-3 h-3" /> {t("kyc_verified_badge")}
                 </span>
               )}
-              <span className="text-sm text-gray-400">Welcome back, <span className="font-semibold text-white">{demoUser.name}</span></span>
+              <span className="text-sm text-gray-400">{t("welcome_back")} <span className="font-semibold text-white">{demoUser.name}</span></span>
             </div>
             <div className="text-[2.4rem] font-black leading-none text-white">
               ${totalPortfolio.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
-            <div className="text-xs text-gray-500 mt-1">Total Portfolio Value</div>
+            <div className="text-xs text-gray-500 mt-1">{t("total_portfolio_value")}</div>
             {/* Per-coin balances as pills */}
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {["USDT","BTC","ETH","BNB","SOL","XRP"].map(sym => {
@@ -124,22 +124,22 @@ export default function DashboardPage() {
           <div className="flex gap-6 md:gap-8">
             <div className="text-center">
               <div className="text-xl font-black text-ex-green">{totalStaked.toFixed(2)}</div>
-              <div className="text-[11px] text-gray-500 mt-0.5">Staked (USDT)</div>
+              <div className="text-[11px] text-gray-500 mt-0.5">{t("staked_usdt_label")}</div>
             </div>
             <div className="w-px bg-ex-border" />
             <div className="text-center">
               <div className="text-xl font-black text-ex-blue">{usdtAvail.toFixed(2)}</div>
-              <div className="text-[11px] text-gray-500 mt-0.5">Available (USDT)</div>
+              <div className="text-[11px] text-gray-500 mt-0.5">{t("available_usdt_label")}</div>
             </div>
           </div>
 
           {/* Right: CTAs */}
           <div className="flex gap-2 md:flex-col lg:flex-row shrink-0">
             <Link href="/wallet" className="btn-outline px-4 py-2.5 text-sm flex items-center gap-2 justify-center">
-              <Wallet className="w-4 h-4" /> Deposit
+              <Wallet className="w-4 h-4" /> {t("deposit_btn")}
             </Link>
             <Link href="/earn" className="btn-primary px-4 py-2.5 text-sm flex items-center gap-2 justify-center">
-              <Zap className="w-4 h-4" /> Earn Now
+              <Zap className="w-4 h-4" /> {t("earn_now_btn")}
             </Link>
           </div>
         </div>
@@ -152,7 +152,7 @@ export default function DashboardPage() {
             icon: Wallet,
             color: "text-ex-blue",
             bg: "bg-ex-blue/10",
-            label: "Available",
+            label: t("stat_available"),
             value: `${usdtAvail.toFixed(2)}`,
             sub: "USDT",
           },
@@ -160,25 +160,25 @@ export default function DashboardPage() {
             icon: Sparkles,
             color: "text-ex-yellow",
             bg: "bg-ex-yellow/10",
-            label: "Total Earned",
+            label: t("stat_total_earned"),
             value: combinedTotalEarned > 0 ? `+${combinedTotalEarned.toFixed(4)}` : "—",
-            sub: combinedTotalEarned > 0 ? "Staking + Referral" : "Start staking",
+            sub: combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking"),
           },
           {
             icon: TrendingUp,
             color: "text-ex-green",
             bg: "bg-ex-green/10",
-            label: "Daily Earning",
+            label: t("stat_daily_earning"),
             value: dailyEarnings > 0 ? `+${dailyEarnings.toFixed(4)}` : "—",
-            sub: dailyEarnings > 0 ? "USDT / day" : "No active positions",
+            sub: dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions"),
           },
           {
             icon: Users,
             color: "text-purple-400",
             bg: "bg-purple-500/10",
-            label: "Referral Earned",
+            label: t("stat_referral_earned"),
             value: referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—",
-            sub: referralEarned > 0 ? "From referrals" : "No referral earnings",
+            sub: referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"),
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (
           <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
@@ -202,13 +202,13 @@ export default function DashboardPage() {
             <Shield className="w-5 h-5 text-ex-yellow" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-white">Verify Your Identity to Start Earning</p>
+            <p className="text-sm font-bold text-white">{t("verify_identity_title")}</p>
             <p className="text-xs text-gray-500 mt-0.5">
-              KYC takes under 5 minutes · Daily rewards credit automatically after verification
+              {t("verify_identity_desc")}
             </p>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 rounded-xl px-4 py-2 group-hover:bg-ex-yellow/15 transition-colors shrink-0">
-            Start KYC <ChevronRight className="w-3.5 h-3.5" />
+            {t("start_kyc_hero_btn")} <ChevronRight className="w-3.5 h-3.5" />
           </div>
         </Link>
       )}
@@ -223,7 +223,7 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-500 mt-0.5">{t("docs_review_desc")}</p>
           </div>
           <span className="text-xs font-bold text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 rounded-xl px-3 py-1.5 shrink-0">
-            Under Review
+            {t("kyc_under_review_badge")}
           </span>
         </div>
       )}
@@ -238,11 +238,11 @@ export default function DashboardPage() {
               <div className="w-8 h-8 rounded-xl bg-ex-green/10 flex items-center justify-center">
                 <Lock className="w-4 h-4 text-ex-green" />
               </div>
-              <h2 className="font-bold">Active Positions</h2>
+              <h2 className="font-bold">{t("active_positions_title")}</h2>
             </div>
             {activePositions.length > 0 && (
               <Link href="/earn" className="text-xs text-ex-yellow hover:underline flex items-center gap-0.5">
-                Manage <ChevronRight className="w-3 h-3" />
+                {t("manage_positions_link")} <ChevronRight className="w-3 h-3" />
               </Link>
             )}
           </div>
@@ -268,27 +268,27 @@ export default function DashboardPage() {
                           <span className="text-sm font-bold">{pos.plan?.name ?? "Position"}</span>
                         </div>
                         <span className="text-[11px] text-gray-500">
-                          {pos.plan?.type === "fixed" ? "Fixed Lock" : "Flexible"}
+                          {pos.plan?.type === "fixed" ? t("plan_type_fixed") : t("plan_type_flexible")}
                         </span>
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-black text-ex-yellow">{apy.toFixed(0)}%</div>
-                        <div className="text-[10px] text-gray-500">APY</div>
+                        <div className="text-[10px] text-gray-500">{t("position_apy_label")}</div>
                       </div>
                     </div>
                     <div className="flex items-center justify-between pt-3 border-t border-ex-border">
                       <div>
-                        <div className="text-[11px] text-gray-500 mb-0.5">Staked</div>
+                        <div className="text-[11px] text-gray-500 mb-0.5">{t("position_staked_label")}</div>
                         <div className="text-sm font-bold">{Number(pos.amount).toFixed(2)} USDT</div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[11px] text-gray-500 mb-0.5">Daily Earning</div>
+                        <div className="text-[11px] text-gray-500 mb-0.5">{t("position_daily_earning_label")}</div>
                         <div className="text-sm font-bold text-ex-green">
                           +{daily.toFixed(4)} USDT
                         </div>
                         {credited > 0.000001 && (
                           <div className="text-[10px] text-ex-green/70 mt-0.5">
-                            +{credited.toFixed(4)} added
+                            +{credited.toFixed(4)} {t("position_added_suffix")}
                           </div>
                         )}
                       </div>
@@ -298,7 +298,7 @@ export default function DashboardPage() {
               })}
               <Link href="/earn"
                 className="flex items-center justify-center gap-1.5 w-full py-2.5 text-sm font-semibold text-ex-yellow border border-ex-yellow/20 rounded-xl hover:bg-ex-yellow/5 transition-colors mt-2">
-                View All Positions <ArrowUpRight className="w-3.5 h-3.5" />
+                {t("view_all_positions_btn")} <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           ) : (
@@ -306,12 +306,12 @@ export default function DashboardPage() {
               <div className="w-14 h-14 rounded-2xl bg-ex-green/8 border border-ex-green/15 flex items-center justify-center mb-3">
                 <TrendingUp className="w-7 h-7 text-ex-green opacity-40" />
               </div>
-              <p className="text-sm font-semibold text-gray-300">No Active Positions</p>
+              <p className="text-sm font-semibold text-gray-300">{t("no_active_positions_title")}</p>
               <p className="text-xs text-gray-500 mt-1 max-w-[200px]">
-                Stake your USDT to start earning daily rewards automatically
+                {t("no_active_positions_desc")}
               </p>
               <Link href="/earn" className="mt-5 btn-primary px-6 py-2.5 text-sm">
-                Start Earning
+                {t("start_earning_btn")}
               </Link>
             </div>
           )}
@@ -324,10 +324,10 @@ export default function DashboardPage() {
               <div className="w-8 h-8 rounded-xl bg-ex-yellow/10 flex items-center justify-center">
                 <Sparkles className="w-4 h-4 text-ex-yellow" />
               </div>
-              <h2 className="font-bold">Earning Plans</h2>
+              <h2 className="font-bold">{t("earning_plans_title")}</h2>
             </div>
             <Link href="/earn" className="text-xs text-ex-yellow hover:underline flex items-center gap-0.5">
-              All Plans <ChevronRight className="w-3 h-3" />
+              {t("all_plans_link")} <ChevronRight className="w-3 h-3" />
             </Link>
           </div>
 
@@ -344,13 +344,13 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-2 mb-0.5">
                       {i === 0 && (
                         <span className="text-[10px] font-bold text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 px-1.5 py-0.5 rounded-full shrink-0">
-                          POPULAR
+                          {t("plan_popular_badge")}
                         </span>
                       )}
                       <span className="text-sm font-bold truncate">{plan.name}</span>
                     </div>
                     <div className="text-xs text-gray-500">
-                      Min {plan.minStake} USDT &middot; {plan.type === "fixed" ? "🔒 Fixed" : "⚡ Flexible"}
+                      {t("plan_min_stake", { amount: plan.minStake })} &middot; {plan.type === "fixed" ? t("plan_fixed_badge") : t("plan_flexible_badge")}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-3">
@@ -366,8 +366,8 @@ export default function DashboardPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-10 text-center flex-1">
               <Sparkles className="w-10 h-10 text-gray-600 mb-3" />
-              <p className="text-sm font-semibold text-gray-400">Plans Coming Soon</p>
-              <p className="text-xs text-gray-500 mt-1">New high-yield plans are being prepared</p>
+              <p className="text-sm font-semibold text-gray-400">{t("plans_coming_soon_title")}</p>
+              <p className="text-xs text-gray-500 mt-1">{t("plans_coming_soon_desc")}</p>
             </div>
           )}
         </div>
@@ -377,10 +377,10 @@ export default function DashboardPage() {
       <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
           {[
-            { icon: Shield,     color: "text-ex-blue",    bg: "bg-ex-blue/10",    label: "Bank-grade Security",   sub: "256-bit SSL encrypted"       },
-            { icon: Zap,        color: "text-ex-yellow",  bg: "bg-ex-yellow/10",  label: "Daily Payouts",         sub: "Earnings credited every 24h" },
-            { icon: Users,      color: "text-ex-green",   bg: "bg-ex-green/10",   label: "10,000+ Users",         sub: "Trusted globally"            },
-            { icon: Globe,      color: "text-purple-400", bg: "bg-purple-500/10", label: "24/7 Available",        sub: "Always earning for you"      },
+            { icon: Shield,     color: "text-ex-blue",    bg: "bg-ex-blue/10",    label: t("trust_security_label"),  sub: t("trust_security_sub")  },
+            { icon: Zap,        color: "text-ex-yellow",  bg: "bg-ex-yellow/10",  label: t("trust_payouts_label"),   sub: t("trust_payouts_sub")   },
+            { icon: Users,      color: "text-ex-green",   bg: "bg-ex-green/10",   label: t("trust_users_label"),     sub: t("trust_users_sub")     },
+            { icon: Globe,      color: "text-purple-400", bg: "bg-purple-500/10", label: t("trust_available_label"), sub: t("trust_available_sub") },
           ].map(({ icon: Icon, color, bg, label, sub }) => (
             <div key={label} className="flex items-center gap-3">
               <div className={`w-9 h-9 rounded-xl ${bg} flex items-center justify-center shrink-0`}>

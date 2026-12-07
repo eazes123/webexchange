@@ -502,7 +502,7 @@ export default function WalletPage() {
             <div>
               <div className="flex items-center gap-2 text-gray-600 text-[11px] mb-3 uppercase tracking-[0.15em] font-semibold">
                 <Wallet className="w-3 h-3" />
-                <span>Total Portfolio Value</span>
+                <span>{t("total_portfolio_value")}</span>
               </div>
               <div className="text-4xl sm:text-5xl font-black font-num tracking-tight leading-none text-white">
                 {hideBalance
@@ -510,23 +510,23 @@ export default function WalletPage() {
                   : `$${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </div>
               <div className="mt-2.5 text-xs text-gray-600">
-                {ASSETS.filter(a => (walletBalances[a]?.available ?? 0) > 0).length} active assets
+                {t("active_assets", { count: ASSETS.filter(a => (walletBalances[a]?.available ?? 0) > 0).length })}
               </div>
             </div>
             <button onClick={() => setHideBalance(!hideBalance)}
               className="flex items-center gap-1.5 text-gray-500 hover:text-gray-300 px-3 py-2 bg-ex-card2 hover:bg-ex-border border border-ex-border rounded-xl transition-all">
               {hideBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-              <span className="hidden sm:inline text-xs font-medium">{hideBalance ? "Show" : "Hide"}</span>
+              <span className="hidden sm:inline text-xs font-medium">{hideBalance ? t("show_balance") : t("hide_balance")}</span>
             </button>
           </div>
 
           {/* Quick action buttons */}
           <div className="grid grid-cols-4 gap-2">
             {[
-              { label: "Deposit",  icon: <ArrowDownLeft className="w-4 h-4" />, color: "text-ex-green  bg-ex-green/[0.12]  border-ex-green/20  hover:bg-ex-green/20",  action: () => setActiveTab("deposit") },
-              { label: "Withdraw", icon: <ArrowUpRight  className="w-4 h-4" />, color: "text-ex-red    bg-ex-red/[0.12]    border-ex-red/20    hover:bg-ex-red/20",    action: () => { setSelectedAsset("USDT"); setWithdrawAmount(""); setWithdrawAddress(""); setWithdrawNetwork("TRC20"); setShowWithdraw(true); } },
-              { label: "Transfer", icon: <Send          className="w-4 h-4" />, color: "text-ex-yellow bg-ex-yellow/[0.12] border-ex-yellow/20 hover:bg-ex-yellow/20", action: () => setActiveTab("transfer") },
-              { label: "History",  icon: <History       className="w-4 h-4" />, color: "text-ex-blue   bg-ex-blue/[0.12]   border-ex-blue/20   hover:bg-ex-blue/20",   action: () => setActiveTab("history") },
+              { label: t("deposit_tab"),  icon: <ArrowDownLeft className="w-4 h-4" />, color: "text-ex-green  bg-ex-green/[0.12]  border-ex-green/20  hover:bg-ex-green/20",  action: () => setActiveTab("deposit") },
+              { label: t("withdraw_tab"), icon: <ArrowUpRight  className="w-4 h-4" />, color: "text-ex-red    bg-ex-red/[0.12]    border-ex-red/20    hover:bg-ex-red/20",    action: () => { setSelectedAsset("USDT"); setWithdrawAmount(""); setWithdrawAddress(""); setWithdrawNetwork("TRC20"); setShowWithdraw(true); } },
+              { label: t("transfer_tab"), icon: <Send          className="w-4 h-4" />, color: "text-ex-yellow bg-ex-yellow/[0.12] border-ex-yellow/20 hover:bg-ex-yellow/20", action: () => setActiveTab("transfer") },
+              { label: t("history_tab"),  icon: <History       className="w-4 h-4" />, color: "text-ex-blue   bg-ex-blue/[0.12]   border-ex-blue/20   hover:bg-ex-blue/20",   action: () => setActiveTab("history") },
             ].map(btn => (
               <button key={btn.label} onClick={btn.action}
                 className={`flex flex-col items-center gap-2 py-4 rounded-xl border transition-all active:scale-95 ${btn.color}`}>
@@ -541,21 +541,21 @@ export default function WalletPage() {
       {/* ═══════════════ TAB NAVIGATION ═══════════════ */}
       <div className="flex bg-ex-card2 border border-ex-border rounded-xl p-1 mb-4 gap-1 overflow-x-auto scrollbar-hide">
         {([
-          { id: "overview", label: "Overview",  icon: <LayoutGrid    className="w-3.5 h-3.5" /> },
-          { id: "assets",   label: "Assets",    icon: <Layers        className="w-3.5 h-3.5" /> },
-          { id: "deposit",  label: "Deposit",   icon: <ArrowDownLeft className="w-3.5 h-3.5" /> },
-          { id: "transfer", label: "Transfer",  icon: <Send          className="w-3.5 h-3.5" /> },
-          { id: "history",  label: "History",   icon: <History       className="w-3.5 h-3.5" /> },
-        ] as const).map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id as ActiveTab)}
+          { id: "overview" as const, labelKey: "overview_tab", icon: <LayoutGrid    className="w-3.5 h-3.5" /> },
+          { id: "assets"   as const, labelKey: "assets_tab",   icon: <Layers        className="w-3.5 h-3.5" /> },
+          { id: "deposit"  as const, labelKey: "deposit_tab",  icon: <ArrowDownLeft className="w-3.5 h-3.5" /> },
+          { id: "transfer" as const, labelKey: "transfer_tab", icon: <Send          className="w-3.5 h-3.5" /> },
+          { id: "history"  as const, labelKey: "history_tab",  icon: <History       className="w-3.5 h-3.5" /> },
+        ]).map(tab => (
+          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-1.5 flex-1 justify-center px-3 py-2.5 text-xs font-bold whitespace-nowrap rounded-lg transition-all ${
               activeTab === tab.id
                 ? "bg-ex-card2 text-ex-yellow shadow-sm border border-ex-border"
                 : "text-gray-600 hover:text-gray-400"
             }`}>
             {tab.icon}
-            <span className="hidden sm:inline">{tab.label}</span>
-            <span className="sm:hidden">{tab.label.slice(0,3)}</span>
+            <span className="hidden sm:inline">{t(tab.labelKey)}</span>
+            <span className="sm:hidden">{t(tab.labelKey).slice(0,3)}</span>
           </button>
         ))}
       </div>
@@ -599,7 +599,7 @@ export default function WalletPage() {
                     <div className="h-full bg-ex-yellow/70 rounded-full transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
                   </div>
                   {locked > 0 && (
-                    <div className="mt-1.5 text-[10px] text-purple-400 font-semibold">{locked} locked</div>
+                    <div className="mt-1.5 text-[10px] text-purple-400 font-semibold">{t("locked_amount", { amount: locked })}</div>
                   )}
                 </div>
               );
@@ -609,27 +609,27 @@ export default function WalletPage() {
           {/* Earnings summary */}
           {(simpleEarnTotal > 0 || refBalance > 0) && (
             <div className="bg-ex-card border border-ex-border rounded-2xl p-4">
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Earnings Summary</div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">{t("earnings_summary")}</div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-ex-card2 border border-ex-border rounded-xl p-3">
                   <div className="flex items-center gap-2 mb-2">
                     <Zap className="w-3.5 h-3.5 text-ex-yellow" />
-                    <span className="text-xs text-gray-500 font-semibold">Simple Earn</span>
+                    <span className="text-xs text-gray-500 font-semibold">{t("simple_earn_label")}</span>
                   </div>
                   <div className="font-black text-ex-yellow">
                     {hideBalance ? "••••" : `${simpleEarnTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
                   </div>
-                  <div className="text-[10px] text-gray-600 mt-0.5">Pending earnings</div>
+                  <div className="text-[10px] text-gray-600 mt-0.5">{t("pending_earnings")}</div>
                 </div>
                 <div className="bg-ex-card2 border border-ex-border rounded-xl p-3">
                   <div className="flex items-center gap-2 mb-2">
                     <TrendingUp className="w-3.5 h-3.5 text-ex-green" />
-                    <span className="text-xs text-gray-500 font-semibold">Referral Wallet</span>
+                    <span className="text-xs text-gray-500 font-semibold">{t("referral_wallet")}</span>
                   </div>
                   <div className="font-black text-ex-green">
                     {hideBalance ? "••••" : `${refBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
                   </div>
-                  <div className="text-[10px] text-gray-600 mt-0.5">Available to transfer</div>
+                  <div className="text-[10px] text-gray-600 mt-0.5">{t("available_to_transfer")}</div>
                 </div>
               </div>
             </div>
@@ -872,8 +872,8 @@ export default function WalletPage() {
                       : "text-gray-500 hover:text-gray-300"
                   }`}>
                   {tab === "send"
-                    ? <><Send className="w-4 h-4" /> Send</>
-                    : <><QrCode className="w-4 h-4" /> My QR</>}
+                    ? <><Send className="w-4 h-4" /> {t("transfer_send_sub")}</>
+                    : <><QrCode className="w-4 h-4" /> {t("transfer_myqr_sub")}</>}
                 </button>
               ))}
             </div>
@@ -882,7 +882,7 @@ export default function WalletPage() {
               {/* Free badge */}
               <div className="flex items-center justify-center mb-5">
                 <span className="text-xs bg-ex-green/10 text-ex-green border border-ex-green/25 rounded-full px-3 py-1 font-bold">
-                  ✓ Internal transfers are always FREE
+                  ✓ {t("transfer_free_msg")}
                 </span>
               </div>
 
@@ -890,7 +890,7 @@ export default function WalletPage() {
                 <div className="space-y-5">
                   {/* Recipient UID */}
                   <div>
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Recipient UID</label>
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">{t("recipient_uid_label")}</label>
                     <div className="flex gap-2">
                       <input
                         className="ex-input font-mono flex-1 text-lg tracking-[0.2em] text-center"
@@ -907,7 +907,7 @@ export default function WalletPage() {
                       </button>
                       <button onClick={lookupUid} disabled={txLookupLoading || txUid.length !== 9}
                         className="px-5 py-2 bg-ex-yellow text-black rounded-xl text-sm font-black hover:bg-yellow-400 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
-                        {txLookupLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Find"}
+                        {txLookupLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : t("find_btn")}
                       </button>
                     </div>
                     {txLookupError && (
@@ -934,7 +934,7 @@ export default function WalletPage() {
 
                   {/* Asset selector */}
                   <div>
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Asset</label>
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">{t("asset_label")}</label>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                       {ASSETS.map(a => (
                         <button key={a} onClick={() => setTxAsset(a)}
@@ -952,14 +952,14 @@ export default function WalletPage() {
                   {/* Amount */}
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Amount</label>
+                      <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">{t("transfer_amount_label")}</label>
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="text-gray-600">Available:</span>
+                        <span className="text-gray-600">{t("th_available")}:</span>
                         <span className="font-bold text-white">
                           {(walletBalances[txAsset]?.available ?? 0).toLocaleString("en-US", { maximumFractionDigits: 6 })} {txAsset}
                         </span>
                         <button onClick={() => setTxAmount(String(walletBalances[txAsset]?.available ?? 0))}
-                          className="text-ex-yellow hover:underline font-black">MAX</button>
+                          className="text-ex-yellow hover:underline font-black">{t("max_btn")}</button>
                       </div>
                     </div>
                     <div className="relative">
@@ -969,15 +969,15 @@ export default function WalletPage() {
                       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-black text-gray-500">{txAsset}</span>
                     </div>
                     <div className="flex justify-between text-xs text-gray-500 px-0.5">
-                      <span>Min: <span className="font-num text-gray-400">{transferLimits.min.toLocaleString()} {txAsset}</span></span>
-                      <span>Max: <span className="font-num text-gray-400">{transferLimits.max.toLocaleString()} {txAsset}</span></span>
+                      <span>{t("transfer_min_label")} <span className="font-num text-gray-400">{transferLimits.min.toLocaleString()} {txAsset}</span></span>
+                      <span>{t("transfer_max_label")} <span className="font-num text-gray-400">{transferLimits.max.toLocaleString()} {txAsset}</span></span>
                     </div>
                   </div>
 
                   <button onClick={openTransferConfirm}
                     disabled={!txRecipient || !txAmount || parseFloat(txAmount) <= 0}
                     className="btn-primary w-full py-4 text-base font-black flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] transition-all">
-                    <Send className="w-5 h-5" /> Review Transfer <ChevronRight className="w-5 h-5" />
+                    <Send className="w-5 h-5" /> {t("review_transfer_btn")} <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
               )}
@@ -987,7 +987,7 @@ export default function WalletPage() {
                   {!scanning ? (
                     <>
                       <p className="text-sm text-gray-400 text-center">
-                        Share your QR code or UID so others can send you crypto instantly, for free.
+                        {t("share_uid_desc")}
                       </p>
                       {demoUser.uid ? (
                         <>
@@ -995,7 +995,7 @@ export default function WalletPage() {
                             <QRCodeSVG value={String(demoUser.uid)} size={180} bgColor="#ffffff" fgColor="#000000" level="M" />
                           </div>
                           <div className="text-center bg-ex-card2 border border-ex-border rounded-xl px-8 py-5 w-full">
-                            <div className="text-xs text-gray-500 uppercase tracking-widest mb-2">Your GROXchange UID</div>
+                            <div className="text-xs text-gray-500 uppercase tracking-widest mb-2">{t("your_uid_title")}</div>
                             <div className="text-3xl font-black font-mono tracking-[0.4em] text-white">{demoUser.uid}</div>
                           </div>
                           <button
@@ -1008,20 +1008,20 @@ export default function WalletPage() {
                                 ? "bg-ex-green/15 text-ex-green border-ex-green/30"
                                 : "bg-ex-card2 text-white border-ex-border hover:bg-ex-border"
                             }`}>
-                            {myUidCopied ? <><CheckCircle className="w-4 h-4" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy UID</>}
+                            {myUidCopied ? <><CheckCircle className="w-4 h-4" /> {t("copied_btn")}</> : <><Copy className="w-4 h-4" /> {t("copy_uid_btn")}</>}
                           </button>
                         </>
                       ) : (
-                        <div className="text-sm text-gray-500">UID not assigned yet. Please refresh the page.</div>
+                        <div className="text-sm text-gray-500">{t("uid_not_assigned")}</div>
                       )}
                       <button onClick={startScanner}
                         className="w-full flex items-center justify-center gap-2 py-3 bg-ex-card2 border border-ex-border rounded-xl text-sm font-bold hover:bg-ex-border transition-colors">
-                        <ScanLine className="w-4 h-4 text-ex-blue" /> Scan Someone's QR Code
+                        <ScanLine className="w-4 h-4 text-ex-blue" /> {t("scan_qr_code_btn")}
                       </button>
                     </>
                   ) : (
                     <div className="w-full flex flex-col items-center gap-4">
-                      <p className="text-sm text-gray-400">Point camera at a GROXchange QR code</p>
+                      <p className="text-sm text-gray-400">{t("point_camera_msg")}</p>
                       <div className="relative rounded-2xl overflow-hidden bg-black w-full max-w-xs aspect-square border-2 border-ex-yellow/40">
                         <video ref={videoRef} className="w-full h-full object-cover" muted playsInline autoPlay />
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -1082,16 +1082,16 @@ export default function WalletPage() {
                 <div className="w-16 h-16 rounded-full bg-ex-green/15 border border-ex-green/30 flex items-center justify-center mx-auto mb-4">
                   <CheckCircle className="w-9 h-9 text-ex-green" />
                 </div>
-                <h3 className="text-xl font-black mb-1">Transfer Complete!</h3>
+                <h3 className="text-xl font-black mb-1">{t("transfer_complete_title")}</h3>
                 <p className="text-gray-400 text-sm mb-6">
-                  <span className="font-bold text-white">{txAmount} {txAsset}</span> sent to <span className="font-bold text-white">{txRecipient?.name}</span>
+                  {t("transfer_sent_desc", { amount: txAmount, asset: txAsset, name: txRecipient?.name ?? "" })}
                 </p>
-                <button onClick={resetTransfer} className="btn-primary w-full py-3 font-black">Done</button>
+                <button onClick={resetTransfer} className="btn-primary w-full py-3 font-black">{t("done_btn")}</button>
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between p-5 border-b border-ex-border">
-                  <h3 className="text-lg font-black">Confirm Transfer</h3>
+                  <h3 className="text-lg font-black">{t("confirm_transfer_title")}</h3>
                   <button onClick={() => setTxShowConfirm(false)} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors">
                     <X className="w-5 h-5" />
                   </button>
@@ -1101,16 +1101,16 @@ export default function WalletPage() {
                   {/* Summary card */}
                   <div className="bg-ex-card2 border border-ex-border rounded-xl p-4 space-y-3">
                     <div className="flex justify-between items-center text-sm">
-                      <span className="text-gray-500">To</span>
+                      <span className="text-gray-500">{t("to_label")}</span>
                       <span className="font-bold">{txRecipient?.name} <span className="text-gray-600 text-xs font-normal">· {txRecipient?.uid}</span></span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-500">Amount</span>
+                      <span className="text-sm text-gray-500">{t("transfer_amount_label")}</span>
                       <span className="text-xl font-black text-ex-yellow font-num">{txAmount} {txAsset}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
                       <span className="text-gray-500">Fee</span>
-                      <span className="text-ex-green font-bold">FREE</span>
+                      <span className="text-ex-green font-bold">{t("free_label")}</span>
                     </div>
                   </div>
 
@@ -1124,13 +1124,13 @@ export default function WalletPage() {
                     }`}>
                       <Shield className="w-3.5 h-3.5 shrink-0" />
                       {demoUser.totpEnabled
-                        ? <span>Enter your <strong>Authenticator App</strong> 6-digit code</span>
-                        : <span>Verify via <strong>Email OTP</strong> — no authenticator app set up</span>}
+                        ? <span>{t("totp_code_badge")}</span>
+                        : <span>{t("email_otp_badge")}</span>}
                     </div>
 
                     {demoUser.totpEnabled ? (
                       <div className="mb-3 text-xs text-gray-500 flex items-center gap-1.5">
-                        <span>Open your authenticator app and enter the 6-digit code shown for GROXchange.</span>
+                        <span>{t("totp_detail")}</span>
                       </div>
                     ) : (
                       <div className="mb-3">
@@ -1138,17 +1138,17 @@ export default function WalletPage() {
                           <button onClick={requestOtp} disabled={txOtpSending}
                             className="w-full py-2.5 bg-ex-card2 border border-ex-border rounded-xl text-sm font-bold text-ex-blue hover:bg-ex-blue/10 hover:border-ex-blue/40 flex items-center justify-center gap-2 transition-all disabled:opacity-50">
                             {txOtpSending
-                              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending OTP...</>
-                              : <><Send className="w-3.5 h-3.5" /> Send OTP to my email</>}
+                              ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t("sending_otp")}</>
+                              : <><Send className="w-3.5 h-3.5" /> {t("send_otp_btn")}</>}
                           </button>
                         ) : (
                           <div className="flex items-center justify-between bg-ex-green/10 border border-ex-green/25 rounded-xl px-3 py-2.5">
                             <div className="text-xs text-ex-green flex items-center gap-1.5">
-                              <CheckCircle className="w-3.5 h-3.5" /> OTP sent — check your email
+                              <CheckCircle className="w-3.5 h-3.5" /> {t("otp_sent_msg")}
                             </div>
                             <button onClick={requestOtp} disabled={txOtpSending}
                               className="text-xs text-gray-500 hover:text-white underline">
-                              Resend
+                              {t("resend_btn")}
                             </button>
                           </div>
                         )}
@@ -1156,7 +1156,7 @@ export default function WalletPage() {
                     )}
 
                     <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">
-                      {demoUser.totpEnabled ? "Authenticator Code" : "Enter OTP"}
+                      {demoUser.totpEnabled ? t("authenticator_code_label") : t("enter_otp_label")}
                     </label>
                     <input
                       className="ex-input font-mono text-center text-2xl tracking-[0.5em] w-full font-black"
@@ -1176,8 +1176,8 @@ export default function WalletPage() {
                     disabled={txSubmitting || txOtp.length !== 6 || (!demoUser.totpEnabled && !txOtpSent)}
                     className="btn-primary w-full py-4 font-black flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
                     {txSubmitting
-                      ? <><Loader2 className="w-5 h-5 animate-spin" /> Sending...</>
-                      : <><Send className="w-5 h-5" /> Confirm Transfer</>}
+                      ? <><Loader2 className="w-5 h-5 animate-spin" /> {t("sending_transfer")}</>
+                      : <><Send className="w-5 h-5" /> {t("confirm_transfer_btn")}</>}
                   </button>
                 </div>
               </>

@@ -6,6 +6,7 @@ import {
   Clock, Shield, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 
 interface ReferredUser {
   id: string;
@@ -54,6 +55,7 @@ function fmtDate(iso: string) {
 }
 
 export default function ReferralPage() {
+  const t = useTranslations("referral");
   const [stats,          setStats]          = useState<RefStats | null>(null);
   const [referredUsers,  setReferredUsers]  = useState<ReferredUser[]>([]);
   const [withdrawals,    setWithdrawals]    = useState<Withdrawal[]>([]);
@@ -101,9 +103,9 @@ export default function ReferralPage() {
 
   const handleTransfer = async () => {
     const amount = parseFloat(transferAmt);
-    if (!amount || amount <= 0 || isNaN(amount)) { toast.error("Enter a valid amount"); return; }
+    if (!amount || amount <= 0 || isNaN(amount)) { toast.error(t("enter_valid_amount_error")); return; }
     if (!stats || amount > stats.availableBalance + 0.000001) {
-      toast.error(`Insufficient balance. Available: ${fmt(stats?.availableBalance ?? 0)} USDT`);
+      toast.error(t("insufficient_balance_error", { amount: fmt(stats?.availableBalance ?? 0) }));
       return;
     }
     setTransferLoading(true);
@@ -114,11 +116,11 @@ export default function ReferralPage() {
         body: JSON.stringify({ amount }),
       });
       const d = await res.json();
-      if (!res.ok) { toast.error(d.error ?? "Transfer failed"); return; }
-      toast.success(`${fmt(amount)} USDT transferred to your main wallet!`);
+      if (!res.ok) { toast.error(d.error ?? t("transfer_failed_toast")); return; }
+      toast.success(t("transfer_success_toast", { amount: fmt(amount) }));
       setTransferAmt("");
       await fetchAll();
-    } catch { toast.error("Network error"); }
+    } catch { toast.error(t("network_error_toast")); }
     finally { setTransferLoading(false); }
   };
 
@@ -140,12 +142,12 @@ export default function ReferralPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-black flex items-center gap-2">
-          <Users className="w-6 h-6 text-ex-yellow" /> Referral Program
+          <Users className="w-6 h-6 text-ex-yellow" /> {t("page_title")}
         </h1>
         <p className="text-gray-400 text-sm mt-1">
-          Invite friends — earn <span className="font-bold text-ex-yellow">
+          {t("subtitle_before")}<span className="font-bold text-ex-yellow">
             {commissionRate !== null ? `${commissionRate}%` : "…"}
-          </span> of their <strong className="text-white">daily staking rewards</strong> every day, automatically
+          </span>{t("subtitle_after")}
         </p>
       </div>
 
@@ -155,22 +157,22 @@ export default function ReferralPage() {
         <div className="absolute -top-10 -right-10 w-40 h-40 bg-ex-yellow/8 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-6">
           <div className="flex-1">
-            <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">Your Commission Rate</div>
+            <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">{t("commission_rate_label")}</div>
             <div className="text-5xl font-black text-ex-yellow">
               {commissionRate !== null ? `${commissionRate}%` : "—"}
             </div>
             <p className="text-sm text-gray-400 mt-2 max-w-sm">
-              Every day your referred friends earn staking rewards, you get <strong className="text-white">{commissionRate}%</strong> of their daily earnings — <span className="text-ex-green font-semibold">credited daily</span> to your referral balance.
+              {t("commission_desc_before")}<strong className="text-white">{commissionRate}%</strong>{t("commission_desc_mid")}<span className="text-ex-green font-semibold">{t("commission_desc_credited")}</span>{t("commission_desc_after")}
             </p>
           </div>
           <div className="flex gap-3 md:flex-col shrink-0">
             <div className="text-center bg-ex-card2 border border-ex-border rounded-xl px-5 py-3">
               <div className="text-2xl font-black text-ex-green">{referredUsers.length}</div>
-              <div className="text-xs text-gray-500">Total Referred</div>
+              <div className="text-xs text-gray-500">{t("total_referred_label")}</div>
             </div>
             <div className="text-center bg-ex-card2 border border-ex-border rounded-xl px-5 py-3">
               <div className="text-2xl font-black text-white">{stakedCount}</div>
-              <div className="text-xs text-gray-500">Staked</div>
+              <div className="text-xs text-gray-500">{t("staked_label")}</div>
             </div>
           </div>
         </div>
@@ -180,11 +182,11 @@ export default function ReferralPage() {
       <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Gift className="w-5 h-5 text-ex-yellow" />
-          <h2 className="font-bold">Your Referral Link</h2>
+          <h2 className="font-bold">{t("your_link_title")}</h2>
         </div>
         <div className="flex items-center gap-2 mb-3">
           <div className="flex-1 bg-ex-card2 border border-ex-border rounded-xl px-3 py-3 text-sm font-mono text-gray-300 truncate">
-            {refLink || "Loading…"}
+            {refLink || t("loading_link")}
           </div>
           <button onClick={copy}
             className="p-3 bg-ex-yellow/10 border border-ex-yellow/30 rounded-xl hover:bg-ex-yellow/20 transition-colors shrink-0">
@@ -192,7 +194,7 @@ export default function ReferralPage() {
           </button>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-500 bg-ex-card2 border border-ex-border rounded-xl px-3 py-2">
-          <span className="text-ex-yellow font-semibold">Code:</span>
+          <span className="text-ex-yellow font-semibold">{t("code_label")}</span>
           <span className="font-mono font-bold text-white">{stats?.refCode ?? "—"}</span>
         </div>
       </div>
@@ -201,9 +203,9 @@ export default function ReferralPage() {
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {[
-            { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: "Total Earned",    value: `${fmt(stats.totalEarned)} USDT`    },
-            { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: "Available Now",   value: `${fmt(availableBalance)} USDT`       },
-            { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: "Transferred Out", value: `${fmt(stats.totalWithdrawn)} USDT`   },
+            { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: t("total_earned_label"),    value: `${fmt(stats.totalEarned)} USDT`    },
+            { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: t("available_now_label"),   value: `${fmt(availableBalance)} USDT`       },
+            { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: t("transferred_out_label"), value: `${fmt(stats.totalWithdrawn)} USDT`   },
           ].map(({ icon: Icon, color, bg, label, value }) => (
             <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
               <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}>
@@ -221,15 +223,15 @@ export default function ReferralPage() {
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-1">
             <Wallet className="w-5 h-5 text-ex-green" />
-            <h2 className="font-bold">Transfer to Main Wallet</h2>
+            <h2 className="font-bold">{t("transfer_title")}</h2>
           </div>
           <p className="text-xs text-gray-500 mb-4">
-            Move your referral earnings to your main USDT wallet — then withdraw from there as usual.
+            {t("transfer_desc")}
           </p>
 
           <div className="flex items-center gap-2 bg-ex-green/5 border border-ex-green/15 rounded-xl px-4 py-2.5 mb-4">
             <Zap className="w-4 h-4 text-ex-green shrink-0" />
-            <span className="text-sm text-gray-300">Available to transfer: <strong className="text-ex-green">{fmt(availableBalance)} USDT</strong></span>
+            <span className="text-sm text-gray-300">{t("available_to_transfer")} <strong className="text-ex-green">{fmt(availableBalance)} USDT</strong></span>
           </div>
 
           {availableBalance > 0 ? (
@@ -239,13 +241,13 @@ export default function ReferralPage() {
                   type="number"
                   value={transferAmt}
                   onChange={e => setTransferAmt(e.target.value)}
-                  placeholder="Amount (USDT)"
+                  placeholder={t("amount_placeholder")}
                   className="w-full bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-white text-sm font-mono focus:outline-none focus:border-ex-green/50 pr-16"
                 />
                 <button
                   onClick={() => setTransferAmt(String(availableBalance.toFixed(6)))}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ex-yellow font-bold bg-ex-yellow/10 border border-ex-yellow/20 rounded-lg px-2 py-1 hover:bg-ex-yellow/15 transition-colors">
-                  MAX
+                  {t("max_btn")}
                 </button>
               </div>
               <button
@@ -253,12 +255,12 @@ export default function ReferralPage() {
                 disabled={transferLoading}
                 className="btn-primary px-5 py-3 text-sm font-black flex items-center gap-2 shrink-0 disabled:opacity-50">
                 {transferLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />}
-                Transfer
+                {t("transfer_btn")}
               </button>
             </div>
           ) : (
             <div className="text-center py-4 text-sm text-gray-500">
-              No referral earnings to transfer yet. Share your link to start earning.
+              {t("no_earnings_msg")}
             </div>
           )}
         </div>
@@ -268,13 +270,13 @@ export default function ReferralPage() {
       <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <Info className="w-5 h-5 text-ex-blue" />
-          <h2 className="font-bold">How It Works</h2>
+          <h2 className="font-bold">{t("how_it_works_title")}</h2>
         </div>
         <div className="grid md:grid-cols-3 gap-4 mb-4">
           {[
-            { step: "1", icon: Gift,   color: "text-ex-yellow", bg: "bg-ex-yellow/10", title: "Share Your Link",         desc: "Share your unique referral link with friends or on social media." },
-            { step: "2", icon: Shield, color: "text-ex-blue",   bg: "bg-ex-blue/10",   title: "They Verify & Stake",      desc: "Friend registers, completes KYC, and stakes USDT in any plan." },
-            { step: "3", icon: Zap,    color: "text-ex-green",  bg: "bg-ex-green/10",  title: `Earn ${commissionRate ?? "…"}% Daily`,    desc: `${commissionRate ?? "…"}% of their daily staking rewards is added to your referral balance every day.` },
+            { step: "1", icon: Gift,   color: "text-ex-yellow", bg: "bg-ex-yellow/10", title: t("step1_title"), desc: t("step1_desc") },
+            { step: "2", icon: Shield, color: "text-ex-blue",   bg: "bg-ex-blue/10",   title: t("step2_title"), desc: t("step2_desc") },
+            { step: "3", icon: Zap,    color: "text-ex-green",  bg: "bg-ex-green/10",  title: t("step3_title", { rate: commissionRate ?? "…" }), desc: t("step3_desc", { rate: commissionRate ?? "…" }) },
           ].map(({ step, icon: Icon, color, bg, title, desc }) => (
             <div key={step} className="bg-ex-card2 border border-ex-border rounded-xl p-4">
               <div className="flex items-center gap-3 mb-3">
@@ -282,7 +284,7 @@ export default function ReferralPage() {
                   <Icon className={`w-4 h-4 ${color}`} />
                 </div>
                 <div>
-                  <div className="text-[10px] text-gray-500 uppercase tracking-wide">Step {step}</div>
+                  <div className="text-[10px] text-gray-500 uppercase tracking-wide">{t("step_label", { step })}</div>
                   <div className="font-bold text-sm text-white">{title}</div>
                 </div>
               </div>
@@ -292,10 +294,10 @@ export default function ReferralPage() {
         </div>
         <div className="bg-ex-yellow/5 border border-ex-yellow/15 rounded-xl p-4">
           <ul className="space-y-2 text-sm text-gray-300">
-            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> Earnings are <strong className="text-white">credited daily</strong> — same time as your friend's staking reward</li>
-            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> You earn as long as your friend's staking position is <strong className="text-white">active</strong></li>
-            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> Transfer to your main wallet anytime — then withdraw from main wallet</li>
-            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> Current daily rate: <strong className="text-ex-yellow">{commissionRate ?? "…"}%</strong> of referred user's daily staking reward (set by admin)</li>
+            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> {t("bullet1")}</li>
+            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> {t("bullet2")}</li>
+            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> {t("bullet3")}</li>
+            <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5 shrink-0">•</span> {t("bullet4", { rate: commissionRate ?? "…" })}</li>
           </ul>
         </div>
       </div>
@@ -305,19 +307,19 @@ export default function ReferralPage() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-ex-green" />
-            <h2 className="font-bold">Referred Users</h2>
+            <h2 className="font-bold">{t("referred_users_title")}</h2>
           </div>
           <div className="flex gap-2 text-xs">
-            <span className="bg-ex-green/10 text-ex-green border border-ex-green/20 rounded-full px-2.5 py-1 font-semibold">{stakedCount} staking</span>
-            {pendingCount > 0 && <span className="bg-gray-500/10 text-gray-400 border border-gray-500/15 rounded-full px-2.5 py-1 font-semibold">{pendingCount} not yet staked</span>}
+            <span className="bg-ex-green/10 text-ex-green border border-ex-green/20 rounded-full px-2.5 py-1 font-semibold">{t("staking_badge", { count: stakedCount })}</span>
+            {pendingCount > 0 && <span className="bg-gray-500/10 text-gray-400 border border-gray-500/15 rounded-full px-2.5 py-1 font-semibold">{t("not_staked_badge", { count: pendingCount })}</span>}
           </div>
         </div>
 
         {referredUsers.length === 0 ? (
           <div className="text-center py-10">
             <Users className="w-12 h-12 mx-auto mb-3 text-gray-700" />
-            <p className="font-semibold text-gray-400">No referrals yet</p>
-            <p className="text-sm text-gray-500 mt-1">Share your link to start earning daily commissions</p>
+            <p className="font-semibold text-gray-400">{t("no_referrals_title")}</p>
+            <p className="text-sm text-gray-500 mt-1">{t("no_referrals_desc")}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -329,19 +331,19 @@ export default function ReferralPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-sm">{u.namePreview}</div>
                   <div className="text-xs text-gray-500">
-                    Joined {fmtDate(u.joinedAt)}
-                    {u.staked && u.stakedAt ? <> · Staked <strong className="text-white">{fmt(u.stakeAmount ?? 0)} USDT</strong> · earning since {fmtDate(u.stakedAt)}</> : " · Not yet staked"}
+                    {t("joined_label", { date: fmtDate(u.joinedAt) })}
+                    {u.staked && u.stakedAt ? <> · {t("staked_since", { amount: fmt(u.stakeAmount ?? 0), date: fmtDate(u.stakedAt) })}</> : ` · ${t("not_yet_staked")}`}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   {u.staked ? (
                     <div>
                       <span className="text-xs font-bold text-ex-green bg-ex-green/10 border border-ex-green/20 rounded-full px-2.5 py-1">
-                        {commissionRate ?? u.commissionRate}% daily earning
+                        {t("daily_earning_badge", { rate: commissionRate ?? u.commissionRate })}
                       </span>
                     </div>
                   ) : (
-                    <span className="text-xs text-gray-500 bg-gray-500/10 border border-gray-500/15 rounded-full px-2.5 py-1">Awaiting stake</span>
+                    <span className="text-xs text-gray-500 bg-gray-500/10 border border-gray-500/15 rounded-full px-2.5 py-1">{t("awaiting_stake")}</span>
                   )}
                 </div>
               </div>
@@ -354,14 +356,14 @@ export default function ReferralPage() {
       <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="w-5 h-5 text-ex-yellow" />
-          <h2 className="font-bold">Daily Earning History</h2>
+          <h2 className="font-bold">{t("daily_history_title")}</h2>
         </div>
 
         {earningHistory.length === 0 ? (
           <div className="text-center py-8">
             <TrendingUp className="w-10 h-10 mx-auto mb-3 text-gray-700" />
-            <p className="text-sm text-gray-500">No daily earnings yet.</p>
-            <p className="text-xs text-gray-600 mt-1">Earnings appear here each day your referred friends earn staking rewards.</p>
+            <p className="text-sm text-gray-500">{t("no_earnings_title")}</p>
+            <p className="text-xs text-gray-600 mt-1">{t("no_earnings_desc")}</p>
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -388,7 +390,7 @@ export default function ReferralPage() {
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <Clock className="w-5 h-5 text-gray-400" />
-            <h2 className="font-bold">Transfer History</h2>
+            <h2 className="font-bold">{t("transfer_history_title")}</h2>
           </div>
           <div className="space-y-2">
             {withdrawals.map(w => (
@@ -396,7 +398,7 @@ export default function ReferralPage() {
                 <div>
                   <div className="font-bold text-sm">{fmt(w.amount)} USDT</div>
                   <div className="text-xs text-gray-500">
-                    {w.network === "INTERNAL" ? "→ Main Wallet" : `${w.network} · ${w.address.slice(0, 10)}…`}
+                    {w.network === "INTERNAL" ? t("to_main_wallet") : `${w.network} · ${w.address.slice(0, 10)}…`}
                     {" · "}{fmtDate(w.requestedAt)}
                   </div>
                 </div>
@@ -405,7 +407,7 @@ export default function ReferralPage() {
                   w.status === "rejected"  ? "bg-ex-red/10 text-ex-red"    :
                   "bg-ex-yellow/10 text-ex-yellow"
                 }`}>
-                  {w.status === "completed" && w.network === "INTERNAL" ? "Transferred" : w.status}
+                  {w.status === "completed" && w.network === "INTERNAL" ? t("transferred_status") : w.status}
                 </span>
               </div>
             ))}

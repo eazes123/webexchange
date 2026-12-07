@@ -161,7 +161,7 @@ export default function SecurityPage() {
         {setupStep === "scan" && (
           <div className="space-y-5">
             <p className="text-sm text-gray-400">
-              <strong className="text-white">Step 1</strong> — {t("totp_step1")}
+              <strong className="text-white">{t("step_1")}</strong> — {t("totp_step1")}
             </p>
             <div className="flex justify-center">
               {totpUri && (
@@ -181,7 +181,7 @@ export default function SecurityPage() {
               </div>
             </div>
             <p className="text-sm text-gray-400">
-              <strong className="text-white">Step 2</strong> — {t("totp_step2")}
+              <strong className="text-white">{t("step_2")}</strong> — {t("totp_step2")}
             </p>
             <div className="flex gap-2">
               <input
