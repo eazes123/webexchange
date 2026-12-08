@@ -393,7 +393,24 @@ export async function updateWalletBalance(
     const { data: updated } = await q.select("available");
     if (!updated || updated.length === 0) throw new Error("INSUFFICIENT_BALANCE");
   } else {
-    await q;
+    // Pure credit: optimistic concurrency — pin current values in WHERE so a concurrent
+    // write (which changes available/locked) causes 0 rows updated and we retry with
+    // fresh values, preventing lost updates.
+    let cur = data;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      let oq: any = supabaseAdmin.from("wallet_balances").update(row).eq("user_id", userId).eq("symbol", symbol);
+      if (delta.available !== undefined) oq = oq.eq("available", Number(cur.available));
+      if (delta.locked    !== undefined) oq = oq.eq("locked",    Number(cur.locked));
+      const { data: res } = await oq.select("available");
+      if (res && res.length > 0) return;
+      // Concurrent write detected — re-read and recompute
+      const { data: fresh } = await supabaseAdmin.from("wallet_balances")
+        .select("available, locked").eq("user_id", userId).eq("symbol", symbol).single();
+      if (!fresh) return; // row vanished; nothing to update
+      cur = fresh;
+      if (delta.available !== undefined) row.available = Number(fresh.available) + delta.available;
+      if (delta.locked    !== undefined) row.locked    = Number(fresh.locked)    + delta.locked;
+    }
   }
 }
 
@@ -621,11 +638,15 @@ export async function getWithdrawalById(id: string): Promise<DbWithdrawalRequest
 }
 
 export async function approveWithdrawal(id: string): Promise<void> {
-  const { data } = await supabaseAdmin.from("withdrawal_requests").select("*").eq("id", id).single();
-  if (!data || data.status !== "pending") throw new Error("Not found or already processed");
-  await supabaseAdmin.from("withdrawal_requests").update({
-    status: "approved", processed_at: new Date().toISOString(),
-  }).eq("id", id);
+  // Atomic: include status=pending in WHERE so a concurrent approval gets 0 rows
+  // instead of double-decrementing locked balance.
+  const { data: rows } = await supabaseAdmin.from("withdrawal_requests")
+    .update({ status: "approved", processed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("*");
+  if (!rows || rows.length === 0) throw new Error("Not found or already processed");
+  const data = rows[0];
   await updateWalletBalance(data.user_id, data.asset, { locked: -Number(data.amount) });
   await supabaseAdmin.from("transactions")
     .update({ status: "completed" })

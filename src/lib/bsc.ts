@@ -2,6 +2,7 @@ import { mnemonicToSeedSync } from "bip39";
 import { HDKey } from "@scure/bip32";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
+import { supabaseAdmin } from "@/lib/supabase";
 
 const USDT_BEP20   = "0x55d398326f99059fF775485246999027B3197955";
 const BSCSCAN_BASE = "https://api.bscscan.com/api"; // kept for reference
@@ -74,8 +75,35 @@ function bscscanKey(): string {
   return process.env.BSCSCAN_API_KEY ?? "";
 }
 
+// scan_checkpoints(address TEXT, chain TEXT, last_block TEXT, updated_at TIMESTAMPTZ)
+// PK: (address, chain) — run this in Supabase SQL editor once:
+// CREATE TABLE IF NOT EXISTS scan_checkpoints (
+//   address TEXT NOT NULL, chain TEXT NOT NULL, last_block TEXT NOT NULL,
+//   updated_at TIMESTAMPTZ DEFAULT now(),
+//   PRIMARY KEY (address, chain)
+// );
+
+async function getLastBscBlock(address: string): Promise<bigint | null> {
+  try {
+    const { data } = await supabaseAdmin.from("scan_checkpoints")
+      .select("last_block").eq("address", address.toLowerCase()).eq("chain", "bsc").single();
+    return data?.last_block ? BigInt(data.last_block) : null;
+  } catch { return null; }
+}
+
+async function saveLastBscBlock(address: string, block: bigint): Promise<void> {
+  try {
+    await supabaseAdmin.from("scan_checkpoints").upsert(
+      { address: address.toLowerCase(), chain: "bsc", last_block: block.toString(), updated_at: new Date().toISOString() },
+      { onConflict: "address,chain" }
+    );
+  } catch {}
+}
+
 // Fetch BEP20 USDT deposits using direct BSC RPC eth_getLogs.
 // Uses publicnode.com which supports up to 10000-block range.
+// Persists last-scanned-block in scan_checkpoints so deposits beyond the
+// 4-hour window are never permanently missed.
 export async function fetchBep20Deposits(address: string): Promise<BscDeposit[]> {
   try {
     const paddedAddr = "0x" + address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
@@ -85,10 +113,13 @@ export async function fetchBep20Deposits(address: string): Promise<BscDeposit[]>
     if (latestRes.error) return [];
     const latestBlock = BigInt(latestRes.result);
 
-    // 5000 blocks ≈ 4 hours on BSC (3-second blocks)
+    // Resume from last-scanned-block if available, else fall back to 5000-block window
+    const lastBlock = await getLastBscBlock(address);
     const BLOCK_RANGE = 5000n;
-    const fromBlock = "0x" + (latestBlock - BLOCK_RANGE).toString(16);
-    const toBlock   = "0x" + latestBlock.toString(16);
+    const fromBlock = lastBlock
+      ? "0x" + (lastBlock + 1n).toString(16)
+      : "0x" + (latestBlock - BLOCK_RANGE).toString(16);
+    const toBlock = "0x" + latestBlock.toString(16);
 
     const logsRes = await rpcCallTo(BSC_LOGS_RPC, "eth_getLogs", [{
       fromBlock,
@@ -98,6 +129,9 @@ export async function fetchBep20Deposits(address: string): Promise<BscDeposit[]>
     }]);
 
     if (logsRes.error || !Array.isArray(logsRes.result)) return [];
+
+    // Persist the checkpoint so the next call starts from here
+    await saveLastBscBlock(address, latestBlock);
 
     return logsRes.result
       .map((log: any) => ({

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  findUserByEmail, createUser, createInitialWallets, countUsers, getMaxAddressIndex, generateUniqueUid,
+  findUserByEmail, createUser, createInitialWallets, countUsers, generateUniqueUid,
   recordReferralSignup, ensureUserMarketer,
 } from "@/lib/db";
 import { hashPassword, ASSETS } from "@/lib/auth-utils";
@@ -55,9 +55,12 @@ export async function POST(request: NextRequest) {
   }
 
   const count = await countUsers();
-  const queuePosition  = count + 1;
-  const maxIdx         = await getMaxAddressIndex();
-  const addressIndex   = maxIdx + 1;
+  const queuePosition = count + 1;
+  // Use a cryptographically random 31-bit index to eliminate the sequential-registration
+  // race (two concurrent requests reading the same maxIdx would derive the same address).
+  const _randBuf = new Uint32Array(1);
+  crypto.getRandomValues(_randBuf);
+  const addressIndex = _randBuf[0] >>> 1; // 31-bit positive int — safe for BIP32 unhardened path
 
   const tronMnemonic = process.env.TRON_MASTER_MNEMONIC!;
   const bscMnemonic  = process.env.BSC_MASTER_MNEMONIC ?? tronMnemonic;
