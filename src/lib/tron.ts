@@ -8,6 +8,12 @@ const USDT_TRC20 = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 const TRONGRID   = "https://api.trongrid.io";
 const BASE58_ALPHA = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
+function tronHeaders(extra?: Record<string, string>): Record<string, string> {
+  const h: Record<string, string> = { ...extra };
+  if (process.env.TRONGRID_API_KEY) h["TRON-PRO-API-KEY"] = process.env.TRONGRID_API_KEY;
+  return h;
+}
+
 function base58Encode(buf: Buffer): string {
   let n = BigInt("0x" + buf.toString("hex"));
   let s = "";
@@ -87,7 +93,7 @@ export interface TronDeposit {
 export async function fetchUsdtBalance(address: string): Promise<number> {
   try {
     const url = `${TRONGRID}/v1/accounts/${address}`;
-    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res = await fetch(url, { headers: tronHeaders({ Accept: "application/json" }), cache: "no-store" });
     if (!res.ok) return 0;
     const { data = [] } = (await res.json()) as { data?: any[] };
     if (!data[0]?.trc20) return 0;
@@ -105,7 +111,7 @@ export async function fetchUsdtBalance(address: string): Promise<number> {
 export async function fetchUsdtDeposits(address: string): Promise<TronDeposit[]> {
   try {
     const url = `${TRONGRID}/v1/accounts/${address}/transactions/trc20?only_to=true&limit=50&contract_address=${USDT_TRC20}`;
-    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res = await fetch(url, { headers: tronHeaders({ Accept: "application/json" }), cache: "no-store" });
     if (!res.ok) return [];
     const { data = [] } = (await res.json()) as { data?: any[] };
     return data
@@ -124,7 +130,7 @@ export async function fetchUsdtDeposits(address: string): Promise<TronDeposit[]>
 export async function fetchPendingUsdtDeposits(address: string): Promise<TronDeposit[]> {
   try {
     const url = `${TRONGRID}/v1/accounts/${address}/transactions/trc20?only_to=true&limit=10&only_unconfirmed=true&contract_address=${USDT_TRC20}`;
-    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res = await fetch(url, { headers: tronHeaders({ Accept: "application/json" }), cache: "no-store" });
     if (!res.ok) return [];
     const { data = [] } = (await res.json()) as { data?: any[] };
     return data
@@ -143,7 +149,7 @@ export async function fetchPendingUsdtDeposits(address: string): Promise<TronDep
 export async function fetchTrxBalance(address: string): Promise<number> {
   try {
     const url = `${TRONGRID}/v1/accounts/${address}`;
-    const res = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store" });
+    const res = await fetch(url, { headers: tronHeaders({ Accept: "application/json" }), cache: "no-store" });
     if (!res.ok) return 0;
     const { data = [] } = (await res.json()) as { data?: any[] };
     return ((data[0]?.balance ?? 0) as number) / 1_000_000; // sun → TRX
@@ -165,7 +171,7 @@ export async function sendTrx(
 
   const buildRes = await fetch(`${TRONGRID}/wallet/createtransaction`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: tronHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ owner_address: fromHex, to_address: toHex, amount: amountSun, visible: false }),
   });
   if (!buildRes.ok) throw new Error(`TronGrid createtransaction HTTP ${buildRes.status}`);
@@ -183,7 +189,7 @@ export async function sendTrx(
 
   const broadcastRes = await fetch(`${TRONGRID}/wallet/broadcasttransaction`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: tronHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ ...rawTx, signature: [sigHex] }),
   });
   if (!broadcastRes.ok) throw new Error(`TronGrid broadcast HTTP ${broadcastRes.status}`);
@@ -212,7 +218,7 @@ export async function sendUsdt(
   // Step 1: Build the raw transaction
   const triggerRes = await fetch(`${TRONGRID}/wallet/triggersmartcontract`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: tronHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       owner_address:    fromHex,
       contract_address: usdtHex,
@@ -249,7 +255,7 @@ export async function sendUsdt(
   // Step 3: Broadcast signed transaction
   const broadcastRes = await fetch(`${TRONGRID}/wallet/broadcasttransaction`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: tronHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ ...rawTx, signature: [sigHex] }),
   });
 

@@ -605,7 +605,7 @@ export default function TradePage() {
   const router  = useRouter();
   const pairParam = (params?.pair as string) || "BTC-USDT";
   const [base, quote] = pairParam.split("-").map(s => s.replace(" PERP",""));
-  const { coins, updatePrices } = useStore();
+  const { coins } = useStore();
 
   const coin = coins.find(c => c.symbol === base) || coins[0];
 
@@ -622,10 +622,6 @@ export default function TradePage() {
     return () => clearInterval(id);
   }, [fetchLivePrices]);
 
-  useEffect(() => {
-    const id = setInterval(() => updatePrices(), 3000);
-    return () => clearInterval(id);
-  }, [updatePrices]);
 
   const filteredPairs = [...PAIRS, ...FUTURES_PAIRS].filter(p =>
     p.toLowerCase().includes(pairSearch.toLowerCase())

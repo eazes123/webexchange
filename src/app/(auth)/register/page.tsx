@@ -159,8 +159,9 @@ export default function RegisterPage() {
             <form onSubmit={handleOtp} className="space-y-4">
               <input
                 className="ex-input text-center text-2xl font-num tracking-[0.4em] font-bold"
-                type="text" maxLength={6} placeholder="● ● ● ● ● ●"
-                value={otp} onChange={e => setOtp(e.target.value)} autoFocus required
+                type="text" inputMode="numeric" maxLength={6} placeholder="● ● ● ● ● ●"
+                autoComplete="one-time-code"
+                value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} autoFocus required
               />
               <div className="text-xs text-gray-600 text-center">
                 {t("2fa_check_email")}

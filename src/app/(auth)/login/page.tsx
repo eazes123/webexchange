@@ -153,7 +153,8 @@ export default function LoginPage() {
             <form onSubmit={handleEmailOtp} className="space-y-4">
               <input
                 className="ex-input text-center text-2xl font-num tracking-[0.4em] font-bold"
-                type="text" maxLength={6} placeholder="● ● ● ● ● ●"
+                type="text" inputMode="numeric" maxLength={6} placeholder="● ● ● ● ● ●"
+                autoComplete="one-time-code"
                 value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} autoFocus required
               />
               <button type="submit" className="btn-primary w-full py-3" disabled={loading}>
@@ -197,7 +198,8 @@ export default function LoginPage() {
             <form onSubmit={handleTotp} className="space-y-4">
               <input
                 className="ex-input text-center text-2xl font-num tracking-[0.4em] font-bold"
-                type="text" maxLength={6} placeholder="● ● ● ● ● ●"
+                type="text" inputMode="numeric" maxLength={6} placeholder="● ● ● ● ● ●"
+                autoComplete="one-time-code"
                 value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} autoFocus required
               />
               <button type="submit" className="btn-primary w-full py-3" disabled={loading}>

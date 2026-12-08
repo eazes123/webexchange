@@ -167,6 +167,25 @@ export async function getSessionUser(token: string | undefined): Promise<DbUser 
 }
 
 const MAX_SESSIONS_PER_USER = 10;
+const SESSION_TTL_MS  = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_HALF_MS = SESSION_TTL_MS / 2;        // refresh when < 3.5 days remain
+
+/** Extend session expiry to now+7d when less than half TTL remains. Returns new expiry or null. */
+export async function extendSessionIfNeeded(token: string): Promise<Date | null> {
+  const { data } = await supabaseAdmin.from("sessions")
+    .select("expires_at")
+    .eq("token", token)
+    .gt("expires_at", new Date().toISOString())
+    .single();
+  if (!data?.expires_at) return null;
+  const remaining = new Date(data.expires_at).getTime() - Date.now();
+  if (remaining > SESSION_HALF_MS) return null;
+  const newExpiry = new Date(Date.now() + SESSION_TTL_MS);
+  await supabaseAdmin.from("sessions")
+    .update({ expires_at: newExpiry.toISOString() })
+    .eq("token", token);
+  return newExpiry;
+}
 
 export async function createSession(userId: string, token: string): Promise<void> {
   await supabaseAdmin.from("sessions").insert({
@@ -1582,27 +1601,30 @@ export async function createStakingPosition(params: {
     ? new Date(stakedAt.getTime() + params.lockDays * 86_400_000)
     : null;
 
-  // --- Race-safe guarded wallet deduction (same pattern as executeInternalTransfer) ---
-  const { data: walletRow } = await supabaseAdmin.from("wallet_balances")
-    .select("available, locked")
-    .eq("user_id", params.userId)
-    .eq("symbol", stakeCoin)
-    .single();
-  if (!walletRow || Number(walletRow.available) < params.amount) {
-    throw new Error("INSUFFICIENT_BALANCE");
+  // --- Race-safe guarded wallet deduction with CAS on locked for concurrent multi-position ---
+  let deductOk = false;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data: walletRow } = await supabaseAdmin.from("wallet_balances")
+      .select("available, locked")
+      .eq("user_id", params.userId)
+      .eq("symbol", stakeCoin)
+      .single();
+    if (!walletRow || Number(walletRow.available) < params.amount) {
+      throw new Error("INSUFFICIENT_BALANCE");
+    }
+    const { data: res } = await supabaseAdmin.from("wallet_balances")
+      .update({
+        available: Number(walletRow.available) - params.amount,
+        locked:    Number(walletRow.locked ?? 0) + params.amount,
+      })
+      .eq("user_id", params.userId)
+      .eq("symbol", stakeCoin)
+      .gte("available", params.amount)
+      .eq("locked", Number(walletRow.locked ?? 0)) // CAS: retry if concurrent position modified locked
+      .select("available");
+    if (res && res.length > 0) { deductOk = true; break; }
   }
-  const { data: updatedWallet, error: deductErr } = await supabaseAdmin.from("wallet_balances")
-    .update({
-      available: Number(walletRow.available) - params.amount,
-      locked:    Number(walletRow.locked ?? 0)  + params.amount,
-    })
-    .eq("user_id", params.userId)
-    .eq("symbol", stakeCoin)
-    .gte("available", params.amount)
-    .select("available");
-  if (deductErr || !updatedWallet || updatedWallet.length === 0) {
-    throw new Error("INSUFFICIENT_BALANCE");
-  }
+  if (!deductOk) throw new Error("INSUFFICIENT_BALANCE");
 
   const { data, error } = await supabaseAdmin.from("staking_positions").insert({
     user_id: params.userId, plan_id: params.planId, amount: params.amount,
@@ -1769,11 +1791,15 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
       const earning = parseFloat((Number(pos.amount) * dailyRate).toFixed(6));
       if (earning <= 0) continue;
 
-      await supabaseAdmin.from("staking_positions").update({
+      const { data: updated } = await supabaseAdmin.from("staking_positions").update({
         pending_earnings: Number(pos.pending_earnings ?? 0) + earning,
         total_earned: Number(pos.total_earned ?? 0) + earning,
         last_credited_at: today,
-      }).eq("id", pos.id);
+      }).eq("id", pos.id)
+        .lt("last_credited_at", today) // idempotency guard: skip if already credited today
+        .select("id");
+
+      if (!updated || updated.length === 0) continue; // concurrent cron already credited this row
 
       const earnCoin = plan.earn_coin ?? "USDT";
       await createTransaction({

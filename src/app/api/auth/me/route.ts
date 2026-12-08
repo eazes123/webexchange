@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, getUserWallet, getUserTransactions, getUserWithdrawalRequests } from "@/lib/db";
+import { getSessionUser, getUserWallet, getUserTransactions, getUserWithdrawalRequests, extendSessionIfNeeded } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
 export async function GET(request: NextRequest) {
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
   const [wallets, transactions, withdrawals] = await Promise.all([
     getUserWallet(user.id),
-    getUserTransactions(user.id),
+    getUserTransactions(user.id, 50),
     getUserWithdrawalRequests(user.id),
   ]);
 
@@ -24,7 +24,9 @@ export async function GET(request: NextRequest) {
     user = { ...user, uid: newUid };
   }
 
-  return NextResponse.json({
+  const newExpiry = token ? await extendSessionIfNeeded(token) : null;
+
+  const response = NextResponse.json({
     user: {
       id: user.id, uid: user.uid, fullName: user.fullName, email: user.email,
       phone: user.phone, country: user.country,
@@ -45,4 +47,16 @@ export async function GET(request: NextRequest) {
     transactions,
     withdrawals,
   });
+
+  if (newExpiry && token) {
+    response.cookies.set(SESSION_COOKIE, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60,
+      path: "/",
+    });
+  }
+
+  return response;
 }

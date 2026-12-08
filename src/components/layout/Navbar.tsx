@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   TrendingUp, Menu, X, ChevronDown,
   LogOut, LayoutDashboard, FileText, Zap, UserCircle, Shield
@@ -18,6 +18,8 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen]   = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [scrolled, setScrolled]       = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const drawerRef   = useRef<HTMLDivElement>(null);
   const { isLoggedIn, demoUser, logout, hydrate } = useStore();
 
   useEffect(() => { hydrate(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -28,10 +30,46 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // F3: close user dropdown on click outside
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [userMenuOpen]);
+
+  // F4: focus trap + Escape for mobile drawer
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const drawer = drawerRef.current;
+    if (!drawer) return;
+    const focusable = Array.from(drawer.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    ));
+    const first = focusable[0];
+    const last  = focusable[focusable.length - 1];
+    first?.focus();
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setMobileOpen(false); return; }
+      if (e.key !== "Tab") return;
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first?.focus(); }
+      }
+    };
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
+  }, [mobileOpen]);
+
   const NAV_LINKS: { href: string; label: string; badge?: string; badgeRed?: boolean }[] = [
     { href: "/markets",        label: t("markets") },
     { href: "/trade/BTC-USDT", label: t("trade") },
-    { href: "/earn",           label: "Simple Earn" },
+    { href: "/earn",           label: t("earn") },
   ];
 
   return (
@@ -101,7 +139,7 @@ export default function Navbar() {
           <ThemeToggle />
           <LanguageSwitcher />
           {isLoggedIn ? (
-            <div className="relative">
+            <div className="relative" ref={userMenuRef}>
               <button
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 aria-label="Account menu"
@@ -224,6 +262,7 @@ export default function Navbar() {
       {/* Drawer panel */}
       <div
         id="mobile-nav-drawer"
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Navigation menu"

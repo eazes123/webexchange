@@ -300,9 +300,14 @@ export default function WalletPage() {
 
   useEffect(() => {
     if (!depositAddress) return;
-    runDepositCheck(true);
-    intervalRef.current = setInterval(() => runDepositCheck(true), POLL_INTERVAL_MS);
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+    if (!document.hidden) runDepositCheck(true);
+    intervalRef.current = setInterval(() => { if (!document.hidden) runDepositCheck(true); }, POLL_INTERVAL_MS);
+    const onVisibility = () => { if (!document.hidden) runDepositCheck(true); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [depositAddress, runDepositCheck]);
 
   const fetchIncomingBsc = useCallback(async () => {
@@ -336,9 +341,14 @@ export default function WalletPage() {
 
   useEffect(() => {
     if (!bscDepositAddress) return;
-    runDepositCheckBsc(true);
-    intervalRefBsc.current = setInterval(() => runDepositCheckBsc(true), POLL_INTERVAL_MS);
-    return () => { if (intervalRefBsc.current) clearInterval(intervalRefBsc.current); };
+    if (!document.hidden) runDepositCheckBsc(true);
+    intervalRefBsc.current = setInterval(() => { if (!document.hidden) runDepositCheckBsc(true); }, POLL_INTERVAL_MS);
+    const onVisibilityBsc = () => { if (!document.hidden) runDepositCheckBsc(true); };
+    document.addEventListener("visibilitychange", onVisibilityBsc);
+    return () => {
+      if (intervalRefBsc.current) clearInterval(intervalRefBsc.current);
+      document.removeEventListener("visibilitychange", onVisibilityBsc);
+    };
   }, [bscDepositAddress, runDepositCheckBsc]);
 
   // Resend countdown for withdraw OTP
@@ -1200,6 +1210,7 @@ export default function WalletPage() {
                     <input
                       className="ex-input font-mono text-center text-2xl tracking-[0.5em] w-full font-black"
                       type="text" inputMode="numeric" maxLength={6} placeholder="· · · · · ·"
+                      autoComplete="one-time-code"
                       value={txOtp}
                       onChange={e => setTxOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       autoFocus
@@ -1400,7 +1411,7 @@ export default function WalletPage() {
                   <p className="text-sm text-gray-400">Enter the 6-digit code sent to your email to verify <strong className="text-white">{wlOtpEntry.label}</strong>.</p>
                   <div className="bg-ex-card2 border border-ex-border rounded-xl p-3 text-xs font-mono text-gray-500 truncate">{wlOtpEntry.address}</div>
                   <input type="text" inputMode="numeric" maxLength={6}
-                    placeholder="000000"
+                    placeholder="000000" autoComplete="one-time-code"
                     value={wlOtp}
                     onChange={e => setWlOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     className="ex-input w-full text-center font-mono text-2xl tracking-[0.5em]" />
@@ -1587,6 +1598,7 @@ export default function WalletPage() {
                   <input
                     type="text" inputMode="numeric" maxLength={6}
                     placeholder={demoUser.totpEnabled ? "Authenticator Code" : "Enter OTP"}
+                    autoComplete="one-time-code"
                     value={wdOtp}
                     onChange={e => setWdOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     className="ex-input w-full text-center font-mono text-xl tracking-[0.4em]"

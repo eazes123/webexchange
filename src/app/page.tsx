@@ -74,14 +74,13 @@ const FAQS = [
 export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [marketTab, setMarketTab] = useState<"hot" | "gainers" | "losers">("hot");
-  const { coins, updatePrices, fetchLivePrices } = useStore();
+  const { coins, fetchLivePrices } = useStore();
 
   useEffect(() => {
     fetchLivePrices();
-    const bigPoll  = setInterval(fetchLivePrices, 30_000);
-    const miniTick = setInterval(updatePrices, 3_000);
-    return () => { clearInterval(bigPoll); clearInterval(miniTick); };
-  }, [fetchLivePrices, updatePrices]);
+    const bigPoll = setInterval(fetchLivePrices, 30_000);
+    return () => { clearInterval(bigPoll); };
+  }, [fetchLivePrices]);
 
   const displayCoins = [...coins].slice(0, 10);
 

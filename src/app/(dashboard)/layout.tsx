@@ -29,7 +29,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const t        = useTranslations("layout");
   const pathname = usePathname();
   const router   = useRouter();
-  const { isLoggedIn, hydrate, fetchLivePrices, updatePrices, logout, demoUser } = useStore();
+  const { isLoggedIn, hydrate, fetchLivePrices, logout, demoUser } = useStore();
 
   const NAV = [
     { href: "/dashboard",  label: t("nav_dashboard"),  icon: LayoutDashboard },
@@ -54,9 +54,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Live price polling: CoinGecko every 30s, micro-animation every 3s
   useEffect(() => {
     fetchLivePrices();
-    const bigPoll  = setInterval(fetchLivePrices, 30_000);
-    const miniTick = setInterval(updatePrices, 3_000);
-    return () => { clearInterval(bigPoll); clearInterval(miniTick); };
+    const bigPoll = setInterval(fetchLivePrices, 30_000);
+    return () => { clearInterval(bigPoll); };
   }, []);
 
   useEffect(() => {

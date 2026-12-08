@@ -3,6 +3,7 @@ import { getSessionUser, isDepositProcessed, markDepositProcessed, updateWalletB
 import { fetchBep20Deposits } from "@/lib/bsc";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { sendDepositConfirmedEmail } from "@/lib/email";
+import { checkRateLimitDb, recordRateLimitDb } from "@/lib/db-otp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,16 @@ export async function POST(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const user  = await getSessionUser(token);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const rateKey = `check-deposit-bsc:${user.id}`;
+  const rateCheck = await checkRateLimitDb(rateKey, 1, 30_000);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "Please wait before checking again." },
+      { status: 429, headers: { "Retry-After": String(rateCheck.retryAfter) } }
+    );
+  }
+  await recordRateLimitDb(rateKey, 30_000);
 
   if (!user.bscDepositAddress) {
     return NextResponse.json({ credited: 0, newDeposits: [] });

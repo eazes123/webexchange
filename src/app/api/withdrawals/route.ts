@@ -39,7 +39,7 @@ export async function GET() {
     .map(([date, txns]) => ({ date, txns }));
 
   return NextResponse.json(
-    { days, total: data?.length ?? 0, _db: process.env.NEXT_PUBLIC_SUPABASE_URL?.slice(-20) },
+    { days, total: data?.length ?? 0 },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

@@ -38,7 +38,7 @@ function Sparkline({ data, change }: { data: number[]; change: number }) {
 
 export default function MarketsPage() {
   const t = useTranslations("markets");
-  const { coins, updatePrices, fetchLivePrices } = useStore();
+  const { coins, fetchLivePrices } = useStore();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category>("All");
   const [sortKey, setSortKey] = useState<SortKey>("rank");
@@ -46,10 +46,9 @@ export default function MarketsPage() {
 
   useEffect(() => {
     fetchLivePrices();
-    const bigPoll  = setInterval(fetchLivePrices, 30_000);
-    const miniTick = setInterval(updatePrices, 3_000);
-    return () => { clearInterval(bigPoll); clearInterval(miniTick); };
-  }, [fetchLivePrices, updatePrices]);
+    const bigPoll = setInterval(fetchLivePrices, 30_000);
+    return () => { clearInterval(bigPoll); };
+  }, [fetchLivePrices]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir(d => d === "asc" ? "desc" : "asc");

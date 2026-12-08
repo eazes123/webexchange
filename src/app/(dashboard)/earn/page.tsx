@@ -510,6 +510,7 @@ function TwoFAModal({
           inputMode="numeric"
           maxLength={6}
           placeholder="000000"
+          autoComplete="one-time-code"
           value={code}
           onChange={e => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
           onKeyDown={e => { if (e.key === "Enter") handleSubmit(); }}
