@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronUp, TrendingUp, BarChart2,
   Lock, ArrowUpRight, ArrowDownRight, Layers,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { COINS } from "@/lib/mock-data";
 import { formatPrice, formatChange, getChangeColor } from "@/lib/utils";
 import { useStore } from "@/lib/store";
@@ -20,61 +21,37 @@ const PARTNERS = [
   { name: "Grok",          src: "/partners/grok.png" },
 ];
 
-const FEATURES = [
-  { icon: Shield,   title: "Institutional Security",    desc: "95% cold storage, multi-sig wallets, and third-party audits protect every asset on the platform." },
-  { icon: Zap,      title: "High-Speed Engine",         desc: "Process 100,000+ orders per second with sub-millisecond matching for the best execution." },
-  { icon: Globe,    title: "Deep Liquidity",            desc: "350+ spot pairs with tight spreads backed by professional market makers worldwide." },
-  { icon: BarChart2,"title": "TradingView Charts",      desc: "Full TradingView integration with 100+ indicators, drawing tools, and multi-timeframe views." },
-  { icon: Layers,   title: "Multi-Chain Wallets",       desc: "Deposit and withdraw on TRC20, BEP20, ERC20 and more — all from one unified wallet." },
-  { icon: Users,    title: "24/7 Live Support",         desc: "Real agents available around the clock to help with trading, verification, and withdrawals." },
-];
-
-const EARN_PLANS = [
-  {
-    name: "Flexible",
-    apy: "8",
-    lock: "No Lock Period",
-    desc: "Withdraw anytime. Earnings credited daily.",
-    color: "#0ecb81",
-    badge: "Most Flexible",
-    badgeColor: "rgba(14,203,129,0.12)",
-    badgeTxt: "#0ecb81",
-  },
-  {
-    name: "Fixed 1 Year",
-    apy: "36",
-    lock: "365-Day Lock",
-    desc: "Higher rewards for committed stakers.",
-    color: "#f0b90b",
-    badge: "Most Popular",
-    badgeColor: "rgba(240,185,11,0.12)",
-    badgeTxt: "#f0b90b",
-  },
-  {
-    name: "Fixed 2 Years",
-    apy: "120",
-    lock: "730-Day Lock",
-    desc: "Maximum APY for long-term holders.",
-    color: "#c084fc",
-    badge: "Max Yield",
-    badgeColor: "rgba(192,132,252,0.12)",
-    badgeTxt: "#c084fc",
-  },
-];
-
-const FAQS = [
-  { q: "How do I start trading on GROXchange?", a: "Register an account, complete KYC in under 10 minutes, deposit funds via crypto, and you can start trading immediately on 350+ pairs." },
-  { q: "What are the trading fees?", a: "We charge a competitive 0.1% maker/taker fee on spot trading. Volume-based discounts apply for high-frequency traders." },
-  { q: "How does Simple Earn work?", a: "Deposit crypto into a staking plan and earn daily rewards. Flexible plans allow withdrawal anytime; fixed plans offer higher APY in exchange for a lock period." },
-  { q: "What cryptocurrencies are supported?", a: "We support BTC, ETH, BNB, SOL, XRP, and 300+ more trading pairs all quoted against USDT." },
-  { q: "Is my crypto safe on GROXchange?", a: "Yes. We store 95% of funds in offline cold wallets, use multi-signature custody, and run regular independent security audits." },
-  { q: "What networks are supported for deposits?", a: "We support TRC20, BEP20 (BSC), ERC20, and native networks for supported coins. Check the wallet page for exact network options per coin." },
-];
+// FEATURES, EARN_PLANS, FAQS are defined inside LandingPage using useTranslations
 
 export default function LandingPage() {
+  const t = useTranslations("lp");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [marketTab, setMarketTab] = useState<"hot" | "gainers" | "losers">("hot");
   const { coins, fetchLivePrices } = useStore();
+
+  const FEATURES = [
+    { icon: Shield,   title: t("feat1_title"), desc: t("feat1_desc") },
+    { icon: Zap,      title: t("feat2_title"), desc: t("feat2_desc") },
+    { icon: Globe,    title: t("feat3_title"), desc: t("feat3_desc") },
+    { icon: BarChart2,title: t("feat4_title"), desc: t("feat4_desc") },
+    { icon: Layers,   title: t("feat5_title"), desc: t("feat5_desc") },
+    { icon: Users,    title: t("feat6_title"), desc: t("feat6_desc") },
+  ];
+
+  const EARN_PLANS = [
+    { name: t("plan1_name"), apy: "8",   lock: t("plan1_lock"), color: "#0ecb81", badge: t("plan1_badge"), badgeColor: "rgba(14,203,129,0.12)",  badgeTxt: "#0ecb81" },
+    { name: t("plan2_name"), apy: "36",  lock: t("plan2_lock"), color: "#f0b90b", badge: t("plan2_badge"), badgeColor: "rgba(240,185,11,0.12)",   badgeTxt: "#f0b90b" },
+    { name: t("plan3_name"), apy: "120", lock: t("plan3_lock"), color: "#c084fc", badge: t("plan3_badge"), badgeColor: "rgba(192,132,252,0.12)",  badgeTxt: "#c084fc" },
+  ];
+
+  const FAQS = [
+    { q: t("faq1_q"), a: t("faq1_a") },
+    { q: t("faq2_q"), a: t("faq2_a") },
+    { q: t("faq3_q"), a: t("faq3_a") },
+    { q: t("faq4_q"), a: t("faq4_a") },
+    { q: t("faq5_q"), a: t("faq5_a") },
+    { q: t("faq6_q"), a: t("faq6_a") },
+  ];
 
   useEffect(() => {
     fetchLivePrices();
@@ -126,17 +103,17 @@ export default function LandingPage() {
               <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold mb-6"
                 style={{ background: "rgba(14,203,129,0.08)", border: "1px solid rgba(14,203,129,0.2)", color: "#0ecb81", letterSpacing: "0.04em" }}>
                 <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#0ecb81" }} />
-                Live Markets · 350+ Pairs
+                {t("hero_badge")}
               </div>
 
               <h1 style={{ fontSize: "clamp(38px, 6vw, 72px)", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.04em", marginBottom: "20px", color: "var(--ex-fg)" }}>
-                Trade Crypto
+                {t("hero_title")}
                 <br />
-                <span className="gradient-text">Like a Pro</span>
+                <span className="gradient-text">{t("hero_title_accent")}</span>
               </h1>
 
               <p style={{ fontSize: "15px", color: "var(--ex-fg-secondary)", marginBottom: "32px", lineHeight: 1.75, maxWidth: "420px" }}>
-                Buy, sell, and earn on 350+ spot pairs with deep liquidity, low 0.1% fees, and professional-grade charts — all in one place.
+                {t("hero_desc")}
               </p>
 
               <div className="flex flex-wrap gap-3" style={{ marginBottom: "48px" }}>
@@ -146,7 +123,7 @@ export default function LandingPage() {
                   onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "#ffc929")}
                   onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "#f0b90b")}
                 >
-                  Get Started Free <ArrowRight className="w-4 h-4" />
+                  {t("hero_cta_start")} <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link href="/trade/BTC-USDT"
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold transition-all"
@@ -154,17 +131,17 @@ export default function LandingPage() {
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = "rgba(240,185,11,0.4)"; (e.currentTarget as HTMLElement).style.color = "#f0b90b"; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--ex-border)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)"; }}
                 >
-                  <BarChart2 className="w-4 h-4" /> Trade BTC/USDT
+                  <BarChart2 className="w-4 h-4" /> {t("hero_cta_trade")}
                 </Link>
               </div>
 
               {/* Stats row */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4" style={{ maxWidth: "420px" }}>
                 {[
-                  { label: "24h Volume", value: "$2.4B+",  color: "#f0b90b" },
-                  { label: "Trading Pairs", value: "350+",   color: "var(--ex-fg)" },
-                  { label: "Active Users", value: "2M+",    color: "#0ecb81" },
-                  { label: "Trading Fee",  value: "0.10%",  color: "var(--ex-fg-secondary)" },
+                  { label: t("stat_volume"), value: "$2.4B+",  color: "#f0b90b" },
+                  { label: t("stat_pairs"),  value: "350+",    color: "var(--ex-fg)" },
+                  { label: t("stat_users"),  value: "2M+",     color: "#0ecb81" },
+                  { label: t("stat_fee"),    value: "0.10%",   color: "var(--ex-fg-secondary)" },
                 ].map(s => (
                   <div key={s.label}>
                     <div style={{ fontSize: "18px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{s.value}</div>
@@ -211,7 +188,7 @@ export default function LandingPage() {
                 onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "#f0b90b")}
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--ex-fg-muted)")}
               >
-                View all 350+ markets <ArrowRight className="w-3 h-3 inline" />
+                {t("hero_view_markets")} <ArrowRight className="w-3 h-3 inline" />
               </Link>
             </motion.div>
           </div>
@@ -222,7 +199,7 @@ export default function LandingPage() {
       <section style={{ background: "var(--ex-card2)", borderTop: "1px solid var(--ex-border)", borderBottom: "1px solid var(--ex-border)", padding: "28px 16px" }}>
         <div style={{ maxWidth: "1280px", margin: "0 auto" }}>
           <p style={{ textAlign: "center", fontSize: "10px", color: "var(--ex-fg-dim)", letterSpacing: "0.14em", textTransform: "uppercase", fontWeight: 700, marginBottom: "24px" }}>
-            Trusted & Integrated With
+            {t("trusted_label")}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "10px 48px" }}>
             {PARTNERS.map(p => (
@@ -241,9 +218,9 @@ export default function LandingPage() {
       <section style={{ padding: "72px 16px", maxWidth: "1280px", margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: "24px", flexWrap: "wrap", gap: "12px" }}>
           <div>
-            <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>Live Prices</span>
+            <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>{t("market_label")}</span>
             <h2 style={{ fontSize: "clamp(22px, 3vw, 32px)", fontWeight: 900, letterSpacing: "-0.03em", color: "var(--ex-fg)", marginTop: "6px" }}>
-              Market Overview
+              {t("market_title")}
             </h2>
           </div>
           <div style={{ display: "flex", gap: "4px", background: "var(--ex-card2)", border: "1px solid var(--ex-border)", borderRadius: "10px", padding: "4px" }}>
@@ -257,7 +234,7 @@ export default function LandingPage() {
                   boxShadow: marketTab === tab ? "0 1px 3px rgba(0,0,0,0.3)" : "none",
                   transition: "all 0.15s",
                 }}>
-                {tab === "hot" ? "🔥 Hot" : tab === "gainers" ? "↑ Gainers" : "↓ Losers"}
+                {tab === "hot" ? t("market_tab_hot") : tab === "gainers" ? t("market_tab_gainers") : t("market_tab_losers")}
               </button>
             ))}
           </div>
@@ -265,9 +242,9 @@ export default function LandingPage() {
 
         {/* Table header */}
         <div className="market-table-row" style={{ padding: "0 16px 10px", borderBottom: "1px solid var(--ex-border)" }}>
-          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Name</div>
-          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>Price</div>
-          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>24h Change</div>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase" }}>{t("market_col_name")}</div>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>{t("market_col_price")}</div>
+          <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}>{t("market_col_change")}</div>
           <div className="market-col-trade" style={{ fontSize: "10px", fontWeight: 700, color: "var(--ex-fg-muted)", letterSpacing: "0.08em", textTransform: "uppercase", textAlign: "right" }}></div>
         </div>
 
@@ -317,7 +294,7 @@ export default function LandingPage() {
                   display: "inline-block", padding: "5px 14px", borderRadius: "8px", fontSize: "11px", fontWeight: 700,
                   background: "rgba(240,185,11,0.08)", border: "1px solid rgba(240,185,11,0.2)", color: "#f0b90b",
                 }}>
-                  Trade
+                  {t("market_trade_btn")}
                 </span>
               </div>
             </Link>
@@ -331,7 +308,7 @@ export default function LandingPage() {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = "#f0b90b"; (e.currentTarget as HTMLElement).style.color = "#f0b90b"; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--ex-border)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)"; }}
           >
-            View All Markets <ArrowRight className="w-4 h-4" />
+            {t("market_view_all")} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
@@ -341,12 +318,12 @@ export default function LandingPage() {
       {/* ─── WHY GROXCHANGE ─── */}
       <section style={{ padding: "80px 16px", maxWidth: "1280px", margin: "0 auto" }}>
         <div style={{ textAlign: "center", marginBottom: "52px" }}>
-          <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>Why GROXchange</span>
+          <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>{t("why_label")}</span>
           <h2 style={{ fontSize: "clamp(26px, 4vw, 40px)", fontWeight: 900, letterSpacing: "-0.03em", color: "var(--ex-fg)", marginTop: "8px", marginBottom: "12px" }}>
-            Everything a Trader Needs
+            {t("why_title")}
           </h2>
           <p style={{ color: "var(--ex-fg-muted)", fontSize: "14px", maxWidth: "460px", margin: "0 auto" }}>
-            Built for speed, security, and simplicity — from your first trade to your thousandth.
+            {t("why_subtitle")}
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -377,12 +354,12 @@ export default function LandingPage() {
       <section style={{ padding: "80px 16px", maxWidth: "1280px", margin: "0 auto" }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: "48px", flexWrap: "wrap", gap: "12px" }}>
           <div>
-            <span style={{ fontSize: "10px", color: "#0ecb81", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>Simple Earn</span>
+            <span style={{ fontSize: "10px", color: "#0ecb81", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>{t("earn_label")}</span>
             <h2 style={{ fontSize: "clamp(26px, 4vw, 40px)", fontWeight: 900, letterSpacing: "-0.03em", color: "var(--ex-fg)", marginTop: "8px", marginBottom: "10px" }}>
-              Put Your Crypto to Work
+              {t("earn_title")}
             </h2>
             <p style={{ color: "var(--ex-fg-muted)", fontSize: "14px", maxWidth: "400px" }}>
-              Stake USDT, BTC, ETH and more. Earn up to <span style={{ color: "#0ecb81", fontWeight: 700 }}>120% APY</span> with daily rewards.
+              {t("earn_desc")}
             </p>
           </div>
           <Link href="/earn"
@@ -391,7 +368,7 @@ export default function LandingPage() {
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "rgba(14,203,129,0.08)"; }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "transparent"; }}
           >
-            View All Plans <ArrowRight className="w-4 h-4" />
+            {t("earn_view_plans")} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
@@ -430,15 +407,15 @@ export default function LandingPage() {
 
               <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "24px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px" }}>
-                  <span style={{ color: "var(--ex-fg-muted)" }}>Lock Period</span>
+                  <span style={{ color: "var(--ex-fg-muted)" }}>{t("plan_lock_label")}</span>
                   <span style={{ fontWeight: 600, color: "var(--ex-fg-secondary)" }}>{plan.lock}</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px" }}>
-                  <span style={{ color: "var(--ex-fg-muted)" }}>Earnings</span>
-                  <span style={{ fontWeight: 600, color: "#0ecb81" }}>Credited Daily</span>
+                  <span style={{ color: "var(--ex-fg-muted)" }}>{t("plan_earnings_label")}</span>
+                  <span style={{ fontWeight: 600, color: "#0ecb81" }}>{t("plan_earnings_value")}</span>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px" }}>
-                  <span style={{ color: "var(--ex-fg-muted)" }}>Supported Coins</span>
+                  <span style={{ color: "var(--ex-fg-muted)" }}>{t("plan_coins_label")}</span>
                   <span style={{ fontWeight: 600, color: "var(--ex-fg-secondary)" }}>USDT · BTC · ETH</span>
                 </div>
               </div>
@@ -453,7 +430,7 @@ export default function LandingPage() {
                 onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = `${plan.color}25`)}
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = `${plan.color}15`)}
               >
-                Start Earning <ArrowRight className="w-3.5 h-3.5" />
+                {t("plan_start")} <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </motion.div>
           ))}
@@ -462,10 +439,10 @@ export default function LandingPage() {
         {/* Earn stats bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
           {[
-            { label: "Total Staked", value: "$48M+",   color: "#f0b90b" },
-            { label: "Active Stakers", value: "12,000+", color: "var(--ex-fg)" },
-            { label: "Paid Out", value: "$3.2M+",  color: "#0ecb81" },
-            { label: "Min Stake", value: "$10",     color: "var(--ex-fg-secondary)" },
+            { label: t("earn_stat1_label"), value: "$48M+",   color: "#f0b90b" },
+            { label: t("earn_stat2_label"), value: "12,000+", color: "var(--ex-fg)" },
+            { label: t("earn_stat3_label"), value: "$3.2M+",  color: "#0ecb81" },
+            { label: t("earn_stat4_label"), value: "$10",     color: "var(--ex-fg-secondary)" },
           ].map(s => (
             <div key={s.label} style={{ background: "var(--ex-card)", border: "1px solid var(--ex-border)", borderRadius: "12px", padding: "16px 20px" }}>
               <div style={{ fontSize: "18px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em" }}>{s.value}</div>
@@ -481,9 +458,9 @@ export default function LandingPage() {
       <section style={{ padding: "80px 16px" }} id="faq">
         <div style={{ maxWidth: "680px", margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: "48px" }}>
-            <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>FAQ</span>
+            <span style={{ fontSize: "10px", color: "#f0b90b", letterSpacing: "0.12em", fontWeight: 700, textTransform: "uppercase" }}>{t("faq_label")}</span>
             <h2 style={{ fontSize: "clamp(26px, 4vw, 36px)", fontWeight: 900, letterSpacing: "-0.03em", color: "var(--ex-fg)", marginTop: "8px" }}>
-              Frequently Asked Questions
+              {t("faq_title")}
             </h2>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -529,10 +506,10 @@ export default function LandingPage() {
                 ))}
               </div>
               <h2 style={{ fontSize: "clamp(24px, 4vw, 36px)", fontWeight: 900, letterSpacing: "-0.03em", color: "var(--ex-fg)", marginBottom: "12px" }}>
-                Start Trading in <span className="gradient-text">Minutes</span>
+                {t("cta_title")} <span className="gradient-text">{t("cta_title_accent")}</span>
               </h2>
               <p style={{ color: "var(--ex-fg-secondary)", marginBottom: "32px", fontSize: "14px", lineHeight: 1.75 }}>
-                Join 2M+ traders on GROXchange. Register free, verify your identity, and trade 350+ crypto pairs with deep liquidity and 0.1% fees.
+                {t("cta_desc")}
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link href="/register"
@@ -541,7 +518,7 @@ export default function LandingPage() {
                   onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "#ffc929")}
                   onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "#f0b90b")}
                 >
-                  Create Free Account <ArrowRight className="w-4 h-4" />
+                  {t("cta_create")} <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link href="/trade/BTC-USDT"
                   className="inline-flex items-center justify-center gap-2 font-semibold px-9 py-4 rounded-xl text-sm transition-all"
@@ -549,7 +526,7 @@ export default function LandingPage() {
                   onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--ex-fg-dim)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg)"; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--ex-border)"; (e.currentTarget as HTMLElement).style.color = "var(--ex-fg-secondary)"; }}
                 >
-                  <TrendingUp className="w-4 h-4" /> Explore Markets
+                  <TrendingUp className="w-4 h-4" /> {t("cta_explore")}
                 </Link>
               </div>
               <p style={{ fontSize: "11px", color: "var(--ex-fg-muted)", marginTop: "18px" }}>
