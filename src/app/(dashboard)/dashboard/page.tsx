@@ -18,6 +18,8 @@ export default function DashboardPage() {
   const { demoUser, coins, walletBalances } = useStore();
   const [stakingData, setStakingData] = useState<{ plans: StakingPlan[]; positions: StakingPos[] } | null>(null);
   const [referralEarned, setReferralEarned] = useState(0);
+  const [referralAvailable, setReferralAvailable] = useState(0);
+  const [referralDailyEarning, setReferralDailyEarning] = useState(0);
 
   useEffect(() => {
     fetch("/api/staking")
@@ -26,7 +28,7 @@ export default function DashboardPage() {
       .catch(() => {});
     fetch("/api/referral/my-stats")
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.marketer) setReferralEarned(Number(d.marketer.totalEarned) || 0); })
+      .then(d => { if (d?.marketer) { setReferralEarned(Number(d.marketer.totalEarned) || 0); setReferralAvailable(Number(d.marketer.availableBalance) || 0); setReferralDailyEarning(Number(d.marketer.dailyReferralEarning) || 0); } })
       .catch(() => {});
   }, []);
 
@@ -38,7 +40,7 @@ export default function DashboardPage() {
   const usdtLocked  = walletBalances.USDT?.locked    ?? 0;
   const btcVal      = (walletBalances.BTC?.available ?? 0) * (coins.find(c => c.symbol === "BTC")?.price ?? 0);
   const ethVal      = (walletBalances.ETH?.available ?? 0) * (coins.find(c => c.symbol === "ETH")?.price ?? 0);
-  const totalPortfolio = usdtAvail + usdtLocked + btcVal + ethVal;
+  const totalPortfolio = usdtAvail + usdtLocked + btcVal + ethVal + referralAvailable;
 
   const profileIncomplete = !demoUser.phone || !demoUser.country;
   const activePositions   = (stakingData?.positions ?? []).filter(p => p.status === "active");
@@ -177,8 +179,8 @@ export default function DashboardPage() {
             color: "text-purple-400",
             bg: "bg-purple-500/10",
             label: t("stat_referral_earned"),
-            value: referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—",
-            sub: referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"),
+            value: referralDailyEarning > 0 ? `+${referralDailyEarning.toFixed(4)}` : (referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—"),
+            sub: referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings")),
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (
           <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">

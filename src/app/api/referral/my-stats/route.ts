@@ -25,6 +25,24 @@ export async function GET(req: NextRequest) {
       .then(r => r.data ?? []),
   ]);
 
+  // Daily referral earning: use stakeAmount from signup × plan_apy/365 × commissionRate/100
+  const stakedSignups = signups.filter(s => s.staked && s.stakeAmount && s.stakeAmount > 0);
+  let dailyReferralEarning = 0;
+  if (stakedSignups.length > 0) {
+    const { data: plan } = await supabaseAdmin
+      .from("staking_plans")
+      .select("apy")
+      .eq("status", "active")
+      .limit(1)
+      .single();
+    const planApy = Number(plan?.apy ?? 1.2);
+    for (const s of stakedSignups) {
+      const amount = Number(s.stakeAmount ?? 0);
+      const commissionRate = Number(s.commissionRate ?? 100);
+      dailyReferralEarning += amount * (planApy / 365) * (commissionRate / 100);
+    }
+  }
+
   const totalEarned    = marketer.totalEarned;
   const totalWithdrawn = marketer.totalWithdrawn;
   const availableBalance = Math.max(0, totalEarned - totalWithdrawn);
@@ -46,6 +64,7 @@ export async function GET(req: NextRequest) {
       totalWithdrawn,
       pendingBalance: 0,
       availableBalance,
+      dailyReferralEarning,
     },
     referredUsers,
     earningHistory: earningTxns.map(t => ({

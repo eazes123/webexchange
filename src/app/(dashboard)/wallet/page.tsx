@@ -229,7 +229,7 @@ export default function WalletPage() {
     const bal    = walletBalances[sym]?.available ?? 0;
     const locked = walletBalances[sym]?.locked    ?? 0;
     return acc + (bal + locked) * (livePrices[sym] ?? COIN_PRICES[sym] ?? 0);
-  }, 0);
+  }, 0) + refBalance;
 
   const depositAddress    = demoUser.depositAddress;
   const bscDepositAddress = demoUser.bscDepositAddress;
