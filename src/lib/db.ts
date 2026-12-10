@@ -154,8 +154,20 @@ function rowToWithdrawal(r: any): DbWithdrawalRequest {
 }
 
 // ── Session helpers ────────────────────────────────────────────────────────────
+const _sessionCache = new Map<string, { user: DbUser; exp: number }>();
+
+// Prune expired entries every 5 minutes to prevent unbounded growth
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of _sessionCache) {
+    if (v.exp <= now) _sessionCache.delete(k);
+  }
+}, 5 * 60 * 1000).unref?.();
+
 export async function getSessionUser(token: string | undefined): Promise<DbUser | null> {
   if (!token) return null;
+  const hit = _sessionCache.get(token);
+  if (hit && hit.exp > Date.now()) return hit.user;
   const { data } = await supabaseAdmin
     .from("sessions")
     .select("*, users(id, uid, full_name, email, phone, country, password_hash, queue_position, kyc_status, loan_status, loan_amount, activation_fee_paid, activation_fee_refund_requested, loan_withdrawn_to_external, deposit_address, address_index, bsc_deposit_address, bsc_wallet_index, stake_amount, stake_status, staked_at, reward_distributed, totp_enabled, totp_secret, email_verified, created_at)")
@@ -163,7 +175,13 @@ export async function getSessionUser(token: string | undefined): Promise<DbUser 
     .gt("expires_at", new Date().toISOString())
     .single();
   if (!data?.users) return null;
-  return rowToUser(data.users);
+  const user = rowToUser(data.users);
+  _sessionCache.set(token, { user, exp: Date.now() + 30_000 });
+  return user;
+}
+
+export function invalidateSessionCache(token: string) {
+  _sessionCache.delete(token);
 }
 
 const MAX_SESSIONS_PER_USER = 10;

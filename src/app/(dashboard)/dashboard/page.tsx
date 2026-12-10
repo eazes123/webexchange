@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useState, useEffect } from "react";
 import {
   Clock, CheckCircle, Shield, Wallet, TrendingUp, ChevronRight,
   Lock, AlertCircle, Zap, UserCircle, Loader2, ArrowUpRight,
@@ -9,28 +8,22 @@ import {
 import { useStore } from "@/lib/store";
 import { formatPrice } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-
-interface StakingPlan { id: string; name: string; type: string; apy: number; minStake: number; }
-interface StakingPos  { id: string; amount: number; pendingEarnings: number; totalEarned: number; status: string; plan?: StakingPlan; }
+import { useStaking } from "@/hooks/useStaking";
+import { useReferralStats } from "@/hooks/useReferralStats";
 
 export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const { demoUser, coins, walletBalances } = useStore();
-  const [stakingData, setStakingData] = useState<{ plans: StakingPlan[]; positions: StakingPos[] } | null>(null);
-  const [referralEarned, setReferralEarned] = useState(0);
-  const [referralAvailable, setReferralAvailable] = useState(0);
-  const [referralDailyEarning, setReferralDailyEarning] = useState(0);
+  const { staking, stakingLoading } = useStaking();
+  const { referralStats, referralLoading } = useReferralStats();
+  const loaded = !stakingLoading && !referralLoading;
 
-  useEffect(() => {
-    fetch("/api/staking")
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setStakingData({ plans: d.plans ?? [], positions: d.positions ?? [] }); })
-      .catch(() => {});
-    fetch("/api/referral/my-stats")
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.marketer) { setReferralEarned(Number(d.marketer.totalEarned) || 0); setReferralAvailable(Number(d.marketer.availableBalance) || 0); setReferralDailyEarning(Number(d.marketer.dailyReferralEarning) || 0); } })
-      .catch(() => {});
-  }, []);
+  const stakingData = staking
+    ? { plans: staking.plans ?? [], positions: staking.positions ?? [] }
+    : null;
+  const referralEarned       = Number(referralStats?.marketer?.totalEarned)         || 0;
+  const referralAvailable    = Number(referralStats?.marketer?.availableBalance)     || 0;
+  const referralDailyEarning = Number(referralStats?.marketer?.dailyReferralEarning) || 0;
 
   const kycDone     = demoUser.kycStatus === "approved";
   const kycPend     = demoUser.kycStatus === "under_review" || demoUser.kycStatus === "pending";
@@ -100,7 +93,9 @@ export default function DashboardPage() {
               <span className="text-sm text-gray-400">{t("welcome_back")} <span className="font-semibold text-white">{demoUser.name}</span></span>
             </div>
             <div className="text-[2.4rem] font-black leading-none text-white">
-              ${totalPortfolio.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {loaded
+                ? `$${totalPortfolio.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : <span className="inline-block h-9 w-36 skeleton" />}
             </div>
             <div className="text-xs text-gray-500 mt-1">{t("total_portfolio_value")}</div>
             {/* Per-coin balances as pills */}
@@ -125,7 +120,9 @@ export default function DashboardPage() {
           {/* Center: stats */}
           <div className="flex gap-6 md:gap-8">
             <div className="text-center">
-              <div className="text-xl font-black text-ex-green">{totalStaked.toFixed(2)}</div>
+              <div className="text-xl font-black text-ex-green">
+                {loaded ? totalStaked.toFixed(2) : <span className="inline-block h-5 w-14 skeleton" />}
+              </div>
               <div className="text-[11px] text-gray-500 mt-0.5">{t("staked_usdt_label")}</div>
             </div>
             <div className="w-px bg-ex-border" />
@@ -163,24 +160,24 @@ export default function DashboardPage() {
             color: "text-ex-yellow",
             bg: "bg-ex-yellow/10",
             label: t("stat_total_earned"),
-            value: combinedTotalEarned > 0 ? `+${combinedTotalEarned.toFixed(4)}` : "—",
-            sub: combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking"),
+            value: !loaded ? null : (combinedTotalEarned > 0 ? `+${combinedTotalEarned.toFixed(4)}` : "—"),
+            sub: !loaded ? null : (combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking")),
           },
           {
             icon: TrendingUp,
             color: "text-ex-green",
             bg: "bg-ex-green/10",
             label: t("stat_daily_earning"),
-            value: dailyEarnings > 0 ? `+${dailyEarnings.toFixed(4)}` : "—",
-            sub: dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions"),
+            value: !loaded ? null : (dailyEarnings > 0 ? `+${dailyEarnings.toFixed(4)}` : "—"),
+            sub: !loaded ? null : (dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions")),
           },
           {
             icon: Users,
             color: "text-purple-400",
             bg: "bg-purple-500/10",
             label: t("stat_referral_earned"),
-            value: referralDailyEarning > 0 ? `+${referralDailyEarning.toFixed(4)}` : (referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—"),
-            sub: referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings")),
+            value: !loaded ? null : (referralDailyEarning > 0 ? `+${referralDailyEarning.toFixed(4)}` : (referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—")),
+            sub: !loaded ? null : (referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"))),
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (
           <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
@@ -190,8 +187,12 @@ export default function DashboardPage() {
               </div>
               <span className="text-[10px] text-gray-500 uppercase tracking-wide">{label}</span>
             </div>
-            <div className={`text-xl font-black ${color}`}>{value}</div>
-            <div className="text-xs text-gray-500 mt-0.5">{sub}</div>
+            <div className={`text-xl font-black ${color}`}>
+              {value === null ? <span className="inline-block h-5 w-14 skeleton" /> : value}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">
+              {sub === null ? <span className="inline-block h-3 w-20 skeleton" /> : sub}
+            </div>
           </div>
         ))}
       </div>

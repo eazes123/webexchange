@@ -1381,13 +1381,13 @@
     "active_text": "Aktif"
   },
   "lp": {
-    "hero_badge": "Pasar Langsung · 350+ Pasangan",
+    "hero_badge": "Pasar Langsung · 24+ Pasangan",
     "hero_title": "Perdagangkan Kripto",
     "hero_title_accent": "Seperti Pro",
-    "hero_desc": "Beli, jual, dan hasilkan di 350+ pasangan spot dengan likuiditas dalam, biaya rendah 0,1%, dan grafik profesional — semuanya di satu tempat.",
+    "hero_desc": "Beli, jual, dan hasilkan di 24+ pasangan spot dengan likuiditas dalam, biaya rendah 0,1%, dan grafik profesional — semuanya di satu tempat.",
     "hero_cta_start": "Mulai Gratis",
     "hero_cta_trade": "Perdagangkan BTC/USDT",
-    "hero_view_markets": "Lihat 350+ pasar",
+    "hero_view_markets": "Lihat 24+ pasar",
     "stat_volume": "Volume 24j",
     "stat_pairs": "Pasangan Trading",
     "stat_users": "Pengguna Aktif",
@@ -1411,7 +1411,7 @@
     "feat2_title": "Mesin Berkecepatan Tinggi",
     "feat2_desc": "Proses 100.000+ pesanan per detik dengan pencocokan sub-milidetik.",
     "feat3_title": "Likuiditas Dalam",
-    "feat3_desc": "350+ pasangan spot dengan spread ketat didukung oleh pembuat pasar profesional.",
+    "feat3_desc": "24+ pasangan spot dengan spread ketat didukung oleh pembuat pasar profesional.",
     "feat4_title": "Grafik TradingView",
     "feat4_desc": "Integrasi penuh TradingView dengan 100+ indikator, alat menggambar, dan berbagai kerangka waktu.",
     "feat5_title": "Dompet Multi-Rantai",
@@ -1443,7 +1443,7 @@
     "faq_label": "Pertanyaan Umum",
     "faq_title": "Pertanyaan yang Sering Diajukan",
     "faq1_q": "Bagaimana cara mulai trading di GROXchange?",
-    "faq1_a": "Daftar akun, selesaikan KYC dalam 10 menit, setorkan dana via kripto, dan mulai trading di 350+ pasangan segera.",
+    "faq1_a": "Daftar akun, selesaikan KYC dalam 10 menit, setorkan dana via kripto, dan mulai trading di 24+ pasangan segera.",
     "faq2_q": "Berapa biaya trading?",
     "faq2_a": "Kami mengenakan biaya maker/taker 0,1% yang kompetitif pada trading spot.",
     "faq3_q": "Bagaimana cara kerja Penghasilan Sederhana?",
@@ -1456,7 +1456,7 @@
     "faq6_a": "Kami mendukung TRC20, BEP20 (BSC), ERC20, dan jaringan asli. Lihat halaman dompet untuk opsi per koin.",
     "cta_title": "Mulai Trading dalam",
     "cta_title_accent": "Menit",
-    "cta_desc": "Bergabunglah dengan 2M+ trader di GROXchange. Daftar gratis dan perdagangkan 350+ pasangan kripto dengan biaya 0,1%.",
+    "cta_desc": "Bergabunglah dengan 2M+ trader di GROXchange. Daftar gratis dan perdagangkan 24+ pasangan kripto dengan biaya 0,1%.",
     "cta_create": "Buat Akun Gratis",
     "cta_explore": "Jelajahi Pasar"
   }

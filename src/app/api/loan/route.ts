@@ -86,15 +86,21 @@ export async function POST(request: NextRequest) {
   const actualPayment = Math.min(amount, remaining);
 
   await updateWalletBalance(user.id, "USDT", { available: -actualPayment });
-  await createTransaction({
-    userId: user.id,
-    type:   "loan_repayment",
-    asset:  "USDT",
-    amount: actualPayment,
-    status: "completed",
-    date:   new Date().toISOString().split("T")[0],
-    desc:   `Loan Installment Payment: ${actualPayment.toFixed(2)} USDT`,
-  });
+  try {
+    await createTransaction({
+      userId: user.id,
+      type:   "loan_repayment",
+      asset:  "USDT",
+      amount: actualPayment,
+      status: "completed",
+      date:   new Date().toISOString().split("T")[0],
+      desc:   `Loan Installment Payment: ${actualPayment.toFixed(2)} USDT`,
+    });
+  } catch (err) {
+    // Compensating write: restore deducted balance since the audit record failed
+    await updateWalletBalance(user.id, "USDT", { available: actualPayment }).catch(() => {});
+    throw err;
+  }
 
   const newRepaid    = totalRepaid + actualPayment;
   const newRemaining = Math.max(0, LOAN_AMOUNT - newRepaid);

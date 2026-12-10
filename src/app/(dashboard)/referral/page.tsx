@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { useReferralStats, type ReferralMarketer as RefStats, type ReferralWithdrawal as Withdrawal, type ReferredUser, type EarningEntry } from "@/hooks/useReferralStats";
 import {
   Users, Copy, CheckCircle, Gift, TrendingUp, Wallet,
   Info, ChevronRight, Loader2, ArrowUpRight,
@@ -8,43 +9,6 @@ import {
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 
-interface ReferredUser {
-  id: string;
-  namePreview: string;
-  staked: boolean;
-  stakeAmount: number | null;
-  commissionRate: number;
-  joinedAt: string;
-  stakedAt: string | null;
-}
-
-interface EarningEntry {
-  id: string;
-  amount: number;
-  date: string;
-  desc: string;
-  status: string;
-}
-
-interface RefStats {
-  refCode: string;
-  totalEarned: number;
-  totalWithdrawn: number;
-  pendingBalance: number;
-  availableBalance: number;
-}
-
-interface Withdrawal {
-  id: string;
-  amount: number;
-  network: string;
-  address: string;
-  status: string;
-  adminNote: string | null;
-  txHash: string | null;
-  requestedAt: string;
-  processedAt: string | null;
-}
 
 function fmt(n: number) {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
@@ -56,12 +20,15 @@ function fmtDate(iso: string) {
 
 export default function ReferralPage() {
   const t = useTranslations("referral");
-  const [stats,          setStats]          = useState<RefStats | null>(null);
-  const [referredUsers,  setReferredUsers]  = useState<ReferredUser[]>([]);
-  const [withdrawals,    setWithdrawals]    = useState<Withdrawal[]>([]);
-  const [earningHistory, setEarningHistory] = useState<EarningEntry[]>([]);
+  const { referralStats, referralLoading, mutateReferral } = useReferralStats();
+  const stats          = referralStats?.marketer    ?? null;
+  const referredUsers  = referralStats?.referredUsers ?? [];
+  const withdrawals    = referralStats?.withdrawals   ?? [];
+  const earningHistory = referralStats?.earningHistory ?? [];
+
   const [commissionRate, setCommissionRate] = useState<number | null>(null);
-  const [loading,        setLoading]        = useState(true);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const loading = referralLoading || !settingsLoaded;
 
   const [copied,     setCopied]     = useState(false);
   const [transferAmt, setTransferAmt] = useState("");
@@ -70,30 +37,12 @@ export default function ReferralPage() {
   const origin  = typeof window !== "undefined" ? window.location.origin : "";
   const refLink = stats ? `${origin}/register?ref=${stats.refCode}` : "";
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [rRes, sRes] = await Promise.all([
-        fetch("/api/referral/my-stats"),
-        fetch("/api/referral/settings"),
-      ]);
-      if (rRes.ok) {
-        const d = await rRes.json();
-        setStats(d.marketer ?? null);
-        setReferredUsers(d.referredUsers ?? []);
-        setWithdrawals(d.withdrawals ?? []);
-        setEarningHistory(d.earningHistory ?? []);
-      }
-      if (sRes.ok) {
-        const d = await sRes.json();
-        setCommissionRate(d.commissionRate ?? 5);
-      }
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    fetch("/api/referral/settings")
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.commissionRate) setCommissionRate(d.commissionRate); })
+      .finally(() => setSettingsLoaded(true));
   }, []);
-
-  useEffect(() => { fetchAll(); }, [fetchAll]);
 
   const copy = () => {
     navigator.clipboard.writeText(refLink).catch(() => {});
@@ -119,7 +68,7 @@ export default function ReferralPage() {
       if (!res.ok) { toast.error(d.error ?? t("transfer_failed_toast")); return; }
       toast.success(t("transfer_success_toast", { amount: fmt(amount) }));
       setTransferAmt("");
-      await fetchAll();
+      await mutateReferral();
     } catch { toast.error(t("network_error_toast")); }
     finally { setTransferLoading(false); }
   };
@@ -127,14 +76,6 @@ export default function ReferralPage() {
   const stakedCount  = referredUsers.filter(u => u.staked).length;
   const pendingCount = referredUsers.filter(u => !u.staked).length;
   const availableBalance = stats?.availableBalance ?? 0;
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-ex-yellow" />
-      </div>
-    );
-  }
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-6">
@@ -146,7 +87,7 @@ export default function ReferralPage() {
         </h1>
         <p className="text-gray-400 text-sm mt-1">
           {t("subtitle_before")}<span className="font-bold text-ex-yellow">
-            {commissionRate !== null ? `${commissionRate}%` : "…"}
+            {loading ? <span className="inline-block h-4 w-8 skeleton" /> : commissionRate !== null ? `${commissionRate}%` : "…"}
           </span>{t("subtitle_after")}
         </p>
       </div>
@@ -159,7 +100,7 @@ export default function ReferralPage() {
           <div className="flex-1">
             <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">{t("commission_rate_label")}</div>
             <div className="text-5xl font-black text-ex-yellow">
-              {commissionRate !== null ? `${commissionRate}%` : "—"}
+              {loading ? <span className="inline-block h-12 w-20 skeleton" /> : commissionRate !== null ? `${commissionRate}%` : "—"}
             </div>
             <p className="text-sm text-gray-400 mt-2 max-w-sm">
               {t("commission_desc_before")}<strong className="text-white">{commissionRate}%</strong>{t("commission_desc_mid")}<span className="text-ex-green font-semibold">{t("commission_desc_credited")}</span>{t("commission_desc_after")}
@@ -167,11 +108,15 @@ export default function ReferralPage() {
           </div>
           <div className="flex gap-3 md:flex-col shrink-0">
             <div className="text-center bg-ex-card2 border border-ex-border rounded-xl px-5 py-3">
-              <div className="text-2xl font-black text-ex-green">{referredUsers.length}</div>
+              <div className="text-2xl font-black text-ex-green">
+                {loading ? <span className="inline-block h-7 w-8 skeleton" /> : referredUsers.length}
+              </div>
               <div className="text-xs text-gray-500">{t("total_referred_label")}</div>
             </div>
             <div className="text-center bg-ex-card2 border border-ex-border rounded-xl px-5 py-3">
-              <div className="text-2xl font-black text-white">{stakedCount}</div>
+              <div className="text-2xl font-black text-white">
+                {loading ? <span className="inline-block h-7 w-8 skeleton" /> : stakedCount}
+              </div>
               <div className="text-xs text-gray-500">{t("staked_label")}</div>
             </div>
           </div>
@@ -186,7 +131,7 @@ export default function ReferralPage() {
         </div>
         <div className="flex items-center gap-2 mb-3">
           <div className="flex-1 bg-ex-card2 border border-ex-border rounded-xl px-3 py-3 text-sm font-mono text-gray-300 truncate">
-            {refLink || t("loading_link")}
+            {loading ? <span className="inline-block h-4 w-48 skeleton" /> : refLink || t("loading_link")}
           </div>
           <button onClick={copy}
             className="p-3 bg-ex-yellow/10 border border-ex-yellow/30 rounded-xl hover:bg-ex-yellow/20 transition-colors shrink-0">
@@ -200,23 +145,23 @@ export default function ReferralPage() {
       </div>
 
       {/* Earnings stats */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {[
-            { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: t("total_earned_label"),    value: `${fmt(stats.totalEarned)} USDT`    },
-            { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: t("available_now_label"),   value: `${fmt(availableBalance)} USDT`       },
-            { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: t("transferred_out_label"), value: `${fmt(stats.totalWithdrawn)} USDT`   },
-          ].map(({ icon: Icon, color, bg, label, value }) => (
-            <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
-              <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}>
-                <Icon className={`w-4 h-4 ${color}`} />
-              </div>
-              <div className={`text-lg font-black ${color}`}>{value}</div>
-              <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        {[
+          { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: t("total_earned_label"),    value: stats ? `${fmt(stats.totalEarned)} USDT` : null    },
+          { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: t("available_now_label"),   value: stats ? `${fmt(availableBalance)} USDT` : null       },
+          { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: t("transferred_out_label"), value: stats ? `${fmt(stats.totalWithdrawn)} USDT` : null   },
+        ].map(({ icon: Icon, color, bg, label, value }) => (
+          <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
+            <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}>
+              <Icon className={`w-4 h-4 ${color}`} />
             </div>
-          ))}
-        </div>
-      )}
+            <div className={`text-lg font-black ${color}`}>
+              {value === null ? <span className="inline-block h-5 w-20 skeleton" /> : value}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5">{label}</div>
+          </div>
+        ))}
+      </div>
 
       {/* Transfer to main wallet */}
       {stats && (

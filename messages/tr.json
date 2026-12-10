@@ -1381,13 +1381,13 @@
     "active_text": "Aktif"
   },
   "lp": {
-    "hero_badge": "Canlı Piyasalar · 350+ Çift",
+    "hero_badge": "Canlı Piyasalar · 24+ Çift",
     "hero_title": "Kripto Ticareti Yapın",
     "hero_title_accent": "Profesyonel Gibi",
-    "hero_desc": "350+ spot çiftte derin likidite, düşük %0,1 ücret ve profesyonel grafiklerle alın, satın ve kazanın — hepsi tek bir yerde.",
+    "hero_desc": "24+ spot çiftte derin likidite, düşük %0,1 ücret ve profesyonel grafiklerle alın, satın ve kazanın — hepsi tek bir yerde.",
     "hero_cta_start": "Ücretsiz Başla",
     "hero_cta_trade": "BTC/USDT İşlem Yap",
-    "hero_view_markets": "350+ piyasanın tümünü görüntüle",
+    "hero_view_markets": "24+ piyasanın tümünü görüntüle",
     "stat_volume": "24s Hacim",
     "stat_pairs": "İşlem Çiftleri",
     "stat_users": "Aktif Kullanıcı",
@@ -1411,7 +1411,7 @@
     "feat2_title": "Yüksek Hızlı Motor",
     "feat2_desc": "En iyi yürütme için milisaniye altı eşleştirme ile saniyede 100.000+ sipariş işle.",
     "feat3_title": "Derin Likidite",
-    "feat3_desc": "Dünya genelindeki profesyonel piyasa yapıcıları tarafından desteklenen dar spreadlerle 350+ spot çift.",
+    "feat3_desc": "Dünya genelindeki profesyonel piyasa yapıcıları tarafından desteklenen dar spreadlerle 24+ spot çift.",
     "feat4_title": "TradingView Grafikler",
     "feat4_desc": "100+ gösterge, çizim araçları ve çoklu zaman dilimi görünümleriyle tam TradingView entegrasyonu.",
     "feat5_title": "Çok Zincirli Cüzdanlar",
@@ -1443,7 +1443,7 @@
     "faq_label": "Sık Sorulan Sorular",
     "faq_title": "Sık Sorulan Sorular",
     "faq1_q": "GROXchange'de ticarete nasıl başlarım?",
-    "faq1_a": "Hesap açın, 10 dakikadan kısa sürede KYC'yi tamamlayın, kripto aracılığıyla fon yatırın ve 350+ çiftte anında işlem yapmaya başlayın.",
+    "faq1_a": "Hesap açın, 10 dakikadan kısa sürede KYC'yi tamamlayın, kripto aracılığıyla fon yatırın ve 24+ çiftte anında işlem yapmaya başlayın.",
     "faq2_q": "İşlem ücretleri nelerdir?",
     "faq2_a": "Spot ticarette rekabetçi %0,1 yapıcı/alıcı ücreti uyguluyoruz. Yüksek hacimli yatırımcılar için hacme dayalı indirimler geçerlidir.",
     "faq3_q": "Basit Kazan nasıl çalışır?",
@@ -1456,7 +1456,7 @@
     "faq6_a": "TRC20, BEP20 (BSC), ERC20 ve yerel ağları destekliyoruz. Her coin için cüzdan sayfasını kontrol edin.",
     "cta_title": "Dakikalar İçinde Ticarete Başlayın",
     "cta_title_accent": "Dakikalar",
-    "cta_desc": "GROXchange'deki 2M+ yatırımcıya katılın. Ücretsiz kaydolun ve 350+ kripto çiftinde %0,1 ücretle işlem yapın.",
+    "cta_desc": "GROXchange'deki 2M+ yatırımcıya katılın. Ücretsiz kaydolun ve 24+ kripto çiftinde %0,1 ücretle işlem yapın.",
     "cta_create": "Ücretsiz Hesap Oluştur",
     "cta_explore": "Piyasaları Keşfet"
   }

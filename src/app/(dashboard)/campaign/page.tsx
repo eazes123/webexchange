@@ -100,9 +100,10 @@ export default function CampaignPage() {
   const { demoUser, walletBalances, hydrate } = useStore();
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   const prevTime = useRef({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-  const [loading, setLoading]   = useState(false);
+  const [loading, setLoading]         = useState(false);
   const [unstakeConfirm, setUnstakeConfirm] = useState(false);
   const [campaignData, setCampaignData] = useState<any>(null);
+  const [campaignLoading, setCampaignLoading] = useState(true);
 
   useEffect(() => {
     const deadline = new Date("2026-12-31T23:59:59");
@@ -126,7 +127,8 @@ export default function CampaignPage() {
     fetch("/api/campaign")
       .then(r => r.json())
       .then(d => setCampaignData(d))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setCampaignLoading(false));
   }, []);
 
   const kycApproved   = demoUser.kycStatus === "approved";
@@ -267,16 +269,22 @@ export default function CampaignPage() {
           <div>
             <div className="flex justify-between text-xs mb-1.5">
               <span className="text-gray-500 font-semibold">{t("spots_progress_label")}</span>
-              <span className="text-[#f0b90b] font-bold">{displayFilled} / {maxSpots.toLocaleString()}</span>
+              {campaignLoading
+                ? <span className="inline-block h-3.5 w-20 skeleton" />
+                : <span className="text-[#f0b90b] font-bold">{displayFilled} / {maxSpots.toLocaleString()}</span>}
             </div>
             <div className="h-2 bg-ex-card2 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#f0b90b] to-[#f0b90b]/70 rounded-full transition-all duration-700"
-                style={{ width: `${Math.max(2, fillPct)}%` }}
-              />
+              {campaignLoading
+                ? <div className="h-full skeleton rounded-full" style={{ width: "100%" }} />
+                : <div
+                    className="h-full bg-gradient-to-r from-[#f0b90b] to-[#f0b90b]/70 rounded-full transition-all duration-700"
+                    style={{ width: `${Math.max(2, fillPct)}%` }}
+                  />}
             </div>
             <div className="flex justify-between mt-1.5 text-[11px] text-gray-600">
-              <span>{t("spots_left", { count: spotsLeft })}</span>
+              {campaignLoading
+                ? <span className="inline-block h-3 w-24 skeleton" />
+                : <span>{t("spots_left", { count: spotsLeft })}</span>}
               <span>{t("first_come_served")}</span>
             </div>
           </div>
@@ -285,7 +293,7 @@ export default function CampaignPage() {
 
       {/* -- Stats row -- */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatTile icon={Users}     label={t("participants")}        value={displayFilled.toLocaleString()} sub={t("staked_active_sub")}   color="text-white" />
+        <StatTile icon={Users}     label={t("participants")}        value={campaignLoading ? "…" : displayFilled.toLocaleString()} sub={t("staked_active_sub")}   color="text-white" />
         <StatTile icon={Trophy}    label={t("loan_reward")}         value="$50,000"      sub={t("per_eligible_user")}  color="text-[#f0b90b]" />
         <StatTile icon={Shield}    label={t("interest_rate_label")} value="0%"           sub={t("interest_free_sub")}  color="text-[#0ecb81]" />
         <StatTile icon={Calendar}  label={t("disbursement_label")}  value="Dec 31"       sub="2026, 23:59 UTC"         color="text-white" />

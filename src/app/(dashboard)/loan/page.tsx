@@ -92,6 +92,26 @@ export default function LoanPage() {
     finally   { setLoading(false); }
   };
 
+  // ── Loading ──────────────────────────────────────────────────────────────────
+  if (fetching) {
+    return (
+      <div className="p-4 sm:p-6 max-w-2xl mx-auto w-full space-y-4">
+        <div className="h-5 w-24 skeleton rounded-full" />
+        <div className="h-8 w-48 skeleton" />
+        <div className="bg-ex-card border border-ex-border rounded-3xl p-6 space-y-4">
+          <div className="h-4 w-32 skeleton" />
+          <div className="h-2 w-full skeleton rounded-full" />
+          <div className="flex justify-between">
+            <div className="h-3 w-20 skeleton" />
+            <div className="h-3 w-20 skeleton" />
+          </div>
+          <div className="h-14 w-full skeleton rounded-xl mt-2" />
+          <div className="h-12 w-full skeleton rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
   // ── Not yet rewarded ─────────────────────────────────────────────────────────
   if (!isRewarded) {
     return (

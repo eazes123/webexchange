@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, updateUserSecurity } from "@/lib/db";
+import { getSessionUser, updateUserSecurity, invalidateSessionCache } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { totpVerify } from "@/lib/totp";
 import { checkRateLimitDb, recordRateLimitDb, clearRateLimitDb } from "@/lib/db-otp";
@@ -35,5 +35,6 @@ export async function POST(request: NextRequest) {
 
   await clearRateLimitDb(rateKey);
   await updateUserSecurity(user.id, { totpSecret: null, totpEnabled: false });
+  if (token) invalidateSessionCache(token);
   return NextResponse.json({ success: true });
 }

@@ -20,10 +20,10 @@ interface SupportMsg {
 type SupportStatus = "none" | "pending" | "active" | "closed";
 
 const QUICK_QUESTIONS = [
-  "How do I deposit USDT?",
-  "How does staking work?",
-  "When is the loan released?",
-  "How to complete KYC?",
+  "How do I start trading?",
+  "How does Simple Earn work?",
+  "What are the trading fees?",
+  "How do I deposit crypto?",
 ];
 
 function uid() {

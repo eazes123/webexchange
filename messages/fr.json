@@ -1384,13 +1384,13 @@
     "active_text": "Actif"
   },
   "lp": {
-    "hero_badge": "Marchés en Direct · 350+ Paires",
+    "hero_badge": "Marchés en Direct · 24+ Paires",
     "hero_title": "Tradez en Crypto",
     "hero_title_accent": "Comme un Pro",
-    "hero_desc": "Achetez, vendez et gagnez sur 350+ paires spot avec une liquidité profonde, des frais bas de 0.1% et des graphiques professionnels — tout en un seul endroit.",
+    "hero_desc": "Achetez, vendez et gagnez sur 24+ paires spot avec une liquidité profonde, des frais bas de 0.1% et des graphiques professionnels — tout en un seul endroit.",
     "hero_cta_start": "Commencer Gratuitement",
     "hero_cta_trade": "Trader BTC/USDT",
-    "hero_view_markets": "Voir les 350+ marchés",
+    "hero_view_markets": "Voir les 24+ marchés",
     "stat_volume": "Volume 24h",
     "stat_pairs": "Paires de Trading",
     "stat_users": "Utilisateurs Actifs",
@@ -1414,7 +1414,7 @@
     "feat2_title": "Moteur Haute Vitesse",
     "feat2_desc": "Traitez 100 000+ ordres par seconde avec une correspondance en sous-milliseconde.",
     "feat3_title": "Liquidité Profonde",
-    "feat3_desc": "350+ paires spot avec des spreads serrés soutenus par des teneurs de marché professionnels.",
+    "feat3_desc": "24+ paires spot avec des spreads serrés soutenus par des teneurs de marché professionnels.",
     "feat4_title": "Graphiques TradingView",
     "feat4_desc": "Intégration complète TradingView avec 100+ indicateurs, outils de dessin et vues multi-temporelles.",
     "feat5_title": "Portefeuilles Multi-Chaînes",
@@ -1446,7 +1446,7 @@
     "faq_label": "FAQ",
     "faq_title": "Questions Fréquemment Posées",
     "faq1_q": "Comment commencer à trader sur GROXchange ?",
-    "faq1_a": "Créez un compte, complétez le KYC en moins de 10 minutes, déposez des fonds en crypto et commencez à trader sur 350+ paires immédiatement.",
+    "faq1_a": "Créez un compte, complétez le KYC en moins de 10 minutes, déposez des fonds en crypto et commencez à trader sur 24+ paires immédiatement.",
     "faq2_q": "Quels sont les frais de trading ?",
     "faq2_a": "Nous facturons 0.1% maker/taker sur le trading spot. Des remises basées sur le volume s'appliquent pour les traders à haute fréquence.",
     "faq3_q": "Comment fonctionnent les Gains Simples ?",
@@ -1459,7 +1459,7 @@
     "faq6_a": "Nous supportons TRC20, BEP20 (BSC), ERC20 et les réseaux natifs. Vérifiez la page portefeuille pour les options exactes par pièce.",
     "cta_title": "Commencez à Trader en",
     "cta_title_accent": "Minutes",
-    "cta_desc": "Rejoignez 2M+ traders sur GROXchange. Inscrivez-vous gratuitement, vérifiez votre identité et tradez 350+ paires crypto avec une liquidité profonde et des frais de 0.1%.",
+    "cta_desc": "Rejoignez 2M+ traders sur GROXchange. Inscrivez-vous gratuitement, vérifiez votre identité et tradez 24+ paires crypto avec une liquidité profonde et des frais de 0.1%.",
     "cta_create": "Créer un Compte Gratuit",
     "cta_explore": "Explorer les Marchés"
   }

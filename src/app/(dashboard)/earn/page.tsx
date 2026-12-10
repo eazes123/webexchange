@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useCallback } from "react";
+import { useStaking } from "@/hooks/useStaking";
 import {
   TrendingUp, Lock, Zap, ChevronRight, RefreshCw, Wallet,
   Gift, ArrowUpRight, Info, CheckCircle,
@@ -651,11 +652,11 @@ export default function EarnPage() {
   const t = useTranslations("earn");
   const { demoUser, hydrate } = useStore();
 
-  const [plans,     setPlans]     = useState<Plan[]>([]);
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [refCode,   setRefCode]   = useState("");
+  const { staking, stakingLoading: loading, mutateStaking } = useStaking();
+  const plans     = staking?.plans     ?? [];
+  const positions = staking?.positions ?? [];
+  const refCode   = staking?.refCode   ?? "";
 
-  const [loading,       setLoading]       = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [stakeModal,    setStakeModal]    = useState<Plan | null>(null);
   const [stakeLoading,  setStakeLoading]  = useState(false);
@@ -667,22 +668,6 @@ export default function EarnPage() {
     posId?: string;
   } | null>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/staking");
-      if (res.ok) {
-        const d = await res.json();
-        setPlans(d.plans ?? []);
-        setPositions(d.positions ?? []);
-        setRefCode(d.refCode ?? "");
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
 
   // Called when StakeModal "Confirm" is pressed — open 2FA
   const handleStakeIntent = (amount: number) => {
@@ -704,7 +689,7 @@ export default function EarnPage() {
       toast.success(t("stake_success_toast", { amount: twoFA.amount, coin: twoFA.coin }));
       setTwoFA(null);
       setStakeModal(null);
-      await Promise.all([fetchData(), hydrate()]);
+      await Promise.all([mutateStaking(), hydrate()]);
     } catch { toast.error(t("network_error_toast")); }
     finally { setStakeLoading(false); }
   };
@@ -730,7 +715,7 @@ export default function EarnPage() {
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ?? t("action_failed_toast")); return; }
       toast.success(data.message ?? "Done!");
-      await Promise.all([fetchData(), hydrate()]);
+      await Promise.all([mutateStaking(), hydrate()]);
     } catch { toast.error(t("network_error_toast")); }
     finally { setActionLoading(null); }
   };
@@ -749,7 +734,7 @@ export default function EarnPage() {
       if (!res.ok) { toast.error(data.error ?? t("action_failed_toast")); return; }
       toast.success(data.message ?? "Done!");
       setTwoFA(null);
-      await Promise.all([fetchData(), hydrate()]);
+      await Promise.all([mutateStaking(), hydrate()]);
     } catch { toast.error(t("network_error_toast")); }
     finally { setActionLoading(null); }
   };
@@ -757,14 +742,6 @@ export default function EarnPage() {
   const kycApproved = demoUser.kycStatus === "approved";
   const activePositions   = positions.filter(p => p.status === "active");
   const inactivePositions = positions.filter(p => p.status !== "active");
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-ex-yellow" />
-      </div>
-    );
-  }
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto w-full">
@@ -807,8 +784,26 @@ export default function EarnPage() {
         </section>
       )}
 
-      {/* Available plans */}
-      {plans.length > 0 && (
+      {/* Available plans — skeletons while loading */}
+      {loading ? (
+        <section className="mb-8">
+          <div className="h-3.5 w-28 skeleton mb-4" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[1, 2].map(i => (
+              <div key={i} className="bg-ex-card border border-ex-border rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="h-4 w-20 skeleton" />
+                  <div className="h-6 w-16 skeleton rounded-full" />
+                </div>
+                <div className="h-8 w-24 skeleton" />
+                <div className="h-3 w-full skeleton" />
+                <div className="h-3 w-3/4 skeleton" />
+                <div className="h-10 w-full skeleton rounded-xl mt-2" />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : plans.length > 0 ? (
         <section className="mb-8">
           <h2 className="font-bold text-sm text-gray-400 uppercase tracking-wide mb-3">{t("available_plans_title")}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -820,15 +815,13 @@ export default function EarnPage() {
             ))}
           </div>
         </section>
-      )}
-
-      {plans.length === 0 && activePositions.length === 0 && (
+      ) : activePositions.length === 0 ? (
         <div className="text-center py-16 text-gray-500">
           <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" />
           <p className="font-semibold">{t("no_plans_title")}</p>
           <p className="text-sm mt-1">{t("no_plans_desc")}</p>
         </div>
-      )}
+      ) : null}
 
       {/* Referral teaser — full page at /referral */}
       {refCode && (

@@ -1384,13 +1384,13 @@
     "active_text": "Activo"
   },
   "lp": {
-    "hero_badge": "Mercados en Vivo · 350+ Pares",
+    "hero_badge": "Mercados en Vivo · 24+ Pares",
     "hero_title": "Opera Cripto",
     "hero_title_accent": "Como un Pro",
-    "hero_desc": "Compra, vende y gana en 350+ pares spot con liquidez profunda, comisiones bajas del 0.1% y gráficos profesionales — todo en un solo lugar.",
+    "hero_desc": "Compra, vende y gana en 24+ pares spot con liquidez profunda, comisiones bajas del 0.1% y gráficos profesionales — todo en un solo lugar.",
     "hero_cta_start": "Empezar Gratis",
     "hero_cta_trade": "Operar BTC/USDT",
-    "hero_view_markets": "Ver los 350+ mercados",
+    "hero_view_markets": "Ver los 24+ mercados",
     "stat_volume": "Volumen 24h",
     "stat_pairs": "Pares de Trading",
     "stat_users": "Usuarios Activos",
@@ -1414,7 +1414,7 @@
     "feat2_title": "Motor de Alta Velocidad",
     "feat2_desc": "Procesa 100,000+ órdenes por segundo con emparejamiento de sub-milisegundos.",
     "feat3_title": "Liquidez Profunda",
-    "feat3_desc": "350+ pares spot con spreads ajustados respaldados por creadores de mercado profesionales.",
+    "feat3_desc": "24+ pares spot con spreads ajustados respaldados por creadores de mercado profesionales.",
     "feat4_title": "Gráficos TradingView",
     "feat4_desc": "Integración completa con TradingView: 100+ indicadores, herramientas de dibujo y múltiples marcos de tiempo.",
     "feat5_title": "Billeteras Multi-Cadena",
@@ -1446,7 +1446,7 @@
     "faq_label": "Preguntas Frecuentes",
     "faq_title": "Preguntas Frecuentes",
     "faq1_q": "¿Cómo empiezo a operar en GROXchange?",
-    "faq1_a": "Registra una cuenta, completa KYC en menos de 10 minutos, deposita fondos vía cripto y comienza a operar en 350+ pares inmediatamente.",
+    "faq1_a": "Registra una cuenta, completa KYC en menos de 10 minutos, deposita fondos vía cripto y comienza a operar en 24+ pares inmediatamente.",
     "faq2_q": "¿Cuáles son las comisiones de trading?",
     "faq2_a": "Cobramos una competitiva comisión del 0.1% maker/taker en trading spot. Se aplican descuentos por volumen para traders de alta frecuencia.",
     "faq3_q": "¿Cómo funcionan las Ganancias Simples?",
@@ -1459,7 +1459,7 @@
     "faq6_a": "Soportamos TRC20, BEP20 (BSC), ERC20 y redes nativas. Consulta la página de billetera para opciones exactas por moneda.",
     "cta_title": "Empieza a Operar en",
     "cta_title_accent": "Minutos",
-    "cta_desc": "Únete a 2M+ traders en GROXchange. Regístrate gratis, verifica tu identidad y opera 350+ pares cripto con liquidez profunda y comisiones del 0.1%.",
+    "cta_desc": "Únete a 2M+ traders en GROXchange. Regístrate gratis, verifica tu identidad y opera 24+ pares cripto con liquidez profunda y comisiones del 0.1%.",
     "cta_create": "Crear Cuenta Gratis",
     "cta_explore": "Explorar Mercados"
   }

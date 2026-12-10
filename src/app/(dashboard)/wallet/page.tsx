@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useStaking } from "@/hooks/useStaking";
+import { useReferralStats } from "@/hooks/useReferralStats";
 import {
   Wallet, ArrowDownLeft, ArrowUpRight, Copy, CheckCircle,
   X, Clock, TrendingUp, Eye, EyeOff, RefreshCw, Shield,
@@ -134,7 +136,13 @@ export default function WalletPage() {
   const [incomingBsc, setIncomingBsc]       = useState<IncomingDeposit[]>([]);
   const [adminFees, setAdminFees]           = useState({ trc20: 1, bsc: 1 });
   const [transferLimits, setTransferLimits] = useState({ min: 1, max: 50000 });
+  const [walletApiLoaded, setWalletApiLoaded] = useState(false);
   const [, setTick]                         = useState(0);
+
+  // ── SWR shared cache ──────────────────────────────────────────────────────
+  const { staking, stakingLoading } = useStaking();
+  const { referralStats, referralLoading } = useReferralStats();
+  const walletLoaded = walletApiLoaded && !stakingLoading && !referralLoading;
 
   // ── Withdraw ───────────────────────────────────────────────────────────────
   const [withdrawAmount, setWithdrawAmount]     = useState("");
@@ -205,21 +213,9 @@ export default function WalletPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef    = useRef<number | null>(null);
 
-  // ── Earning summaries ──────────────────────────────────────────────────────
-  const [simpleEarnTotal, setSimpleEarnTotal] = useState(0);
-  const [refBalance,      setRefBalance]      = useState(0);
-
-  useEffect(() => {
-    fetch("/api/staking").then(r => r.ok ? r.json() : null).then(d => {
-      if (!d?.positions) return;
-      const totalPending: number = (d.positions as { pendingEarnings?: number }[]).reduce((s, p) => s + (p.pendingEarnings ?? 0), 0);
-      setSimpleEarnTotal(totalPending);
-    }).catch(() => {});
-    fetch("/api/referral/my-stats").then(r => r.ok ? r.json() : null).then(d => {
-      if (!d?.marketer) return;
-      setRefBalance(d.marketer.availableBalance ?? 0);
-    }).catch(() => {});
-  }, []);
+  // ── Earning summaries (derived from SWR cache) ────────────────────────────
+  const simpleEarnTotal = (staking?.positions ?? []).reduce((s, p) => s + (p.pendingEarnings ?? 0), 0);
+  const refBalance = referralStats?.marketer?.availableBalance ?? 0;
 
   // ── Derived ────────────────────────────────────────────────────────────────
   const livePrices: Record<string, number> = { USDT: 1, USDC: 1 };
@@ -251,13 +247,14 @@ export default function WalletPage() {
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    fetch("/api/wallet").then(r => r.json()).then(d => {
-      if (d.withdrawalFees)       setAdminFees(d.withdrawalFees);
-      if (d.transferLimits)       setTransferLimits(d.transferLimits);
-      if (d.whitelistEnforced !== undefined) setWlEnforced(d.whitelistEnforced);
-    }).catch(() => {});
-    // also load whitelist entries so the withdraw form can show them
-    fetchWhitelist();
+    Promise.all([
+      fetch("/api/wallet").then(r => r.json()).then(d => {
+        if (d.withdrawalFees)                 setAdminFees(d.withdrawalFees);
+        if (d.transferLimits)                 setTransferLimits(d.transferLimits);
+        if (d.whitelistEnforced !== undefined) setWlEnforced(d.whitelistEnforced);
+      }).catch(() => {}),
+      fetchWhitelist(),
+    ]).finally(() => setWalletApiLoaded(true));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -555,7 +552,9 @@ export default function WalletPage() {
               <div className="text-4xl sm:text-5xl font-black font-num tracking-tight leading-none text-white">
                 {hideBalance
                   ? <span className="text-white/20 select-none">$•••••••</span>
-                  : `$${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  : !walletLoaded
+                    ? <span className="inline-block h-10 w-40 skeleton" />
+                    : `$${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               </div>
               <div className="mt-2.5 text-xs text-gray-600">
                 {t("active_assets", { count: ASSETS.filter(a => (walletBalances[a]?.available ?? 0) > 0).length })}

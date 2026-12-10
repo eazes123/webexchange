@@ -45,7 +45,10 @@ export async function GET(req: NextRequest) {
 
   const totalEarned    = marketer.totalEarned;
   const totalWithdrawn = marketer.totalWithdrawn;
-  const availableBalance = Math.max(0, totalEarned - totalWithdrawn);
+  const pendingAmount  = withdrawals
+    .filter(w => w.status === "pending")
+    .reduce((sum, w) => sum + w.amount, 0);
+  const availableBalance = Math.max(0, totalEarned - totalWithdrawn - pendingAmount);
 
   const referredUsers = signups.map(s => ({
     id: s.id,

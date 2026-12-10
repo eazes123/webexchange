@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUser, getMarketerByUserId, transferReferralToWallet } from "@/lib/db";
+import { getSessionUser, getMarketerByUserId, transferReferralToWallet, getReferralWithdrawals } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
   }
 
-  const availableBalance = Math.max(0, marketer.totalEarned - marketer.totalWithdrawn);
+  const pendingWithdrawals = await getReferralWithdrawals(marketer.id);
+  const pendingAmount = pendingWithdrawals
+    .filter(w => w.status === "pending")
+    .reduce((sum, w) => sum + w.amount, 0);
+  const availableBalance = Math.max(0, marketer.totalEarned - marketer.totalWithdrawn - pendingAmount);
   if (num > availableBalance + 0.000001) {
     return NextResponse.json({ error: `Insufficient balance. Available: ${availableBalance.toFixed(2)} USDT` }, { status: 400 });
   }

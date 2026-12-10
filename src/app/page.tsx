@@ -23,11 +23,50 @@ const PARTNERS = [
 
 // FEATURES, EARN_PLANS, FAQS are defined inside LandingPage using useTranslations
 
+interface EarnStats {
+  totalStaked: number;
+  activeStakers: number;
+  totalEarned: number;
+  minStake: number;
+}
+
+interface PlatformStats {
+  totalUsers: number;
+  volume: number;
+  pairs: number;
+  fee: number;
+}
+
+function fmtMoney(n: number): string {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M+`;
+  if (n >= 1_000)     return `$${(n / 1_000).toFixed(1)}K+`;
+  return `$${n.toFixed(0)}`;
+}
+
+function fmtCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M+`;
+  if (n >= 1_000)     return `${Math.floor(n / 1_000)}K+`;
+  return `${n}+`;
+}
+
 export default function LandingPage() {
   const t = useTranslations("lp");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [marketTab, setMarketTab] = useState<"hot" | "gainers" | "losers">("hot");
   const { coins, fetchLivePrices } = useStore();
+  const [earnStats, setEarnStats]         = useState<EarnStats>({ totalStaked: 48_000_000, activeStakers: 12_000, totalEarned: 3_200_000, minStake: 10 });
+  const [platformStats, setPlatformStats] = useState<PlatformStats>({ totalUsers: 120_000, volume: 148_000_000, pairs: 24, fee: 0.1 });
+
+  useEffect(() => {
+    fetch("/api/earn-stats", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then((d: EarnStats | null) => { if (d) setEarnStats(d); })
+      .catch(() => {});
+    fetch("/api/platform-stats", { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then((d: PlatformStats | null) => { if (d) setPlatformStats(d); })
+      .catch(() => {});
+  }, []);
 
   const FEATURES = [
     { icon: Shield,   title: t("feat1_title"), desc: t("feat1_desc") },
@@ -103,7 +142,7 @@ export default function LandingPage() {
               <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold mb-6"
                 style={{ background: "rgba(14,203,129,0.08)", border: "1px solid rgba(14,203,129,0.2)", color: "#0ecb81", letterSpacing: "0.04em" }}>
                 <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#0ecb81" }} />
-                {t("hero_badge")}
+                {`Live Markets · ${platformStats.pairs}+ Pairs`}
               </div>
 
               <h1 style={{ fontSize: "clamp(38px, 6vw, 72px)", fontWeight: 900, lineHeight: 1.05, letterSpacing: "-0.04em", marginBottom: "20px", color: "var(--ex-fg)" }}>
@@ -138,10 +177,10 @@ export default function LandingPage() {
               {/* Stats row */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4" style={{ maxWidth: "420px" }}>
                 {[
-                  { label: t("stat_volume"), value: "$2.4B+",  color: "#f0b90b" },
-                  { label: t("stat_pairs"),  value: "350+",    color: "var(--ex-fg)" },
-                  { label: t("stat_users"),  value: "2M+",     color: "#0ecb81" },
-                  { label: t("stat_fee"),    value: "0.10%",   color: "var(--ex-fg-secondary)" },
+                  { label: t("stat_volume"), value: fmtMoney(platformStats.volume),         color: "#f0b90b" },
+                  { label: t("stat_pairs"),  value: `${platformStats.pairs}+`,             color: "var(--ex-fg)" },
+                  { label: t("stat_users"),  value: fmtCount(platformStats.totalUsers),    color: "#0ecb81" },
+                  { label: t("stat_fee"),    value: "0.10%",                                                   color: "var(--ex-fg-secondary)" },
                 ].map(s => (
                   <div key={s.label}>
                     <div style={{ fontSize: "18px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums" }}>{s.value}</div>
@@ -439,10 +478,10 @@ export default function LandingPage() {
         {/* Earn stats bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
           {[
-            { label: t("earn_stat1_label"), value: "$48M+",   color: "#f0b90b" },
-            { label: t("earn_stat2_label"), value: "12,000+", color: "var(--ex-fg)" },
-            { label: t("earn_stat3_label"), value: "$3.2M+",  color: "#0ecb81" },
-            { label: t("earn_stat4_label"), value: "$10",     color: "var(--ex-fg-secondary)" },
+            { label: t("earn_stat1_label"), value: fmtMoney(earnStats.totalStaked),                   color: "#f0b90b" },
+            { label: t("earn_stat2_label"), value: `${earnStats.activeStakers.toLocaleString()}+`,    color: "var(--ex-fg)" },
+            { label: t("earn_stat3_label"), value: fmtMoney(earnStats.totalEarned),                   color: "#0ecb81" },
+            { label: t("earn_stat4_label"), value: `$${earnStats.minStake}`,                           color: "var(--ex-fg-secondary)" },
           ].map(s => (
             <div key={s.label} style={{ background: "var(--ex-card)", border: "1px solid var(--ex-border)", borderRadius: "12px", padding: "16px 20px" }}>
               <div style={{ fontSize: "18px", fontWeight: 800, color: s.color, letterSpacing: "-0.03em" }}>{s.value}</div>
