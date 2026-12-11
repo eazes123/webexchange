@@ -6,8 +6,8 @@ import {
   Wallet, ArrowDownLeft, ArrowUpRight, Copy, CheckCircle,
   X, Clock, TrendingUp, Eye, EyeOff, RefreshCw, Shield,
   Info, ArrowRightLeft, Loader2, ExternalLink, AlertTriangle,
-  Lock, Zap, Radio, Send, QrCode, UserCheck, ScanLine, ChevronRight,
-  LayoutGrid, History, Layers, ShieldCheck, Plus, Trash2, CheckCircle2
+  Lock, Zap, Radio, Send, QrCode, UserCheck, ScanLine, ChevronRight, ChevronLeft,
+  LayoutGrid, History, Layers, ShieldCheck, Plus, Trash2, CheckCircle2, Download
 } from "lucide-react";
 import { useStore, type Transaction } from "@/lib/store";
 import { COINS, WITHDRAWAL_FEES } from "@/lib/mock-data";
@@ -61,6 +61,7 @@ function TxIcon({ type }: { type: string }) {
     unstake:          { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     staking_claim:    { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     staking_referral: { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
+    staking_earning:  { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     fee:          { icon: <Info           className="w-4 h-4" />, cls: "bg-ex-card2 text-gray-400" },
     refund:       { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     transfer_out: { icon: <Send           className="w-4 h-4" />, cls: "bg-orange-500/10 text-orange-400" },
@@ -71,21 +72,23 @@ function TxIcon({ type }: { type: string }) {
 }
 
 function StatusChip({ status }: { status: string }) {
+  const t = useTranslations("wallet");
   const m: Record<string, string> = {
     completed:  "bg-ex-green/10 text-ex-green",
     pending:    "bg-ex-yellow/10 text-ex-yellow",
     processing: "bg-ex-blue/10 text-ex-blue",
     failed:     "bg-ex-red/10 text-ex-red",
   };
+  const label = t(`tx_status_${status}` as "tx_status_completed") || status;
   return (
     <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${m[status] ?? m.pending}`}>
-      {status}
+      {label}
     </span>
   );
 }
 
 function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
-  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral"].includes(tx.type);
+  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning"].includes(tx.type);
   const isOutgoing = ["withdrawal","fee","stake","transfer_out"].includes(tx.type);
   return (
     <div className="flex items-center gap-4 px-5 py-4 hover:bg-ex-card2/30 transition-colors">
@@ -126,11 +129,13 @@ export default function WalletPage() {
   const [showWithdraw, setShowWithdraw]     = useState(false);
   const [selectedAsset, setSelectedAsset]   = useState("USDT");
   const [historyFilter, setHistoryFilter]   = useState<HistoryFilter>("all");
+  const [txCurrentPage, setTxCurrentPage]   = useState(1);
 
   // ── Deposit ────────────────────────────────────────────────────────────────
   const [network, setNetwork]               = useState<"TRC20" | "BEP20">("TRC20");
   const [copied, setCopied]                 = useState(false);
   const [checkingDeposit, setCheckingDeposit] = useState(false);
+  const [creatingWallet, setCreatingWallet] = useState(false);
   const [lastChecked, setLastChecked]       = useState<number | null>(null);
   const [incoming, setIncoming]             = useState<IncomingDeposit[]>([]);
   const [incomingBsc, setIncomingBsc]       = useState<IncomingDeposit[]>([]);
@@ -237,13 +242,28 @@ export default function WalletPage() {
     : WITHDRAWAL_FEES[selectedAsset];
 
   const filteredTxns = transactions.filter(tx => {
-    if (tx.type === "staking_referral") return false; // shown in referral section only
+    if (tx.type === "staking_referral") return false;
     if (historyFilter === "all")        return true;
     if (historyFilter === "deposit")    return tx.type === "deposit";
     if (historyFilter === "withdrawal") return tx.type === "withdrawal";
     if (historyFilter === "transfer")   return tx.type === "transfer_in" || tx.type === "transfer_out";
     return !["deposit","withdrawal","transfer_in","transfer_out"].includes(tx.type);
   });
+  const TX_PER_PAGE   = 15;
+  const totalTxPages  = Math.max(1, Math.ceil(filteredTxns.length / TX_PER_PAGE));
+  const paginatedTxns = filteredTxns.slice((txCurrentPage - 1) * TX_PER_PAGE, txCurrentPage * TX_PER_PAGE);
+
+  const exportTxCSV = () => {
+    const header = ["Date","Description","Type","Amount","Asset","Fee","Status"];
+    const rows   = filteredTxns.map(tx => [
+      tx.date, `"${tx.desc}"`, tx.type, tx.amount, tx.asset, tx.fee, tx.status,
+    ]);
+    const csv    = [header, ...rows].map(r => r.join(",")).join("\n");
+    const url    = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const a      = Object.assign(document.createElement("a"), { href: url, download: "transactions.csv" });
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -275,6 +295,21 @@ export default function WalletPage() {
     } catch {}
   }, []);
 
+  const handleCreateWallet = async () => {
+    setCreatingWallet(true);
+    try {
+      const res  = await fetch("/api/wallet/create-address", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error ?? t("create_wallet_failed")); return; }
+      toast.success(t("create_wallet_success"));
+      await hydrate();
+    } catch {
+      toast.error(t("create_wallet_failed"));
+    } finally {
+      setCreatingWallet(false);
+    }
+  };
+
   const runDepositCheck = useCallback(async (silent = true) => {
     if (!depositAddress) return;
     if (!silent) setCheckingDeposit(true);
@@ -284,12 +319,12 @@ export default function WalletPage() {
       setLastChecked(Date.now());
       if (data.credited > 0) {
         gtmEvent("deposit_credited", { asset: "USDT", amount: data.credited, network: "TRC20" });
-        toast.success(`${data.credited} USDT deposited to your wallet!`);
+        toast.success(t("deposit_credited_msg", { amount: data.credited }));
         await hydrate();
       }
       await fetchIncoming();
     } catch {
-      if (!silent) toast.error("Failed to check deposits");
+      if (!silent) toast.error(t("check_deposit_failed"));
     } finally {
       if (!silent) setCheckingDeposit(false);
     }
@@ -325,12 +360,12 @@ export default function WalletPage() {
       setLastChecked(Date.now());
       if (data.credited > 0) {
         gtmEvent("deposit_credited", { asset: "USDT", amount: data.credited, network: "BEP20" });
-        toast.success(`${data.credited} USDT (BEP20) deposited!`);
+        toast.success(t("deposit_bsc_credited_msg", { amount: data.credited }));
         await hydrate();
       }
       await fetchIncomingBsc();
     } catch {
-      if (!silent) toast.error("Failed to check BSC deposits");
+      if (!silent) toast.error(t("check_deposit_failed"));
     } finally {
       if (!silent) setCheckingDeposit(false);
     }
@@ -379,22 +414,22 @@ export default function WalletPage() {
         }),
       });
       const d = await r.json();
-      if (!r.ok) { toast.error(d.error ?? "Failed to send OTP"); return; }
+      if (!r.ok) { toast.error(d.error ?? t("send_otp_failed")); return; }
       setWdOtpSent(true);
       setWdResendIn(30);
-      toast.success("OTP sent to your email");
-    } catch { toast.error("Network error"); }
+      toast.success(t("otp_sent_msg"));
+    } catch { toast.error(t("network_error")); }
     finally { setWdOtpSending(false); }
   };
 
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(withdrawAmount);
-    if (!amt || amt <= 0)   { toast.error("Enter a valid amount"); return; }
-    if (amt > avail)        { toast.error("Insufficient balance"); return; }
-    if (!withdrawAddress)   { toast.error("Enter destination address"); return; }
-    if (!/^\d{6}$/.test(wdOtp)) { toast.error("Enter a valid 6-digit code"); return; }
-    if (!demoUser.totpEnabled && !wdOtpSent) { toast.error("Please send OTP first"); return; }
+    if (!amt || amt <= 0)   { toast.error(t("enter_valid_amount")); return; }
+    if (amt > avail)        { toast.error(t("insufficient_balance")); return; }
+    if (!withdrawAddress)   { toast.error(t("enter_destination_addr")); return; }
+    if (!/^\d{6}$/.test(wdOtp)) { toast.error(t("enter_valid_otp")); return; }
+    if (!demoUser.totpEnabled && !wdOtpSent) { toast.error(t("send_otp_first")); return; }
     setWithdrawLoading(true);
     try {
       const res  = await fetch("/api/wallet", {
@@ -406,13 +441,13 @@ export default function WalletPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) { toast.error(data.error || "Withdrawal failed"); return; }
+      if (!res.ok) { toast.error(data.error || t("withdrawal_failed")); return; }
       gtmEvent("withdrawal_submitted", { asset: selectedAsset, amount: amt, network: selectedAsset === "USDT" ? withdrawNetwork : undefined });
-      toast.success(data.message ?? "Withdrawal request submitted");
+      toast.success(data.message ?? t("withdrawal_submitted"));
       withdraw(selectedAsset, amt, withdrawAddress);
       setShowWithdraw(false);
     } catch {
-      toast.error("Network error");
+      toast.error(t("network_error"));
     } finally {
       setWithdrawLoading(false);
     }
@@ -426,14 +461,14 @@ export default function WalletPage() {
 
   // ── Transfer handlers ──────────────────────────────────────────────────────
   const lookupUid = async () => {
-    if (!/^\d{9}$/.test(txUid)) { setTxLookupError("Enter a valid 9-digit UID"); return; }
+    if (!/^\d{9}$/.test(txUid)) { setTxLookupError(t("enter_valid_uid")); return; }
     setTxLookupLoading(true); setTxLookupError(""); setTxRecipient(null);
     try {
       const res  = await fetch(`/api/wallet/lookup?uid=${txUid}`);
       const data = await res.json();
-      if (!res.ok) { setTxLookupError(data.error ?? "User not found"); return; }
+      if (!res.ok) { setTxLookupError(data.error ?? t("user_not_found")); return; }
       setTxRecipient(data);
-    } catch { setTxLookupError("Network error"); }
+    } catch { setTxLookupError(t("network_error")); }
     finally   { setTxLookupLoading(false); }
   };
 
@@ -451,10 +486,10 @@ export default function WalletPage() {
         body: JSON.stringify({ recipientUid: txRecipient!.uid, asset: txAsset, amount: parseFloat(txAmount) }),
       });
       const data = await res.json();
-      if (!res.ok) { setTxError(data.error ?? "Failed to send OTP"); return; }
+      if (!res.ok) { setTxError(data.error ?? t("send_otp_failed")); return; }
       setTxOtpSent(true);
-      toast.success("OTP sent to your email");
-    } catch { setTxError("Network error"); }
+      toast.success(t("otp_sent_msg"));
+    } catch { setTxError(t("network_error")); }
     finally   { setTxOtpSending(false); }
   };
 
@@ -466,22 +501,22 @@ export default function WalletPage() {
         body: JSON.stringify({ recipientUid: txRecipient!.uid, asset: txAsset, amount: parseFloat(txAmount), otp: txOtp }),
       });
       const data = await res.json();
-      if (!res.ok) { setTxError(data.error ?? "Transfer failed"); return; }
+      if (!res.ok) { setTxError(data.error ?? t("transfer_failed")); return; }
       setTxSuccess(true);
-      toast.success(`${txAmount} ${txAsset} sent to ${txRecipient!.name}!`);
+      toast.success(t("transfer_sent_toast", { amount: txAmount, asset: txAsset, name: txRecipient!.name }));
       await hydrate();
-    } catch { setTxError("Network error"); }
+    } catch { setTxError(t("network_error")); }
     finally   { setTxSubmitting(false); }
   };
 
   const openTransferConfirm = () => {
     const amt = parseFloat(txAmount);
     const bal = walletBalances[txAsset]?.available ?? 0;
-    if (!txRecipient)                       { toast.error("Look up a recipient first"); return; }
-    if (!amt || amt <= 0)                   { toast.error("Enter an amount"); return; }
-    if (amt < transferLimits.min)           { toast.error(`Minimum transfer is ${transferLimits.min} ${txAsset}`); return; }
-    if (amt > transferLimits.max)           { toast.error(`Maximum transfer is ${transferLimits.max} ${txAsset}`); return; }
-    if (amt > bal)                          { toast.error("Insufficient balance"); return; }
+    if (!txRecipient)                       { toast.error(t("lookup_recipient_first")); return; }
+    if (!amt || amt <= 0)                   { toast.error(t("enter_amount")); return; }
+    if (amt < transferLimits.min)           { toast.error(t("min_transfer_error", { min: transferLimits.min, asset: txAsset })); return; }
+    if (amt > transferLimits.max)           { toast.error(t("max_transfer_error", { max: transferLimits.max, asset: txAsset })); return; }
+    if (amt > bal)                          { toast.error(t("insufficient_balance")); return; }
     setTxOtp(""); setTxOtpSent(false); setTxError(""); setTxShowConfirm(true);
   };
 
@@ -496,7 +531,7 @@ export default function WalletPage() {
         videoRef.current.play();
         scanFrame();
       }
-    } catch { toast.error("Camera access denied"); setScanning(false); }
+    } catch { toast.error(t("camera_denied")); setScanning(false); }
   };
 
   const stopScanner = () => {
@@ -524,7 +559,7 @@ export default function WalletPage() {
         setTxUid(code.data);
         setTransferTab("send");
         setActiveTab("transfer");
-        toast.success("QR code scanned!");
+        toast.success(t("qr_scanned_msg"));
       } else {
         rafRef.current = requestAnimationFrame(scanFrame);
       }
@@ -686,14 +721,14 @@ export default function WalletPage() {
           {/* Recent activity */}
           <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-ex-border flex items-center justify-between">
-              <h3 className="font-semibold text-sm text-gray-200">Recent Activity</h3>
+              <h3 className="font-semibold text-sm text-gray-200">{t("recent_activity")}</h3>
               <button onClick={() => setActiveTab("history")}
-                className="text-xs text-ex-yellow/80 hover:text-ex-yellow font-semibold transition-colors">View all →</button>
+                className="text-xs text-ex-yellow/80 hover:text-ex-yellow font-semibold transition-colors">{t("view_all_btn")} →</button>
             </div>
             {transactions.length === 0 ? (
               <div className="text-center py-10 text-gray-600">
                 <Clock className="w-7 h-7 mx-auto mb-2 opacity-30" />
-                <p className="text-sm">No transactions yet</p>
+                <p className="text-sm">{t("no_transactions_yet")}</p>
               </div>
             ) : (
               <div className="divide-y divide-ex-border/50">
@@ -710,18 +745,18 @@ export default function WalletPage() {
       {activeTab === "assets" && (
         <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-ex-border flex items-center justify-between">
-            <h2 className="font-bold">Your Assets</h2>
-            <span className="text-xs text-gray-500">{ASSETS.length} assets</span>
+            <h2 className="font-bold">{t("your_assets_title")}</h2>
+            <span className="text-xs text-gray-500">{t("assets_count", { count: ASSETS.length })}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px]">
               <thead>
                 <tr className="text-xs text-gray-600 border-b border-ex-border/50 bg-ex-card2/30">
-                  <th className="text-left px-5 py-3 font-semibold">Asset</th>
-                  <th className="text-right px-5 py-3 font-semibold">Available</th>
-                  <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">Locked</th>
-                  <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">≈ USD</th>
-                  <th className="text-center px-5 py-3 font-semibold">Actions</th>
+                  <th className="text-left px-5 py-3 font-semibold">{t("th_asset")}</th>
+                  <th className="text-right px-5 py-3 font-semibold">{t("th_available")}</th>
+                  <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">{t("th_locked")}</th>
+                  <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">{t("th_usd")}</th>
+                  <th className="text-center px-5 py-3 font-semibold">{t("th_actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -760,15 +795,15 @@ export default function WalletPage() {
                         <div className="flex items-center justify-center gap-1.5">
                           <button onClick={() => setActiveTab("deposit")}
                             className="px-2.5 py-1.5 bg-ex-green/10 text-ex-green text-xs font-bold rounded-lg hover:bg-ex-green/20 border border-ex-green/20 transition-colors flex items-center gap-1">
-                            <ArrowDownLeft className="w-3 h-3" /> Deposit
+                            <ArrowDownLeft className="w-3 h-3" /> {t("deposit_btn")}
                           </button>
                           <button onClick={() => openWithdraw(sym)} disabled={bal <= 0}
                             className="px-2.5 py-1.5 bg-ex-card2 text-gray-300 text-xs font-bold rounded-lg hover:bg-ex-border border border-ex-border transition-colors disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1">
-                            <ArrowUpRight className="w-3 h-3" /> Withdraw
+                            <ArrowUpRight className="w-3 h-3" /> {t("withdraw_btn")}
                           </button>
                           <button onClick={() => { setTxAsset(sym); setActiveTab("transfer"); }} disabled={bal <= 0}
                             className="px-2.5 py-1.5 bg-ex-yellow/10 text-ex-yellow text-xs font-bold rounded-lg hover:bg-ex-yellow/20 border border-ex-yellow/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1">
-                            <Send className="w-3 h-3" /> Transfer
+                            <Send className="w-3 h-3" /> {t("transfer_tab")}
                           </button>
                         </div>
                       </td>
@@ -792,14 +827,14 @@ export default function WalletPage() {
                   <ArrowDownLeft className="w-5 h-5 text-ex-green" />
                 </div>
                 <div>
-                  <h2 className="font-bold text-white">Deposit USDT</h2>
-                  <p className="text-xs text-gray-500">Send to your unique wallet address</p>
+                  <h2 className="font-bold text-white">{t("deposit_usdt_title")}</h2>
+                  <p className="text-xs text-gray-500">{t("deposit_usdt_subtitle")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-xs bg-ex-green/10 border border-ex-green/20 rounded-full px-2.5 py-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-ex-green animate-pulse" />
                 <span className="text-ex-green font-semibold">
-                  {lastChecked ? timeAgo(lastChecked) : "Live"}
+                  {lastChecked ? timeAgo(lastChecked) : t("live_badge")}
                 </span>
               </div>
             </div>
@@ -844,7 +879,7 @@ export default function WalletPage() {
                           ? <Zap className="w-3.5 h-3.5 text-ex-yellow" />
                           : <Radio className="w-3.5 h-3.5 text-ex-blue animate-pulse" />}
                         <span className={`font-bold ${tx.confirmed ? "text-ex-yellow" : "text-ex-blue"}`}>
-                          {tx.confirmed ? "Deposit Detected" : "Incoming"}
+                          {tx.confirmed ? t("deposit_detected_label") : t("incoming")}
                         </span>
                       </div>
                       <span className="font-bold font-num text-ex-green">+{tx.amount} USDT</span>
@@ -859,29 +894,29 @@ export default function WalletPage() {
                           ? "bg-ex-green/15 text-ex-green border-ex-green/30"
                           : "bg-ex-card2 text-white border-ex-border hover:bg-ex-border"
                       }`}>
-                      {copied ? <><CheckCircle className="w-4 h-4" /> Copied!</> : <><Copy className="w-4 h-4" /> Copy Address</>}
+                      {copied ? <><CheckCircle className="w-4 h-4" /> {t("copied_btn")}</> : <><Copy className="w-4 h-4" /> {t("copy_address_btn")}</>}
                     </button>
                     <button onClick={handleManualCheck} disabled={checkingDeposit}
                       className="px-4 flex items-center gap-2 py-3 bg-ex-blue/10 text-ex-blue border border-ex-blue/20 rounded-xl text-sm font-bold hover:bg-ex-blue/20 transition-colors disabled:opacity-50">
                       {checkingDeposit
                         ? <Loader2 className="w-4 h-4 animate-spin" />
                         : <RefreshCw className="w-4 h-4" />}
-                      <span className="hidden sm:inline">Check</span>
+                      <span className="hidden sm:inline">{t("check_btn")}</span>
                     </button>
                   </div>
 
                   {/* Info grid */}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {(network === "TRC20" ? [
-                      { label: "Network",        value: "TRON (TRC20)" },
-                      { label: "Min Deposit",    value: "1 USDT" },
-                      { label: "Confirmations",  value: "20 blocks" },
-                      { label: "Credit Time",    value: "~1–5 min" },
+                      { label: t("info_network"),        value: "TRON (TRC20)" },
+                      { label: t("info_min_deposit"),    value: "1 USDT" },
+                      { label: t("info_confirmations"),  value: "20 blocks" },
+                      { label: t("info_credit_time"),    value: "~1–5 min" },
                     ] : [
-                      { label: "Network",        value: "BSC (BEP20)" },
-                      { label: "Min Deposit",    value: "1 USDT" },
-                      { label: "Confirmations",  value: "15 blocks" },
-                      { label: "Credit Time",    value: "~1–3 min" },
+                      { label: t("info_network"),        value: "BSC (BEP20)" },
+                      { label: t("info_min_deposit"),    value: "1 USDT" },
+                      { label: t("info_confirmations"),  value: "15 blocks" },
+                      { label: t("info_credit_time"),    value: "~1–3 min" },
                     ]).map(r => (
                       <div key={r.label} className="bg-ex-card2 border border-ex-border/50 rounded-xl p-3">
                         <div className="text-gray-600 mb-0.5">{r.label}</div>
@@ -899,7 +934,55 @@ export default function WalletPage() {
                   </div>
                 </>
               ) : (
-                <div className="text-sm text-gray-500 py-6 text-center">Deposit address not assigned. Please refresh the page.</div>
+                /* ── No deposit address: Create Wallet ── */
+                <div className="flex flex-col items-center gap-5 py-4">
+                  {/* Icon */}
+                  <div className="relative">
+                    <div className="w-20 h-20 rounded-2xl bg-ex-green/10 border border-ex-green/20 flex items-center justify-center shadow-lg shadow-ex-green/10">
+                      <Wallet className="w-9 h-9 text-ex-green" />
+                    </div>
+                    <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-ex-bg border border-ex-border flex items-center justify-center">
+                      <Plus className="w-3.5 h-3.5 text-ex-green" />
+                    </div>
+                  </div>
+
+                  {/* Text */}
+                  <div className="text-center space-y-1.5">
+                    <h3 className="text-base font-bold text-white">{t("create_wallet_title")}</h3>
+                    <p className="text-xs text-gray-400 leading-relaxed max-w-[260px]">{t("create_wallet_desc")}</p>
+                  </div>
+
+                  {/* Feature pills */}
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {[
+                      { icon: <Shield className="w-3 h-3" />, label: t("create_wallet_secure") },
+                      { icon: <Zap className="w-3 h-3" />    , label: t("create_wallet_instant") },
+                      { icon: <RefreshCw className="w-3 h-3" />, label: t("create_wallet_onetime") },
+                    ].map(f => (
+                      <span key={f.label} className="flex items-center gap-1.5 text-xs font-medium text-gray-300 bg-ex-card2 border border-ex-border rounded-full px-2.5 py-1">
+                        <span className="text-ex-green">{f.icon}</span>
+                        {f.label}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Create button */}
+                  <button
+                    onClick={handleCreateWallet}
+                    disabled={creatingWallet}
+                    className="w-full flex items-center justify-center gap-2 py-3.5 bg-ex-green text-black font-black rounded-xl text-sm hover:bg-green-400 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-ex-green/20">
+                    {creatingWallet
+                      ? <><Loader2 className="w-4 h-4 animate-spin" />{t("create_wallet_creating")}</>
+                      : <><Wallet className="w-4 h-4" />{t("create_wallet_btn")}</>
+                    }
+                  </button>
+
+                  {/* Security notice */}
+                  <div className="flex items-start gap-2 bg-ex-blue/8 border border-ex-blue/20 rounded-xl p-3 text-xs text-ex-blue w-full">
+                    <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{t("create_wallet_security_note")}</span>
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -1079,7 +1162,7 @@ export default function WalletPage() {
                       </div>
                       <button onClick={stopScanner}
                         className="flex items-center gap-2 px-6 py-2.5 bg-ex-red/10 border border-ex-red/30 text-ex-red rounded-xl text-sm font-bold hover:bg-ex-red/20 transition-colors">
-                        <X className="w-4 h-4" /> Cancel
+                        <X className="w-4 h-4" /> {t("scan_cancel")}
                       </button>
                     </div>
                   )}
@@ -1093,30 +1176,119 @@ export default function WalletPage() {
       {/* ═══════════════ TAB: HISTORY ═══════════════ */}
       {activeTab === "history" && (
         <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+          {/* Header */}
           <div className="px-5 py-4 border-b border-ex-border flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-bold">Transaction History</h2>
-            <div className="flex gap-1.5 flex-wrap">
-              {(["all", "deposit", "withdrawal", "transfer", "other"] as const).map(f => (
-                <button key={f} onClick={() => setHistoryFilter(f)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
-                    historyFilter === f
-                      ? "bg-ex-yellow text-black"
-                      : "bg-ex-card2 text-gray-500 hover:text-white border border-ex-border"
-                  }`}>
-                  {f}
-                </button>
-              ))}
+            <div>
+              <h2 className="font-bold">{t("transaction_history")}</h2>
+              <p className="text-xs text-gray-500 mt-0.5">{t("records_count", { count: filteredTxns.length })}</p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex gap-1 p-1 bg-ex-card2 rounded-xl border border-ex-border">
+                {(["all", "deposit", "withdrawal", "transfer", "other"] as const).map(f => (
+                  <button key={f} onClick={() => { setHistoryFilter(f); setTxCurrentPage(1); }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
+                      historyFilter === f ? "bg-ex-yellow text-black shadow-sm" : "text-gray-400 hover:text-white"
+                    }`}>
+                    {t(`filter_${f}` as "filter_all")}
+                  </button>
+                ))}
+              </div>
+              <button onClick={exportTxCSV}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ex-card2 border border-ex-border text-xs font-semibold text-gray-400 hover:text-white hover:border-ex-yellow transition-all">
+                <Download className="w-3.5 h-3.5" /> {t("export_csv")}
+              </button>
             </div>
           </div>
+
           {filteredTxns.length === 0 ? (
-            <div className="text-center py-14 text-gray-600">
+            <div className="text-center py-16 text-gray-600">
               <Clock className="w-8 h-8 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">No transactions found</p>
+              <p className="text-sm">{t("no_transactions_found")}</p>
             </div>
           ) : (
-            <div className="divide-y divide-ex-border/50">
-              {filteredTxns.map(tx => <TxRow key={tx.id} tx={tx} hideBalance={hideBalance} />)}
-            </div>
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px]">
+                  <thead>
+                    <tr className="text-[11px] uppercase tracking-wider text-gray-500 border-b border-ex-border bg-ex-card2/30">
+                      <th className="text-left px-5 py-3 font-semibold">{t("th_date")}</th>
+                      <th className="text-left px-5 py-3 font-semibold">{t("th_description")}</th>
+                      <th className="text-right px-5 py-3 font-semibold">{t("th_amount")}</th>
+                      <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">{t("th_fee")}</th>
+                      <th className="text-right px-5 py-3 font-semibold">{t("th_status")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ex-border/30">
+                    {paginatedTxns.map(tx => {
+                      const isInc = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning"].includes(tx.type);
+                      const isOut = ["withdrawal","fee","stake","transfer_out"].includes(tx.type);
+                      return (
+                        <tr key={tx.id} className="hover:bg-ex-card2/25 transition-colors group">
+                          <td className="px-5 py-4 text-xs text-gray-400 whitespace-nowrap font-mono">{tx.date}</td>
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <TxIcon type={tx.type} />
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium text-white/90 truncate max-w-[200px] leading-tight">{tx.desc}</div>
+                                {tx.txHash && (
+                                  <a href={tx.desc?.includes("BEP20") ? `${BSC_SCAN}/${tx.txHash}` : `${TRON_SCAN}/${tx.txHash}`}
+                                    target="_blank" rel="noopener noreferrer"
+                                    className="text-[11px] font-mono text-ex-blue hover:underline inline-flex items-center gap-0.5 mt-0.5"
+                                    onClick={e => e.stopPropagation()}>
+                                    {tx.txHash.slice(0, 12)}… <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className={`px-5 py-4 text-right font-semibold font-num text-sm whitespace-nowrap ${isInc ? "text-ex-green" : isOut ? "text-ex-red" : "text-gray-300"}`}>
+                            {isInc ? "+" : "−"}{hideBalance ? "••••" : tx.amount.toLocaleString("en-US", { maximumFractionDigits: 6 })}
+                            <span className="text-xs font-normal text-gray-500 ml-1">{tx.asset}</span>
+                          </td>
+                          <td className="px-5 py-4 text-right text-xs text-gray-500 hidden md:table-cell whitespace-nowrap">
+                            {(tx.fee ?? 0) > 0 ? <span>{tx.fee} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">—</span>}
+                          </td>
+                          <td className="px-5 py-4 text-right">
+                            <StatusChip status={tx.status} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              <div className="px-5 py-3.5 border-t border-ex-border flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-gray-500">
+                  {t("pagination_info", { from: (txCurrentPage - 1) * TX_PER_PAGE + 1, to: Math.min(txCurrentPage * TX_PER_PAGE, filteredTxns.length), total: filteredTxns.length })}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button disabled={txCurrentPage === 1} onClick={() => setTxCurrentPage(p => p - 1)}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg border border-ex-border text-gray-400 hover:text-white hover:border-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  {Array.from({ length: totalTxPages }, (_, i) => i + 1).filter(p =>
+                    p === 1 || p === totalTxPages || Math.abs(p - txCurrentPage) <= 1
+                  ).reduce<(number | "…")[]>((acc, p, idx, arr) => {
+                    if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("…");
+                    acc.push(p);
+                    return acc;
+                  }, []).map((p, i) =>
+                    p === "…"
+                      ? <span key={`e${i}`} className="w-8 h-8 flex items-center justify-center text-xs text-gray-600">…</span>
+                      : <button key={p} onClick={() => setTxCurrentPage(p as number)}
+                          className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-all ${
+                            txCurrentPage === p ? "bg-ex-yellow text-black" : "text-gray-400 hover:text-white hover:bg-ex-card2 border border-transparent hover:border-ex-border"
+                          }`}>{p}</button>
+                  )}
+                  <button disabled={txCurrentPage === totalTxPages} onClick={() => setTxCurrentPage(p => p + 1)}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg border border-ex-border text-gray-400 hover:text-white hover:border-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -1157,7 +1329,7 @@ export default function WalletPage() {
                       <span className="text-xl font-black text-ex-yellow font-num">{txAmount} {txAsset}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                      <span className="text-gray-500">Fee</span>
+                      <span className="text-gray-500">{t("th_fee")}</span>
                       <span className="text-ex-green font-bold">{t("free_label")}</span>
                     </div>
                   </div>
@@ -1243,18 +1415,16 @@ export default function WalletPage() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-ex-yellow" />
-                <h3 className="font-black text-base">Withdrawal Address Whitelist</h3>
+                <h3 className="font-black text-base">{t("whitelist_title")}</h3>
               </div>
               <button onClick={() => setWlAddOpen(true)}
                 className="flex items-center gap-1.5 px-3 py-2 bg-ex-yellow/10 border border-ex-yellow/30 text-ex-yellow rounded-xl text-xs font-bold hover:bg-ex-yellow/20 transition-colors">
-                <Plus className="w-3.5 h-3.5" /> Add Address
+                <Plus className="w-3.5 h-3.5" /> {t("add_address_btn")}
               </button>
             </div>
             <div className={`flex items-center gap-2 text-xs rounded-xl px-3 py-2 ${wlEnforced ? "bg-ex-yellow/10 border border-ex-yellow/20 text-ex-yellow" : "bg-ex-blue/10 border border-ex-blue/20 text-ex-blue"}`}>
               <Shield className="w-3.5 h-3.5 shrink-0" />
-              {wlEnforced
-                ? "Whitelist enforced — withdrawals only allowed to active addresses below."
-                : "Whitelist not enforced — you can withdraw to any address."}
+              {wlEnforced ? t("whitelist_enforced_msg") : t("whitelist_not_enforced_msg")}
             </div>
           </div>
 
@@ -1264,8 +1434,8 @@ export default function WalletPage() {
           ) : wlEntries.length === 0 ? (
             <div className="bg-ex-card border border-ex-border rounded-2xl p-8 text-center">
               <ShieldCheck className="w-10 h-10 text-gray-700 mx-auto mb-3" />
-              <p className="text-gray-500 text-sm">No whitelisted addresses yet.</p>
-              <p className="text-gray-600 text-xs mt-1">Add an address to protect your withdrawals.</p>
+              <p className="text-gray-500 text-sm">{t("no_whitelist_entries")}</p>
+              <p className="text-gray-600 text-xs mt-1">{t("whitelist_add_hint")}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -1285,25 +1455,25 @@ export default function WalletPage() {
                             isPendingOtp ? "bg-ex-blue/15 text-ex-blue" :
                                            "bg-gray-800 text-gray-500"
                           }`}>
-                            {isActive ? "Active" : isCooling ? `~${e.activationInHours}h left` : isPendingOtp ? "Verify OTP" : e.status}
+                            {isActive ? t("active_badge") : isCooling ? `~${e.activationInHours}h left` : isPendingOtp ? t("wl_status_verify_otp") : e.status}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 mb-1">
                           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${e.network === "TRC20" ? "bg-red-900/40 text-red-400" : "bg-yellow-900/30 text-yellow-400"}`}>{e.network}</span>
                           <span className="font-mono text-xs text-gray-400 truncate">{e.address.slice(0,10)}…{e.address.slice(-8)}</span>
-                          <button onClick={async () => { await navigator.clipboard.writeText(e.address).catch(() => {}); toast.success("Copied"); }}
+                          <button onClick={async () => { await navigator.clipboard.writeText(e.address).catch(() => {}); toast.success(t("copied_msg")); }}
                             className="text-gray-600 hover:text-gray-300 transition-colors shrink-0">
                             <Copy className="w-3 h-3" />
                           </button>
                         </div>
                         {isCooling && (
-                          <p className="text-[10px] text-gray-600">24-hour security cooling period. Active {e.activatedAt ? new Date(e.activatedAt).toLocaleString() : "soon"}.</p>
+                          <p className="text-[10px] text-gray-600">{t("cooling_active_msg", { time: e.activatedAt ? new Date(e.activatedAt).toLocaleString() : "soon" })}</p>
                         )}
                         {isPendingOtp && (
                           <div className="flex gap-2 mt-2">
                             <button onClick={() => { setWlOtpEntry({ id: e.id, network: e.network, address: e.address, label: e.label }); setWlOtp(""); }}
                               className="text-xs px-3 py-1.5 bg-ex-blue/15 border border-ex-blue/30 text-ex-blue rounded-lg font-bold hover:bg-ex-blue/25 transition-colors">
-                              Enter OTP
+                              {t("enter_otp_label")}
                             </button>
                             <button onClick={async () => {
                               setWlOtpSending(true);
@@ -1312,24 +1482,24 @@ export default function WalletPage() {
                                   method: "POST", headers: { "Content-Type": "application/json" },
                                   body: JSON.stringify({ entryId: e.id, network: e.network, address: e.address, label: e.label }),
                                 });
-                                toast[r.ok ? "success" : "error"](r.ok ? "OTP resent to your email" : "Failed to resend OTP");
-                              } catch { toast.error("Network error"); }
+                                toast[r.ok ? "success" : "error"](r.ok ? t("wl_otp_resent") : t("wl_otp_resend_failed"));
+                              } catch { toast.error(t("network_error")); }
                               finally { setWlOtpSending(false); }
                             }} disabled={wlOtpSending}
                               className="text-xs px-3 py-1.5 bg-ex-card2 border border-ex-border text-gray-400 rounded-lg font-bold hover:text-white transition-colors disabled:opacity-50">
-                              {wlOtpSending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Resend OTP"}
+                              {wlOtpSending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("resend_btn")}
                             </button>
                           </div>
                         )}
                       </div>
                       <button onClick={async () => {
-                        if (!confirm(`Remove "${e.label}" from whitelist?`)) return;
+                        if (!confirm(t("wl_remove_confirm", { label: e.label }))) return;
                         const r = await fetch("/api/wallet/whitelist", {
                           method: "POST", headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ action: "remove", entryId: e.id }),
                         });
-                        if (r.ok) { toast.success("Address removed"); fetchWhitelist(); }
-                        else toast.error("Failed to remove");
+                        if (r.ok) { toast.success(t("wl_addr_removed")); fetchWhitelist(); }
+                        else toast.error(t("wl_remove_failed"));
                       }} className="text-gray-600 hover:text-ex-red transition-colors shrink-0 mt-0.5">
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1345,13 +1515,13 @@ export default function WalletPage() {
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
               <div className="bg-ex-card border border-ex-border rounded-2xl w-full max-w-md shadow-2xl">
                 <div className="flex items-center justify-between p-5 border-b border-ex-border">
-                  <h3 className="font-black text-base">Add Withdrawal Address</h3>
+                  <h3 className="font-black text-base">{t("add_withdrawal_title")}</h3>
                   <button onClick={() => { setWlAddOpen(false); setWlAddress(""); setWlLabel(""); }} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
                 <div className="p-5 space-y-4">
                   <div className="flex items-start gap-2 bg-ex-yellow/8 border border-ex-yellow/20 rounded-xl p-3 text-xs text-ex-yellow">
                     <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>After OTP verification, the address enters a <strong>24-hour security cooling period</strong> before it can be used for withdrawals.</span>
+                    <span>{t("cooling_period_note")}</span>
                   </div>
                   <div className="flex p-1 bg-ex-bg border border-ex-border rounded-xl gap-1">
                     {(["TRC20", "BSC"] as const).map(n => (
@@ -1362,13 +1532,13 @@ export default function WalletPage() {
                     ))}
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">Label</label>
-                    <input className="ex-input w-full" placeholder="e.g. My Binance Wallet" maxLength={50}
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">{t("label_field")}</label>
+                    <input className="ex-input w-full" placeholder={t("label_placeholder")} maxLength={50}
                       value={wlLabel} onChange={e => setWlLabel(e.target.value)} />
                   </div>
                   <div>
                     <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
-                      {wlNetwork === "TRC20" ? "TRON Address (T...)" : "BSC Address (0x...)"}
+                      {wlNetwork === "TRC20" ? t("tron_addr_label") : t("bsc_addr_label")}
                     </label>
                     <input className="ex-input font-mono text-sm w-full"
                       placeholder={wlNetwork === "TRC20" ? "T..." : "0x..."}
@@ -1383,15 +1553,15 @@ export default function WalletPage() {
                           body: JSON.stringify({ action: "add", network: wlNetwork, address: wlAddress.trim(), label: wlLabel.trim() }),
                         });
                         const d = await r.json();
-                        if (!r.ok) { toast.error(d.error ?? "Failed to add address"); return; }
-                        toast.success("Address added — check your email for the verification code.");
+                        if (!r.ok) { toast.error(d.error ?? t("add_addr_failed")); return; }
+                        toast.success(t("wl_addr_added"));
                         setWlAddOpen(false); setWlAddress(""); setWlLabel("");
                         await fetchWhitelist();
-                      } catch { toast.error("Network error"); }
+                      } catch { toast.error(t("network_error")); }
                       finally { setWlSubmitting(false); }
                     }}
                     className="btn-primary w-full py-3 font-black disabled:opacity-40">
-                    {wlSubmitting ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Adding…</> : "Add & Send Verification Code"}
+                    {wlSubmitting ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("adding_btn")}</> : t("add_verify_btn")}
                   </button>
                 </div>
               </div>
@@ -1403,11 +1573,11 @@ export default function WalletPage() {
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
               <div className="bg-ex-card border border-ex-border rounded-2xl w-full max-w-sm shadow-2xl">
                 <div className="flex items-center justify-between p-5 border-b border-ex-border">
-                  <h3 className="font-black text-base">Verify Address</h3>
+                  <h3 className="font-black text-base">{t("verify_address_title")}</h3>
                   <button onClick={() => { setWlOtpEntry(null); setWlOtp(""); }} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors"><X className="w-5 h-5" /></button>
                 </div>
                 <div className="p-5 space-y-4">
-                  <p className="text-sm text-gray-400">Enter the 6-digit code sent to your email to verify <strong className="text-white">{wlOtpEntry.label}</strong>.</p>
+                  <p className="text-sm text-gray-400">{t("verify_address_desc", { label: wlOtpEntry.label })}</p>
                   <div className="bg-ex-card2 border border-ex-border rounded-xl p-3 text-xs font-mono text-gray-500 truncate">{wlOtpEntry.address}</div>
                   <input type="text" inputMode="numeric" maxLength={6}
                     placeholder="000000" autoComplete="one-time-code"
@@ -1423,15 +1593,15 @@ export default function WalletPage() {
                           body: JSON.stringify({ action: "verify_otp", entryId: wlOtpEntry!.id, otp: wlOtp }),
                         });
                         const d = await r.json();
-                        if (!r.ok) { toast.error(d.error ?? "Verification failed"); return; }
-                        toast.success(d.message ?? "Address verified — cooling period started.");
+                        if (!r.ok) { toast.error(d.error ?? t("verification_failed")); return; }
+                        toast.success(d.message ?? t("wl_addr_verified"));
                         setWlOtpEntry(null); setWlOtp("");
                         await fetchWhitelist();
-                      } catch { toast.error("Network error"); }
+                      } catch { toast.error(t("network_error")); }
                       finally { setWlVerifying(false); }
                     }}
                     className="btn-primary w-full py-3 font-black disabled:opacity-40">
-                    {wlVerifying ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Verifying…</> : <><CheckCircle2 className="w-4 h-4 inline mr-2" />Confirm Address</>}
+                    {wlVerifying ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("verifying_btn")}</> : <><CheckCircle2 className="w-4 h-4 inline mr-2" />{t("confirm_address_btn")}</>}
                   </button>
                 </div>
               </div>
@@ -1446,8 +1616,8 @@ export default function WalletPage() {
           <div className="bg-ex-card border border-ex-border rounded-2xl w-full max-w-md shadow-2xl">
             <div className="flex items-center justify-between p-5 border-b border-ex-border">
               <div>
-                <h3 className="text-lg font-black">Withdraw {selectedAsset}</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Withdraw to external address</p>
+                <h3 className="text-lg font-black">{t("withdraw_title", { asset: selectedAsset })}</h3>
+                <p className="text-xs text-gray-500 mt-0.5">{t("withdraw_subtitle")}</p>
               </div>
               <button onClick={() => setShowWithdraw(false)} className="text-gray-500 hover:text-white w-8 h-8 flex items-center justify-center rounded-lg hover:bg-ex-card2 transition-colors">
                 <X className="w-5 h-5" />
@@ -1481,27 +1651,27 @@ export default function WalletPage() {
                   </div>
                   <div className="flex items-start gap-2 bg-ex-red/8 border border-ex-red/20 rounded-xl p-3 text-xs text-ex-red mb-4">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>Transactions are irreversible. Double-check the address before submitting.</span>
+                    <span>{t("wd_irreversible_note")}</span>
                   </div>
                 </>
               )}
               {selectedAsset !== "USDT" && (
                 <div className="flex items-center gap-2 bg-ex-blue/10 border border-ex-blue/20 rounded-xl p-3 text-xs text-ex-blue mb-4">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>Non-USDT withdrawals are processed manually within 24 hours.</span>
+                  <span>{t("wd_non_usdt_note")}</span>
                 </div>
               )}
 
               <form onSubmit={handleWithdraw} className="space-y-4">
                 <div className="flex justify-between items-center bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-sm">
-                  <span className="text-gray-500">Available</span>
+                  <span className="text-gray-500">{t("th_available")}</span>
                   <span className="font-bold font-num">{avail.toLocaleString("en-US", { maximumFractionDigits: 6 })} {selectedAsset}</span>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">
                     {selectedAsset === "USDT"
-                      ? withdrawNetwork === "TRC20" ? "TRON Address (T...)" : "BSC Address (0x...)"
+                      ? withdrawNetwork === "TRC20" ? t("tron_addr_label") : t("bsc_addr_label")
                       : `${selectedAsset} Address`}
                   </label>
                   {/* When whitelist is enforced for USDT, show dropdown of active addresses */}
@@ -1511,7 +1681,7 @@ export default function WalletPage() {
                       return activeEntries.length === 0 ? (
                         <div className="flex items-center gap-2 text-xs text-ex-yellow bg-ex-yellow/10 border border-ex-yellow/20 rounded-xl px-4 py-3">
                           <Shield className="w-3.5 h-3.5 shrink-0" />
-                          No active {withdrawNetwork} addresses in your whitelist. Add one in the Whitelist tab (24h activation required).
+                          {t("no_active_wl", { network: withdrawNetwork })}
                         </div>
                       ) : (
                         <select
@@ -1520,7 +1690,7 @@ export default function WalletPage() {
                           value={withdrawAddress}
                           onChange={e => setWithdrawAddress(e.target.value)}
                         >
-                          <option value="">— Select whitelisted address —</option>
+                          <option value="">{t("select_wl_address")}</option>
                           {activeEntries.map(e => (
                             <option key={e.id} value={e.address}>
                               {e.label ? `${e.label} · ` : ""}{e.address}
@@ -1540,9 +1710,9 @@ export default function WalletPage() {
 
                 <div>
                   <div className="flex justify-between items-center mb-2">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Amount</label>
+                    <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">{t("th_amount")}</label>
                     <button type="button" onClick={() => setWithdrawAmount(String(avail))}
-                      className="text-xs text-ex-yellow hover:underline font-black">MAX</button>
+                      className="text-xs text-ex-yellow hover:underline font-black">{t("max_btn")}</button>
                   </div>
                   <div className="relative">
                     <input className="ex-input font-num w-full text-lg pr-20" type="number" required step="any"
@@ -1556,11 +1726,11 @@ export default function WalletPage() {
                 {wdFee && withdrawAmount && (
                   <div className="bg-ex-card2 border border-ex-border rounded-xl p-3 text-xs space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Network Fee</span>
+                      <span className="text-gray-500">{t("network_fee_label")}</span>
                       <span className="font-bold">{wdFee.fee} {selectedAsset}</span>
                     </div>
                     <div className="flex justify-between font-bold">
-                      <span className="text-gray-400">You Receive</span>
+                      <span className="text-gray-400">{t("you_receive_label")}</span>
                       <span className="text-ex-green font-num">
                         {Math.max(0, parseFloat(withdrawAmount || "0") - wdFee.fee).toFixed(6)} {selectedAsset}
                       </span>
@@ -1572,8 +1742,8 @@ export default function WalletPage() {
                 <div className="border border-ex-border rounded-xl p-4 space-y-3">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     {demoUser.totpEnabled
-                      ? <><span className="w-5 h-5 rounded-full bg-ex-yellow/15 border border-ex-yellow/30 flex items-center justify-center shrink-0 text-ex-yellow text-xs">🔐</span> Enter authenticator code</>
-                      : <><span className="w-5 h-5 rounded-full bg-ex-blue/15 border border-ex-blue/30 flex items-center justify-center shrink-0 text-ex-blue text-xs">✉</span> Email verification</>
+                      ? <><span className="w-5 h-5 rounded-full bg-ex-yellow/15 border border-ex-yellow/30 flex items-center justify-center shrink-0 text-ex-yellow text-xs">🔐</span> {t("enter_auth_code")}</>
+                      : <><span className="w-5 h-5 rounded-full bg-ex-blue/15 border border-ex-blue/30 flex items-center justify-center shrink-0 text-ex-blue text-xs">✉</span> {t("email_verification_badge")}</>
                     }
                   </div>
                   {!demoUser.totpEnabled && (
@@ -1581,14 +1751,14 @@ export default function WalletPage() {
                       {!wdOtpSent ? (
                         <button type="button" onClick={requestWdOtp} disabled={wdOtpSending}
                           className="text-xs flex items-center gap-1.5 text-ex-yellow hover:text-ex-yellow/80 disabled:text-gray-500 transition-colors">
-                          {wdOtpSending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending…</> : "Send OTP to my email"}
+                          {wdOtpSending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> {t("wd_sending_otp")}</> : t("wd_send_otp_btn")}
                         </button>
                       ) : (
                         <div className="flex items-center justify-between">
-                          <span className="text-xs text-ex-green">✓ OTP sent — check your email</span>
+                          <span className="text-xs text-ex-green">{t("wd_otp_sent")}</span>
                           <button type="button" onClick={() => { setWdOtp(""); requestWdOtp(); }} disabled={wdResendIn > 0 || wdOtpSending}
                             className="text-xs text-gray-400 hover:text-white disabled:text-gray-600 transition-colors">
-                            {wdResendIn > 0 ? `Resend in ${wdResendIn}s` : "Resend"}
+                            {wdResendIn > 0 ? t("resend_in_seconds", { n: wdResendIn }) : t("resend_btn")}
                           </button>
                         </div>
                       )}
@@ -1596,7 +1766,7 @@ export default function WalletPage() {
                   )}
                   <input
                     type="text" inputMode="numeric" maxLength={6}
-                    placeholder={demoUser.totpEnabled ? "Authenticator Code" : "Enter OTP"}
+                    placeholder={demoUser.totpEnabled ? t("authenticator_code_label") : t("enter_otp_label")}
                     autoComplete="one-time-code"
                     value={wdOtp}
                     onChange={e => setWdOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -1606,7 +1776,7 @@ export default function WalletPage() {
 
                 <button type="submit" className="btn-primary w-full py-4 font-black disabled:opacity-40"
                   disabled={withdrawLoading || wdOtp.length !== 6 || (!demoUser.totpEnabled && !wdOtpSent)}>
-                  {withdrawLoading ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Processing...</> : `Withdraw ${selectedAsset}`}
+                  {withdrawLoading ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />{t("withdraw_processing")}</> : t("withdraw_title", { asset: selectedAsset })}
                 </button>
               </form>
             </div>

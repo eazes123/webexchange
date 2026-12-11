@@ -634,7 +634,7 @@ export default function TradePage() {
     <div className="min-h-screen" style={{ background: "var(--ex-card2)" }}>
 
       {/* ── Top bar ── */}
-      <div className="relative z-[50] border-b border-ex-border px-3 sm:px-4 py-2 flex items-center gap-3 sm:gap-6" style={{ background: "var(--ex-card2)" }}>
+      <div className="relative z-[10] border-b border-ex-border px-3 sm:px-4 py-2 flex items-center gap-3 sm:gap-6" style={{ background: "var(--ex-card2)" }}>
 
         {/* Mode tabs */}
         <div className="flex gap-0.5 bg-ex-card rounded-lg p-0.5 flex-shrink-0">
