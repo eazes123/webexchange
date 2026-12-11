@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "Register on GROXchange to trade BTC, ETH, BNB, SOL and 300+ more spot pairs with low 0.1% fees and deep liquidity.",
   alternates: { canonical: "https://groxchange.com/register" },
   openGraph: {
-    title: "Create Account — GROXchange",
+    title: "Create Account | GROXchange",
     url: "https://groxchange.com/register",
   },
 };

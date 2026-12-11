@@ -159,7 +159,7 @@ export default function RefPanelPage() {
           </button>
         </div>
         <p className="text-xs mt-2" style={{ color: "var(--ex-fg-dim, var(--ex-fg-muted))" }}>
-          Code: <span className="font-mono font-bold">{marketer.refCode}</span> — share this link to earn commissions when referred users stake.
+          Code: <span className="font-mono font-bold">{marketer.refCode}</span>. Share this link to earn commissions when referred users stake.
         </p>
       </div>
 
@@ -186,7 +186,7 @@ export default function RefPanelPage() {
           <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--ex-yellow, #f59e0b)" }} />
           <span>
             <span className="font-bold" style={{ color: "var(--ex-yellow, #f59e0b)" }}>${fmt(marketer.pendingBalance)} USDT</span>
-            <span style={{ color: "var(--ex-fg-muted)" }}> in clearance — will be available after the clearance period set by admin.</span>
+            <span style={{ color: "var(--ex-fg-muted)" }}> in clearance. Will be available after the clearance period set by admin.</span>
           </span>
         </div>
       )}
@@ -208,7 +208,7 @@ export default function RefPanelPage() {
       {/* Overview tab — earnings chart */}
       {tab === "overview" && (
         <div className="rounded-2xl p-5 border" style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
-          <h3 className="font-semibold mb-4 text-sm">Earnings — Last 6 Months</h3>
+          <h3 className="font-semibold mb-4 text-sm">Earnings: Last 6 Months</h3>
           <div className="flex items-end gap-2" style={{ height: "7rem" }}>
             {earningsChart.map((p, i) => {
               const BAR_MAX_PX = 80;

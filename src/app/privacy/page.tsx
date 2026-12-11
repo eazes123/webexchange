@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — GROXchange",
+  title: "Privacy Policy | GROXchange",
   description: "GROXchange Privacy Policy: how we collect, use, and protect your personal information.",
 };
 

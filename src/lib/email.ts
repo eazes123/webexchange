@@ -162,7 +162,7 @@ export function sendKycApprovedEmail(to: string, fullName: string): Promise<void
   const firstName = fullName.split(" ")[0];
   return sendEmail({
     to,
-    subject: "🎉 KYC Approved — Start Earning",
+    subject: "🎉 KYC Approved: Start Earning",
     html: baseTemplate(`
       ${badge("✓ Identity Verified", "#0ecb81")}
       ${h1("KYC Approved!")}
@@ -394,7 +394,7 @@ export function sendWhitelistOtpEmail(
     : address;
   return sendEmail({
     to,
-    subject: "GROXchange — Whitelist Address Verification",
+    subject: "GROXchange: Whitelist Address Verification",
     html: baseTemplate(`
       ${badge("Whitelist Verification")}
       ${h1("Confirm Withdrawal Address")}

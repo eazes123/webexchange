@@ -134,8 +134,8 @@ function PlanInfoPopup({ plan, onClose }: { plan: Plan; onClose: () => void }) {
               <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("how_send_wallet_title")}</strong>: {t("how_send_wallet_desc", { coin: plan.earnCoin })}</li>
               <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("how_restake_title")}</strong>: {t("how_restake_desc")}</li>
               {plan.type === "fixed"
-                ? <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("plan_type_fixed")}</strong> — {t("how_fixed_note")}</li>
-                : <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("plan_type_flexible")}</strong> — {t("how_flexible_note")}</li>}
+                ? <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("plan_type_fixed")}</strong>: {t("how_fixed_note")}</li>
+                : <li className="flex items-start gap-2"><span className="text-ex-blue mt-0.5">•</span> <strong className="text-white">{t("plan_type_flexible")}</strong>: {t("how_flexible_note")}</li>}
             </ul>
           </div>
 

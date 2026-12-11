@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Terms of Service — GROXchange",
+  title: "Terms of Service | GROXchange",
   description: "GROXchange Terms of Service: rules governing your use of our platform, loan campaign, staking, and exchange services.",
 };
 

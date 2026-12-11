@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "Sign in to your GROXchange account to access spot trading, your wallet, and your staking dashboard.",
   alternates: { canonical: "https://groxchange.com/login" },
   openGraph: {
-    title: "Sign In — GROXchange",
+    title: "Sign In | GROXchange",
     url: "https://groxchange.com/login",
   },
 };

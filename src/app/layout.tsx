@@ -19,7 +19,7 @@ const BASE_URL = "https://groxchange.com";
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: "GROXchange — Professional Crypto Trading Exchange",
+    default: "GROXchange - Professional Crypto Trading Exchange",
     template: "%s | GROXchange",
   },
   description:
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: BASE_URL,
     siteName: "GROXchange",
-    title: "GROXchange — Professional Crypto Trading Exchange",
+    title: "GROXchange - Professional Crypto Trading Exchange",
     description:
       "Trade BTC, ETH & 300+ pairs on GROXchange with 0.1% fees and deep liquidity. Earn up to 120% APY with Simple Earn.",
     images: [
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "GROXchange — Professional Crypto Trading Exchange",
+        alt: "GROXchange - Professional Crypto Trading Exchange",
       },
     ],
   },
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     site: "@groxchange",
     creator: "@groxchange",
-    title: "GROXchange — Professional Crypto Trading Exchange",
+    title: "GROXchange - Professional Crypto Trading Exchange",
     description:
       "Trade crypto spot markets with 0.1% fees. Earn up to 120% APY with Simple Earn staking plans.",
     images: ["/og-image.png"],

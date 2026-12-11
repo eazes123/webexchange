@@ -126,7 +126,7 @@ export default function KycPage() {
       };
       if (d.step && d.step > 1) {
         setStep(Math.min(d.step, 4));
-        toast.info("Draft restored — please re-upload any files.", { duration: 4000 });
+        toast.info("Draft restored. Please re-upload any files.", { duration: 4000 });
       }
       setFormData(prev => ({
         ...prev,
