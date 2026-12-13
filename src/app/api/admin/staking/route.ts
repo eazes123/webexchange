@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
   if (action === "create_plan") {
     const { name, type, apy, minStake, lockDays, sortOrder, stakeCoin, earnCoin } = body;
-    if (!name || !type || apy === undefined) {
+    if (!name || String(name).trim().length === 0 || !type || apy === undefined) {
       return NextResponse.json({ error: "name, type, apy required" }, { status: 400 });
     }
     if (stakeCoin && !VALID_COINS.includes(stakeCoin)) {

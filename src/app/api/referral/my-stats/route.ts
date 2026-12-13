@@ -55,21 +55,27 @@ export async function GET(req: NextRequest) {
     .reduce((sum, w) => sum + w.amount, 0);
   const availableBalance = Math.max(0, totalEarned - totalWithdrawn - pendingAmount);
 
-  // Daily earning estimate
+  // Daily earning estimate — join with actual plan APY per referred user
   const stakedSignups = signups.filter(s => s.staked && s.stakeAmount && s.stakeAmount > 0);
   let dailyReferralEarning = 0;
   if (stakedSignups.length > 0) {
-    const { data: plan } = await supabaseAdmin
-      .from("staking_plans")
-      .select("apy")
-      .eq("status", "active")
-      .limit(1)
-      .single();
-    const planApy = Number(plan?.apy ?? 1.2);
+    const refereeIds = stakedSignups.map(s => s.refereeId).filter(Boolean) as string[];
+    // Get latest active position per referred user, with its plan APY
+    const { data: positions } = await supabaseAdmin
+      .from("staking_positions")
+      .select("user_id, staking_plans(apy)")
+      .in("user_id", refereeIds)
+      .eq("status", "active");
+    const apyByUser: Record<string, number> = {};
+    for (const p of positions ?? []) {
+      const apy = Number((p as any).staking_plans?.apy ?? 0);
+      if (apy > (apyByUser[p.user_id] ?? 0)) apyByUser[p.user_id] = apy;
+    }
     for (const s of stakedSignups) {
-      const amount       = Number(s.stakeAmount ?? 0);
+      const amount         = Number(s.stakeAmount ?? 0);
       const commissionRate = Number(s.commissionRate ?? 100);
-      dailyReferralEarning += amount * (planApy / 365) * (commissionRate / 100);
+      const apy            = apyByUser[s.refereeId] ?? 0;
+      dailyReferralEarning += amount * (apy / 365) * (commissionRate / 100);
     }
   }
 

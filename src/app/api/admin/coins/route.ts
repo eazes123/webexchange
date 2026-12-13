@@ -24,8 +24,14 @@ export async function POST(req: NextRequest) {
     if (!symbol || !name || priceUsdt === undefined) {
       return NextResponse.json({ error: "symbol, name, priceUsdt required" }, { status: 400 });
     }
+    if (Number(priceUsdt) <= 0 || isNaN(Number(priceUsdt))) {
+      return NextResponse.json({ error: "priceUsdt must be greater than 0" }, { status: 400 });
+    }
     if (!["manual", "coingecko"].includes(priceSource ?? "manual")) {
       return NextResponse.json({ error: "priceSource must be manual or coingecko" }, { status: 400 });
+    }
+    if (imageUrl && !String(imageUrl).startsWith("https://")) {
+      return NextResponse.json({ error: "imageUrl must start with https://" }, { status: 400 });
     }
     try {
       const coin = await createPlatformCoin({
@@ -46,6 +52,12 @@ export async function POST(req: NextRequest) {
   if (action === "update") {
     const { id, ...fields } = body;
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+    if (fields.priceUsdt !== undefined && (Number(fields.priceUsdt) <= 0 || isNaN(Number(fields.priceUsdt)))) {
+      return NextResponse.json({ error: "priceUsdt must be greater than 0" }, { status: 400 });
+    }
+    if (fields.imageUrl && !String(fields.imageUrl).startsWith("https://")) {
+      return NextResponse.json({ error: "imageUrl must start with https://" }, { status: 400 });
+    }
     try {
       await updatePlatformCoin(id, {
         symbol:      fields.symbol      ? String(fields.symbol).toUpperCase().trim() : undefined,

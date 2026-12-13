@@ -68,3 +68,75 @@ WHERE (total_earned > 0 OR total_withdrawn > 0)
 -- ── 4. Add coin column to referral_withdrawals ────────────────────────────────
 ALTER TABLE referral_withdrawals
   ADD COLUMN IF NOT EXISTS coin text NOT NULL DEFAULT 'USDT';
+
+-- ── 5. Performance indexes ───────────────────────────────────────────────────
+CREATE INDEX IF NOT EXISTS idx_platform_coins_active_sort
+  ON platform_coins(is_active, sort_order);
+
+CREATE INDEX IF NOT EXISTS idx_conversion_pairs_active
+  ON coin_conversion_pairs(from_coin, to_coin)
+  WHERE is_active = true;
+
+-- ── 6. Atomic helper: increment a single coin in referral_marketers.coin_balances
+-- Called by the cron to avoid lost-update races when multiple referrers earn concurrently.
+CREATE OR REPLACE FUNCTION increment_referral_coin_balance(
+  p_marketer_id uuid,
+  p_coin        text,
+  p_amount      numeric
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  UPDATE referral_marketers
+  SET coin_balances = jsonb_set(
+    COALESCE(coin_balances, '{}'),
+    ARRAY[p_coin],
+    to_jsonb(COALESCE((coin_balances->p_coin)::numeric, 0) + p_amount)
+  ),
+  -- keep legacy total_earned in sync for USDT
+  total_earned = CASE WHEN p_coin = 'USDT'
+    THEN COALESCE(total_earned, 0) + p_amount
+    ELSE total_earned
+  END
+  WHERE id = p_marketer_id;
+END;
+$$;
+
+-- ── 7. Atomic coin conversion: debit fromCoin, credit toCoin in one transaction
+-- Prevents the partial-update scenario (server crash between two separate UPDATE calls).
+CREATE OR REPLACE FUNCTION execute_coin_conversion(
+  p_user_id     uuid,
+  p_from_coin   text,
+  p_to_coin     text,
+  p_from_amount numeric,
+  p_to_amount   numeric
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_from_avail numeric;
+BEGIN
+  -- Re-check balance atomically (prevents TOCTOU between app-layer check and debit)
+  SELECT available INTO v_from_avail
+  FROM wallet_balances
+  WHERE user_id = p_user_id AND symbol = p_from_coin
+  FOR UPDATE;  -- row-level lock
+
+  IF v_from_avail IS NULL OR v_from_avail < p_from_amount THEN
+    RAISE EXCEPTION 'Insufficient % balance', p_from_coin;
+  END IF;
+
+  -- Debit
+  UPDATE wallet_balances
+  SET available = available - p_from_amount
+  WHERE user_id = p_user_id AND symbol = p_from_coin;
+
+  -- Credit (insert row if coin not yet in wallet)
+  INSERT INTO wallet_balances (user_id, symbol, available, locked)
+  VALUES (p_user_id, p_to_coin, p_to_amount, 0)
+  ON CONFLICT (user_id, symbol)
+  DO UPDATE SET available = wallet_balances.available + p_to_amount;
+END;
+$$;

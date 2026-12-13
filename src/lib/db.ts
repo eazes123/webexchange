@@ -1858,14 +1858,14 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
         if (referralEarning > 0) {
           const refEarnCoin = earnCoin; // referral commission in same coin as staking earn_coin
           const { data: mktr } = await supabaseAdmin.from("referral_marketers")
-            .select("total_earned, user_id, coin_balances").eq("id", signup.marketer_id).single();
+            .select("user_id").eq("id", signup.marketer_id).single();
           if (mktr && mktr.user_id !== pos.user_id) {
-            const cb = (mktr.coin_balances ?? {}) as Record<string, number>;
-            cb[refEarnCoin] = parseFloat(((cb[refEarnCoin] ?? 0) + referralEarning).toFixed(8));
-            const updatePayload: any = { coin_balances: cb };
-            // Keep legacy total_earned in sync for USDT
-            if (refEarnCoin === "USDT") updatePayload.total_earned = Number(mktr.total_earned ?? 0) + referralEarning;
-            await supabaseAdmin.from("referral_marketers").update(updatePayload).eq("id", signup.marketer_id);
+            // Atomic increment via Postgres RPC — no read-modify-write race possible
+            await supabaseAdmin.rpc("increment_referral_coin_balance", {
+              p_marketer_id: signup.marketer_id,
+              p_coin:        refEarnCoin,
+              p_amount:      referralEarning,
+            });
             await createTransaction({
               userId: mktr.user_id, type: "staking_referral", asset: refEarnCoin,
               amount: referralEarning, status: "completed", date: today,
@@ -1952,7 +1952,8 @@ export async function updatePlatformCoin(id: string, fields: Partial<{
   if ("coingeckoId" in fields)          row.coingecko_id = fields.coingeckoId;
   if (fields.sortOrder   !== undefined) row.sort_order   = fields.sortOrder;
   if (fields.isActive    !== undefined) row.is_active    = fields.isActive;
-  await supabaseAdmin.from("platform_coins").update(row).eq("id", id);
+  const { error } = await supabaseAdmin.from("platform_coins").update(row).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Coin Conversion Pairs ──────────────────────────────────────────────────────
@@ -2000,11 +2001,13 @@ export async function updateConversionPair(id: string, fields: Partial<{
   const row: any = {};
   if (fields.feePercent !== undefined) row.fee_percent = fields.feePercent;
   if (fields.isActive   !== undefined) row.is_active   = fields.isActive;
-  await supabaseAdmin.from("coin_conversion_pairs").update(row).eq("id", id);
+  const { error } = await supabaseAdmin.from("coin_conversion_pairs").update(row).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteConversionPair(id: string): Promise<void> {
-  await supabaseAdmin.from("coin_conversion_pairs").delete().eq("id", id);
+  const { error } = await supabaseAdmin.from("coin_conversion_pairs").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 // ── Coin Conversion (user action) ─────────────────────────────────────────────
@@ -2031,27 +2034,32 @@ export async function convertCoins(params: {
   const feeAmount   = parseFloat((gross * Number(pair.fee_percent ?? 0) / 100).toFixed(8));
   const toAmount    = parseFloat((gross - feeAmount).toFixed(8));
 
-  // Check user balance
+  // Check user balance (TOCTOU-safe: the RPC re-checks atomically)
   const wallets = await getUserWallet(userId);
   const fromWallet = wallets.find(w => w.symbol === fromCoin);
-  if (!fromWallet || fromWallet.available < fromAmount - 0.000001) {
+  if (!fromWallet || fromWallet.available < fromAmount) {
     throw new Error(`Insufficient ${fromCoin} balance`);
   }
 
   const date = new Date().toISOString().split("T")[0];
-  // Deduct from coin
-  await updateWalletBalance(userId, fromCoin, { available: -fromAmount });
-  // Credit to coin
-  await updateWalletBalance(userId, toCoin, { available: toAmount });
+  // Atomic debit+credit via Postgres RPC — crash between the two calls is impossible
+  const { error: rpcErr } = await supabaseAdmin.rpc("execute_coin_conversion", {
+    p_user_id:    userId,
+    p_from_coin:  fromCoin,
+    p_to_coin:    toCoin,
+    p_from_amount: fromAmount,
+    p_to_amount:  toAmount,
+  });
+  if (rpcErr) throw new Error(rpcErr.message);
 
   await Promise.all([
     createTransaction({
-      userId, type: "transfer_out", asset: fromCoin,
+      userId, type: "convert_out", asset: fromCoin,
       amount: fromAmount, status: "completed", date,
       desc: `Converted ${fromCoin} to ${toCoin}`,
     }),
     createTransaction({
-      userId, type: "transfer_in", asset: toCoin,
+      userId, type: "convert_in", asset: toCoin,
       amount: toAmount, status: "completed", date,
       desc: `Converted from ${fromCoin}`,
     }),
