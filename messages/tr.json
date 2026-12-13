@@ -1270,7 +1270,8 @@
     "nav_out": "Çık",
     "loading_account": "Hesabınız yükleniyor...",
     "nav_earn": "Basit Kazan",
-    "nav_referral": "Referans"
+    "nav_referral": "Referans",
+    "nav_convert": "Dönüştür"
   },
   "security": {
     "title": "Güvenlik",

@@ -5,7 +5,7 @@ import { useEffect, useState, Suspense } from "react";
 import { gtmEvent } from "@/lib/gtm";
 import {
   LayoutDashboard, ArrowUpRight,
-  LogOut, TrendingUp, Shield, Wallet, Zap, Users
+  LogOut, TrendingUp, Shield, Wallet, Zap, Users, ArrowUpDown
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const NAV = [
     { href: "/dashboard",  label: t("nav_dashboard"),  icon: LayoutDashboard },
     { href: "/earn",       label: t("nav_earn"),       icon: Zap },
+    { href: "/convert",    label: t("nav_convert"),    icon: ArrowUpDown },
     { href: "/referral",   label: t("nav_referral"),   icon: Users },
     { href: "/kyc",        label: t("nav_kyc"),        icon: Shield },
     { href: "/wallet",     label: t("nav_wallet"),     icon: Wallet },
@@ -42,7 +43,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const BOTTOM_NAV = [
     { href: "/dashboard", label: t("nav_home"),    icon: LayoutDashboard },
     { href: "/earn",      label: t("nav_earn"),    icon: Zap },
-    { href: "/referral",  label: t("nav_referral"), icon: Users },
+    { href: "/convert",   label: t("nav_convert"), icon: ArrowUpDown },
     { href: "/wallet",    label: t("nav_wallet"),  icon: Wallet },
   ];
   const [loading, setLoading] = useState(true);

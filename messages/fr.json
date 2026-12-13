@@ -1273,7 +1273,8 @@
     "nav_out": "Sortir",
     "loading_account": "Chargement de votre compte...",
     "nav_earn": "Gains Simples",
-    "nav_referral": "Parrainage"
+    "nav_referral": "Parrainage",
+    "nav_convert": "Convertir"
   },
   "security": {
     "title": "Sécurité",

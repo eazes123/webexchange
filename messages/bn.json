@@ -1270,7 +1270,8 @@
     "nav_out": "বের হন",
     "loading_account": "আপনার অ্যাকাউন্ট লোড হচ্ছে...",
     "nav_earn": "সহজ উপার্জন",
-    "nav_referral": "রেফারেল"
+    "nav_referral": "রেফারেল",
+    "nav_convert": "রূপান্তর"
   },
   "security": {
     "title": "নিরাপত্তা",

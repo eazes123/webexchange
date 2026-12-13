@@ -1273,7 +1273,8 @@
     "nav_out": "خروج",
     "loading_account": "جارٍ تحميل حسابك...",
     "nav_earn": "الكسب البسيط",
-    "nav_referral": "الإحالة"
+    "nav_referral": "الإحالة",
+    "nav_convert": "تحويل"
   },
   "security": {
     "title": "الأمان",

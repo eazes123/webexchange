@@ -1273,7 +1273,8 @@
     "nav_out": "退出",
     "loading_account": "正在加载您的账户...",
     "nav_earn": "简单赚取",
-    "nav_referral": "推荐"
+    "nav_referral": "推荐",
+    "nav_convert": "兑换"
   },
   "security": {
     "title": "安全",

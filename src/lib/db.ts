@@ -1172,6 +1172,8 @@ export interface DbReferralMarketer {
   refCode: string;
   totalEarned: number;
   totalWithdrawn: number;
+  coinBalances: Record<string, number>;
+  coinWithdrawn: Record<string, number>;
   createdAt: string;
   user?: { fullName: string; email: string };
 }
@@ -1194,6 +1196,7 @@ export interface DbReferralWithdrawal {
   id: string;
   marketerId: string;
   amount: number;
+  coin: string;
   network: string;
   address: string;
   status: "pending" | "approved" | "rejected";
@@ -1215,6 +1218,8 @@ function rowToMarketer(r: any): DbReferralMarketer {
     id: r.id, userId: r.user_id, refCode: r.ref_code,
     totalEarned: Number(r.total_earned ?? 0),
     totalWithdrawn: Number(r.total_withdrawn ?? 0),
+    coinBalances: (r.coin_balances ?? {}) as Record<string, number>,
+    coinWithdrawn: (r.coin_withdrawn ?? {}) as Record<string, number>,
     createdAt: r.created_at,
     user: r.users ? { fullName: r.users.full_name, email: r.users.email } : undefined,
   };
@@ -1237,6 +1242,7 @@ function rowToReferralSignup(r: any): DbReferralSignup {
 function rowToReferralWithdrawal(r: any): DbReferralWithdrawal {
   return {
     id: r.id, marketerId: r.marketer_id, amount: Number(r.amount),
+    coin: r.coin ?? "USDT",
     network: r.network, address: r.address, status: r.status,
     adminNote: r.admin_note ?? null, txHash: r.tx_hash ?? null,
     requestedAt: r.requested_at, processedAt: r.processed_at ?? null,
@@ -1382,45 +1388,58 @@ export async function createReferralWithdrawal(req: {
 }
 
 export async function transferReferralToWallet(params: {
-  marketerId: string; userId: string; amount: number;
+  marketerId: string; userId: string; amount: number; coin?: string;
 }): Promise<void> {
-  const { marketerId, userId, amount } = params;
+  const { marketerId, userId, amount, coin = "USDT" } = params;
 
-  // 1. Record internal withdrawal as completed (bypasses admin approval)
+  // 1. Read current marketer balances
+  const { data: mktr } = await supabaseAdmin.from("referral_marketers")
+    .select("total_earned, total_withdrawn, coin_balances, coin_withdrawn").eq("id", marketerId).single();
+  if (!mktr) throw new Error("Referral account not found");
+
+  const cb  = (mktr.coin_balances  ?? {}) as Record<string, number>;
+  const cw  = (mktr.coin_withdrawn ?? {}) as Record<string, number>;
+  const coinEarned    = cb[coin]  ?? 0;
+  const coinWithdrawn = cw[coin]  ?? 0;
+  const available = Math.max(0, coinEarned - coinWithdrawn);
+  if (amount > available + 0.000001) throw new Error(`Insufficient ${coin} referral balance`);
+
+  // 2. Record internal withdrawal
   await supabaseAdmin.from("referral_withdrawals").insert({
     marketer_id: marketerId,
     amount,
+    coin,
     network: "INTERNAL",
     address: "main_wallet",
     status: "completed",
     processed_at: new Date().toISOString(),
   });
 
-  // 2. CAS increment of total_withdrawn — prevents double-withdraw race
-  const { data: mktr } = await supabaseAdmin.from("referral_marketers")
-    .select("total_earned, total_withdrawn").eq("id", marketerId).single();
-  if (!mktr) throw new Error("Referral account not found");
-  const available = Math.max(0, Number(mktr.total_earned) - Number(mktr.total_withdrawn));
-  if (amount > available + 0.000001) throw new Error("Insufficient referral balance");
+  // 3. CAS update coin_withdrawn — prevents double-withdraw race
+  const newCw = { ...cw, [coin]: parseFloat((coinWithdrawn + amount).toFixed(8)) };
+  const updatePayload: any = { coin_withdrawn: newCw };
+  // Keep legacy total_withdrawn in sync for USDT
+  if (coin === "USDT") updatePayload.total_withdrawn = Number(mktr.total_withdrawn ?? 0) + amount;
+
   const { data: casResult } = await supabaseAdmin.from("referral_marketers")
-    .update({ total_withdrawn: Number(mktr.total_withdrawn) + amount })
+    .update(updatePayload)
     .eq("id", marketerId)
-    .eq("total_withdrawn", mktr.total_withdrawn)
+    .eq("coin_withdrawn", mktr.coin_withdrawn)
     .select("id");
   if (!casResult || casResult.length === 0) throw new Error("Concurrent transfer in progress, please try again");
 
-  // 3. Credit user's main USDT wallet
-  await updateWalletBalance(userId, "USDT", { available: amount });
+  // 4. Credit user's main wallet in the chosen coin
+  await updateWalletBalance(userId, coin, { available: amount });
 
-  // 4. Transaction record visible in wallet history
+  // 5. Transaction record visible in wallet history
   await createTransaction({
     userId,
     type: "transfer_in",
-    asset: "USDT",
+    asset: coin,
     amount,
     status: "completed",
     date: new Date().toISOString().split("T")[0],
-    desc: "Referral earnings transferred to wallet",
+    desc: `Referral earnings transferred to wallet`,
   });
 }
 
@@ -1837,15 +1856,18 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
       if (signup?.marketer_id) {
         const referralEarning = parseFloat((earning * commissionRate / 100).toFixed(6));
         if (referralEarning > 0) {
+          const refEarnCoin = earnCoin; // referral commission in same coin as staking earn_coin
           const { data: mktr } = await supabaseAdmin.from("referral_marketers")
-            .select("total_earned, user_id").eq("id", signup.marketer_id).single();
+            .select("total_earned, user_id, coin_balances").eq("id", signup.marketer_id).single();
           if (mktr && mktr.user_id !== pos.user_id) {
-            await supabaseAdmin.from("referral_marketers").update({
-              total_earned: Number(mktr.total_earned ?? 0) + referralEarning,
-            }).eq("id", signup.marketer_id);
-            // Log for referral section history (referral earnings are always in USDT regardless of staked coin)
+            const cb = (mktr.coin_balances ?? {}) as Record<string, number>;
+            cb[refEarnCoin] = parseFloat(((cb[refEarnCoin] ?? 0) + referralEarning).toFixed(8));
+            const updatePayload: any = { coin_balances: cb };
+            // Keep legacy total_earned in sync for USDT
+            if (refEarnCoin === "USDT") updatePayload.total_earned = Number(mktr.total_earned ?? 0) + referralEarning;
+            await supabaseAdmin.from("referral_marketers").update(updatePayload).eq("id", signup.marketer_id);
             await createTransaction({
-              userId: mktr.user_id, type: "staking_referral", asset: "USDT",
+              userId: mktr.user_id, type: "staking_referral", asset: refEarnCoin,
               amount: referralEarning, status: "completed", date: today,
               desc: `Referral daily earning`,
             });
@@ -1859,4 +1881,181 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
   }
 
   return { credited, referralMirrors };
+}
+
+// ── Platform Coins ─────────────────────────────────────────────────────────────
+
+export interface DbPlatformCoin {
+  id: string;
+  symbol: string;
+  name: string;
+  imageUrl: string;
+  priceUsdt: number;
+  priceSource: "manual" | "coingecko";
+  coingeckoId: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function rowToPlatformCoin(r: any): DbPlatformCoin {
+  return {
+    id: r.id, symbol: r.symbol, name: r.name,
+    imageUrl: r.image_url ?? "",
+    priceUsdt: Number(r.price_usdt ?? 1),
+    priceSource: (r.price_source ?? "manual") as "manual" | "coingecko",
+    coingeckoId: r.coingecko_id ?? null,
+    sortOrder: r.sort_order ?? 0,
+    isActive: r.is_active ?? true,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+export async function getPlatformCoins(includeInactive = false): Promise<DbPlatformCoin[]> {
+  let q = supabaseAdmin.from("platform_coins").select("*").order("sort_order").order("created_at");
+  if (!includeInactive) q = q.eq("is_active", true);
+  const { data } = await q;
+  return (data ?? []).map(rowToPlatformCoin);
+}
+
+export async function createPlatformCoin(coin: {
+  symbol: string; name: string; imageUrl?: string;
+  priceUsdt: number; priceSource?: "manual" | "coingecko";
+  coingeckoId?: string | null; sortOrder?: number;
+}): Promise<DbPlatformCoin> {
+  const { data, error } = await supabaseAdmin.from("platform_coins").insert({
+    symbol:       coin.symbol.toUpperCase().trim(),
+    name:         coin.name.trim(),
+    image_url:    coin.imageUrl ?? "",
+    price_usdt:   coin.priceUsdt,
+    price_source: coin.priceSource ?? "manual",
+    coingecko_id: coin.coingeckoId ?? null,
+    sort_order:   coin.sortOrder ?? 0,
+  }).select().single();
+  if (error) throw new Error(error.message);
+  return rowToPlatformCoin(data);
+}
+
+export async function updatePlatformCoin(id: string, fields: Partial<{
+  symbol: string; name: string; imageUrl: string; priceUsdt: number;
+  priceSource: "manual" | "coingecko"; coingeckoId: string | null;
+  sortOrder: number; isActive: boolean;
+}>): Promise<void> {
+  const row: any = { updated_at: new Date().toISOString() };
+  if (fields.symbol      !== undefined) row.symbol       = fields.symbol.toUpperCase().trim();
+  if (fields.name        !== undefined) row.name         = fields.name.trim();
+  if (fields.imageUrl    !== undefined) row.image_url    = fields.imageUrl;
+  if (fields.priceUsdt   !== undefined) row.price_usdt   = fields.priceUsdt;
+  if (fields.priceSource !== undefined) row.price_source = fields.priceSource;
+  if ("coingeckoId" in fields)          row.coingecko_id = fields.coingeckoId;
+  if (fields.sortOrder   !== undefined) row.sort_order   = fields.sortOrder;
+  if (fields.isActive    !== undefined) row.is_active    = fields.isActive;
+  await supabaseAdmin.from("platform_coins").update(row).eq("id", id);
+}
+
+// ── Coin Conversion Pairs ──────────────────────────────────────────────────────
+
+export interface DbCoinConversionPair {
+  id: string;
+  fromCoin: string;
+  toCoin: string;
+  feePercent: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+function rowToConversionPair(r: any): DbCoinConversionPair {
+  return {
+    id: r.id, fromCoin: r.from_coin, toCoin: r.to_coin,
+    feePercent: Number(r.fee_percent ?? 0),
+    isActive: r.is_active ?? true,
+    createdAt: r.created_at,
+  };
+}
+
+export async function getCoinConversionPairs(activeOnly = true): Promise<DbCoinConversionPair[]> {
+  let q = supabaseAdmin.from("coin_conversion_pairs").select("*").order("created_at");
+  if (activeOnly) q = q.eq("is_active", true);
+  const { data } = await q;
+  return (data ?? []).map(rowToConversionPair);
+}
+
+export async function createConversionPair(pair: {
+  fromCoin: string; toCoin: string; feePercent?: number;
+}): Promise<DbCoinConversionPair> {
+  const { data, error } = await supabaseAdmin.from("coin_conversion_pairs").insert({
+    from_coin:   pair.fromCoin.toUpperCase(),
+    to_coin:     pair.toCoin.toUpperCase(),
+    fee_percent: pair.feePercent ?? 0,
+  }).select().single();
+  if (error) throw new Error(error.message);
+  return rowToConversionPair(data);
+}
+
+export async function updateConversionPair(id: string, fields: Partial<{
+  feePercent: number; isActive: boolean;
+}>): Promise<void> {
+  const row: any = {};
+  if (fields.feePercent !== undefined) row.fee_percent = fields.feePercent;
+  if (fields.isActive   !== undefined) row.is_active   = fields.isActive;
+  await supabaseAdmin.from("coin_conversion_pairs").update(row).eq("id", id);
+}
+
+export async function deleteConversionPair(id: string): Promise<void> {
+  await supabaseAdmin.from("coin_conversion_pairs").delete().eq("id", id);
+}
+
+// ── Coin Conversion (user action) ─────────────────────────────────────────────
+
+export async function convertCoins(params: {
+  userId: string; fromCoin: string; toCoin: string; fromAmount: number;
+}): Promise<{ toAmount: number; feeAmount: number; rate: number }> {
+  const { userId, fromCoin, toCoin, fromAmount } = params;
+
+  // Validate conversion pair is active
+  const { data: pair } = await supabaseAdmin.from("coin_conversion_pairs")
+    .select("*").eq("from_coin", fromCoin).eq("to_coin", toCoin).eq("is_active", true).maybeSingle();
+  if (!pair) throw new Error("Conversion pair not available");
+
+  // Get prices
+  const { data: coinsData } = await supabaseAdmin.from("platform_coins")
+    .select("symbol, price_usdt").in("symbol", [fromCoin, toCoin]).eq("is_active", true);
+  const fromPrice = Number(coinsData?.find(c => c.symbol === fromCoin)?.price_usdt ?? 0);
+  const toPrice   = Number(coinsData?.find(c => c.symbol === toCoin)?.price_usdt ?? 0);
+  if (!fromPrice || !toPrice) throw new Error("Coin price unavailable");
+
+  const rate        = fromPrice / toPrice;
+  const gross       = fromAmount * rate;
+  const feeAmount   = parseFloat((gross * Number(pair.fee_percent ?? 0) / 100).toFixed(8));
+  const toAmount    = parseFloat((gross - feeAmount).toFixed(8));
+
+  // Check user balance
+  const wallets = await getUserWallet(userId);
+  const fromWallet = wallets.find(w => w.symbol === fromCoin);
+  if (!fromWallet || fromWallet.available < fromAmount - 0.000001) {
+    throw new Error(`Insufficient ${fromCoin} balance`);
+  }
+
+  const date = new Date().toISOString().split("T")[0];
+  // Deduct from coin
+  await updateWalletBalance(userId, fromCoin, { available: -fromAmount });
+  // Credit to coin
+  await updateWalletBalance(userId, toCoin, { available: toAmount });
+
+  await Promise.all([
+    createTransaction({
+      userId, type: "transfer_out", asset: fromCoin,
+      amount: fromAmount, status: "completed", date,
+      desc: `Converted ${fromCoin} to ${toCoin}`,
+    }),
+    createTransaction({
+      userId, type: "transfer_in", asset: toCoin,
+      amount: toAmount, status: "completed", date,
+      desc: `Converted from ${fromCoin}`,
+    }),
+  ]);
+
+  return { toAmount, feeAmount, rate };
 }

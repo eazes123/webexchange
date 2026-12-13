@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getStakingPlans, createStakingPlan, updateStakingPlan,
-  getAllStakingPositions, getSetting, setSetting,
+  getAllStakingPositions, getSetting, setSetting, getPlatformCoins,
 } from "@/lib/db";
 import { requireAdminSession } from "@/lib/admin-auth";
 
@@ -11,15 +11,17 @@ export async function GET(req: NextRequest) {
   const auth = await requireAdminSession(req);
   if (auth instanceof NextResponse) return auth;
 
-  const [plans, positions, mirrorEnabled] = await Promise.all([
+  const [plans, positions, mirrorEnabled, platformCoins] = await Promise.all([
     getStakingPlans(),
     getAllStakingPositions(),
     getSetting("staking_referral_mirror"),
+    getPlatformCoins(),
   ]);
 
   return NextResponse.json({
     plans,
     positions,
+    platformCoins,
     referralMirrorEnabled: mirrorEnabled !== "false",
   });
 }
@@ -31,7 +33,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { action } = body;
 
-  const VALID_COINS = ["USDT", "BTC", "ETH", "BNB", "SOL"];
+  // Load valid coins dynamically from DB
+  const platformCoins = await getPlatformCoins();
+  const VALID_COINS = platformCoins.map(c => c.symbol);
 
   if (action === "create_plan") {
     const { name, type, apy, minStake, lockDays, sortOrder, stakeCoin, earnCoin } = body;
@@ -39,10 +43,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "name, type, apy required" }, { status: 400 });
     }
     if (stakeCoin && !VALID_COINS.includes(stakeCoin)) {
-      return NextResponse.json({ error: `Invalid stakeCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+      return NextResponse.json({ error: `Invalid stakeCoin` }, { status: 400 });
     }
     if (earnCoin && !VALID_COINS.includes(earnCoin)) {
-      return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+      return NextResponse.json({ error: `Invalid earnCoin` }, { status: 400 });
     }
     const plan = await createStakingPlan({
       name: String(name).trim(), type, apy: Number(apy),
@@ -59,10 +63,10 @@ export async function POST(req: NextRequest) {
     const { planId, ...fields } = body;
     if (!planId) return NextResponse.json({ error: "planId required" }, { status: 400 });
     if (fields.stakeCoin && !VALID_COINS.includes(fields.stakeCoin)) {
-      return NextResponse.json({ error: `Invalid stakeCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+      return NextResponse.json({ error: `Invalid stakeCoin` }, { status: 400 });
     }
     if (fields.earnCoin && !VALID_COINS.includes(fields.earnCoin)) {
-      return NextResponse.json({ error: `Invalid earnCoin. Must be one of: ${VALID_COINS.join(", ")}` }, { status: 400 });
+      return NextResponse.json({ error: `Invalid earnCoin` }, { status: 400 });
     }
     const updateFields: Parameters<typeof updateStakingPlan>[1] = {
       name:      fields.name ? String(fields.name).trim() : fields.name,

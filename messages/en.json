@@ -1308,7 +1308,8 @@
     "nav_referral": "Referral",
     "nav_sign_out": "Sign Out",
     "nav_out": "Out",
-    "loading_account": "Loading your account..."
+    "loading_account": "Loading your account...",
+    "nav_convert": "Convert"
   },
   "earn": {
     "page_title": "Earn",

@@ -1273,7 +1273,8 @@
     "nav_out": "Salir",
     "loading_account": "Cargando tu cuenta...",
     "nav_earn": "Gana Simple",
-    "nav_referral": "Referidos"
+    "nav_referral": "Referidos",
+    "nav_convert": "Convertir"
   },
   "security": {
     "title": "Seguridad",

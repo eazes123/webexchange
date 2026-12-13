@@ -1270,7 +1270,8 @@
     "nav_out": "退出",
     "loading_account": "アカウントを読み込み中...",
     "nav_earn": "シンプル収益",
-    "nav_referral": "紹介"
+    "nav_referral": "紹介",
+    "nav_convert": "変換"
   },
   "security": {
     "title": "セキュリティ",

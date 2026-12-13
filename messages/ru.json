@@ -1270,7 +1270,8 @@
     "nav_out": "Выйти",
     "loading_account": "Загрузка вашего аккаунта...",
     "nav_earn": "Простой заработок",
-    "nav_referral": "Реферал"
+    "nav_referral": "Реферал",
+    "nav_convert": "Конвертировать"
   },
   "security": {
     "title": "Безопасность",

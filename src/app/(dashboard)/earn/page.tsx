@@ -11,7 +11,7 @@ import { useStore } from "@/lib/store";
 import { useTranslations } from "next-intl";
 
 // ── Coin icons map ────────────────────────────────────────────────────────────
-const COIN_IMG: Record<string, string> = {
+const DEFAULT_COIN_IMG: Record<string, string> = {
   USDT: "https://assets.coingecko.com/coins/images/325/large/Tether.png",
   BTC:  "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
   ETH:  "https://assets.coingecko.com/coins/images/279/large/ethereum.png",
@@ -19,22 +19,27 @@ const COIN_IMG: Record<string, string> = {
   SOL:  "https://assets.coingecko.com/coins/images/4128/large/solana.png",
 };
 
+const CoinImgCtx = React.createContext<Record<string, string>>(DEFAULT_COIN_IMG);
+
+function CoinIcon({ symbol }: { symbol: string }) {
+  const coinImg = React.useContext(CoinImgCtx);
+  return (
+    <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-ex-card2 border border-ex-border overflow-hidden shrink-0">
+      {coinImg[symbol]
+        ? <img src={coinImg[symbol]} alt={symbol} className="w-5 h-5 object-contain" />
+        : <span className="text-[9px] font-bold text-gray-300">{symbol.slice(0, 4)}</span>}
+    </div>
+  );
+}
+
 function CoinPair({ stake, earn }: { stake: string; earn: string }) {
   return (
     <div className="flex items-center gap-1.5">
-      <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-ex-card2 border border-ex-border overflow-hidden shrink-0">
-        {COIN_IMG[stake]
-          ? <img src={COIN_IMG[stake]} alt={stake} className="w-5 h-5 object-contain" />
-          : <span className="text-[9px] font-bold text-gray-300">{stake}</span>}
-      </div>
+      <CoinIcon symbol={stake} />
       <svg width="16" height="10" viewBox="0 0 16 10" fill="none" className="shrink-0 opacity-50">
         <path d="M1 5h12M9 1l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
-      <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-ex-card2 border border-ex-border overflow-hidden shrink-0">
-        {COIN_IMG[earn]
-          ? <img src={COIN_IMG[earn]} alt={earn} className="w-5 h-5 object-contain" />
-          : <span className="text-[9px] font-bold text-gray-300">{earn}</span>}
-      </div>
+      <CoinIcon symbol={earn} />
     </div>
   );
 }
@@ -660,6 +665,16 @@ export default function EarnPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [stakeModal,    setStakeModal]    = useState<Plan | null>(null);
   const [stakeLoading,  setStakeLoading]  = useState(false);
+  const [coinImgs,      setCoinImgs]      = useState<Record<string, string>>(DEFAULT_COIN_IMG);
+
+  useEffect(() => {
+    fetch("/api/coins").then(r => r.json()).then((coins: { symbol: string; imageUrl?: string }[]) => {
+      if (!Array.isArray(coins)) return;
+      const map: Record<string, string> = { ...DEFAULT_COIN_IMG };
+      coins.forEach(c => { if (c.imageUrl) map[c.symbol] = c.imageUrl; });
+      setCoinImgs(map);
+    }).catch(() => {});
+  }, []);
   // 2FA state
   const [twoFA, setTwoFA] = useState<{
     action: "stake" | "unstake";
@@ -744,6 +759,7 @@ export default function EarnPage() {
   const inactivePositions = positions.filter(p => p.status !== "active");
 
   return (
+    <CoinImgCtx.Provider value={coinImgs}>
     <div className="p-4 sm:p-6 max-w-5xl mx-auto w-full">
       {/* Header */}
       <div className="mb-6">
@@ -888,5 +904,6 @@ export default function EarnPage() {
         />
       )}
     </div>
+    </CoinImgCtx.Provider>
   );
 }

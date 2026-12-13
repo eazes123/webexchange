@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import SupportPanels from "@/components/SupportPanels";
 
-type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral" | "staking" | "audit";
+type TabType = "overview" | "users" | "kyc" | "campaign" | "withdrawals" | "transactions" | "transfers" | "deposits" | "support" | "referral" | "staking" | "coins" | "conversions" | "audit";
 
 interface AdminUser {
   id: string;
@@ -372,6 +372,20 @@ export default function AdminPage() {
   const [refWdNote, setRefWdNote]               = useState<Record<string, string>>({});
   const [refWdTx, setRefWdTx]                   = useState<Record<string, string>>({});
 
+  // Platform Coins state
+  const [platformCoins, setPlatformCoins]       = useState<any[]>([]);
+  const [loadingCoins, setLoadingCoins]         = useState(false);
+  const [newCoinForm, setNewCoinForm]           = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0" });
+  const [editCoinId, setEditCoinId]             = useState<string | null>(null);
+  const [editCoinForm, setEditCoinForm]         = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "", priceSource: "manual", coingeckoId: "", sortOrder: "", isActive: true });
+
+  // Coin Conversions state
+  const [conversionPairs, setConversionPairs]   = useState<any[]>([]);
+  const [loadingConversions, setLoadingConversions] = useState(false);
+  const [newPairForm, setNewPairForm]           = useState({ fromCoin: "USDT", toCoin: "GRXT", feePercent: "0" });
+  const [editPairId, setEditPairId]             = useState<string | null>(null);
+  const [editPairForm, setEditPairForm]         = useState({ feePercent: "", isActive: true });
+
   // Audit log state
   const [auditLogs, setAuditLogs]       = useState<any[]>([]);
   const [auditTotal, setAuditTotal]     = useState(0);
@@ -587,8 +601,26 @@ export default function AdminPage() {
         setStakingPlans(d.plans ?? []);
         setStakingPositions(d.positions ?? []);
         setStakingMirror(d.referralMirrorEnabled ?? true);
+        // Also update platformCoins from staking endpoint (it returns them too)
+        if (d.platformCoins) setPlatformCoins(d.platformCoins);
       }
     } finally { setLoadingStaking(false); }
+  }, []);
+
+  const fetchCoins = useCallback(async () => {
+    setLoadingCoins(true);
+    try {
+      const r = await fetch("/api/admin/coins");
+      if (r.ok) setPlatformCoins(await r.json());
+    } finally { setLoadingCoins(false); }
+  }, []);
+
+  const fetchConversions = useCallback(async () => {
+    setLoadingConversions(true);
+    try {
+      const r = await fetch("/api/admin/conversions");
+      if (r.ok) setConversionPairs(await r.json());
+    } finally { setLoadingConversions(false); }
   }, []);
 
   const openHistoryModal = useCallback(async (chat: SupportChatItem) => {
@@ -671,6 +703,8 @@ export default function AdminPage() {
     if (tab === "support") fetchSupport();
     if (tab === "referral" && refMarketers.length === 0 && !loadingRef) fetchReferral();
     if (tab === "staking" && stakingPlans.length === 0 && !loadingStaking) fetchStaking();
+    if (tab === "coins" && platformCoins.length === 0 && !loadingCoins) fetchCoins();
+    if (tab === "conversions" && conversionPairs.length === 0 && !loadingConversions) fetchConversions();
     if (tab === "audit" && auditLogs.length === 0 && !loadingAudit) fetchAuditLogs(0, auditFilter);
   }, [tab]);
 
@@ -692,6 +726,8 @@ export default function AdminPage() {
     if (tab === "support")      fetchSupport();
     if (tab === "staking")      fetchStaking();
     if (tab === "referral")     fetchReferral();
+    if (tab === "coins")        fetchCoins();
+    if (tab === "conversions")  fetchConversions();
     if (tab === "audit")        fetchAuditLogs(0, auditFilter);
   };
 
@@ -849,6 +885,8 @@ export default function AdminPage() {
     { id: "support",      label: "Support",      icon: Headset,       badge: supportPending.length },
     { id: "referral",     label: "Referral",     icon: Gift,          badge: refWithdrawals.filter(w => w.status === "pending").length },
     { id: "staking",      label: "Staking",      icon: TrendingUp,    badge: stakingPositions.filter((p: any) => p.status === "active").length },
+    { id: "coins",        label: "Coins",        icon: Zap },
+    { id: "conversions",  label: "Conversions",  icon: ArrowUpRight },
     { id: "audit",        label: "Audit Log",    icon: Shield },
   ];
 
@@ -3155,14 +3193,14 @@ export default function AdminPage() {
                   <label className="text-xs text-gray-500 mb-1 block">Stake Coin</label>
                   <select value={newPlanForm.stakeCoin} onChange={e => setNewPlanForm(p => ({ ...p, stakeCoin: e.target.value }))}
                     className="ex-input w-full text-sm">
-                    {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                    {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"BTC"},{symbol:"ETH"},{symbol:"BNB"},{symbol:"SOL"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">Earn Coin</label>
                   <select value={newPlanForm.earnCoin} onChange={e => setNewPlanForm(p => ({ ...p, earnCoin: e.target.value }))}
                     className="ex-input w-full text-sm">
-                    {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                    {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"BTC"},{symbol:"ETH"},{symbol:"BNB"},{symbol:"SOL"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
                   </select>
                 </div>
               </div>
@@ -3204,13 +3242,13 @@ export default function AdminPage() {
                           <div>
                             <label className="text-xs text-gray-500 mb-1 block">Stake Coin</label>
                             <select value={editPlanForm.stakeCoin} onChange={e => setEditPlanForm(p => ({ ...p, stakeCoin: e.target.value }))} className="ex-input w-full text-sm">
-                              {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                              {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"BTC"},{symbol:"ETH"},{symbol:"BNB"},{symbol:"SOL"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
                             </select>
                           </div>
                           <div>
                             <label className="text-xs text-gray-500 mb-1 block">Earn Coin</label>
                             <select value={editPlanForm.earnCoin} onChange={e => setEditPlanForm(p => ({ ...p, earnCoin: e.target.value }))} className="ex-input w-full text-sm">
-                              {["USDT","BTC","ETH","BNB","SOL"].map(c => <option key={c} value={c}>{c}</option>)}
+                              {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"BTC"},{symbol:"ETH"},{symbol:"BNB"},{symbol:"SOL"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
                             </select>
                           </div>
                           <div className="col-span-2 md:col-span-4 flex gap-2">
@@ -3305,6 +3343,268 @@ export default function AdminPage() {
               <div className="text-center py-16 text-gray-500">
                 <TrendingUp className="w-10 h-10 mx-auto mb-3 opacity-30" />
                 <p>No staking plans yet. Create one above to get started.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── PLATFORM COINS ───────────────────────────────────────────────── */}
+        {tab === "coins" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-black text-lg">Platform Coins</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Manage coins available for staking and conversions</p>
+              </div>
+              <button onClick={fetchCoins} className="text-xs text-gray-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors">
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingCoins ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
+
+            {/* Add new coin */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-5 space-y-4">
+              <h3 className="font-bold text-sm text-gray-400 uppercase tracking-wide">Add New Coin</h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Symbol *</label>
+                  <input value={newCoinForm.symbol} onChange={e => setNewCoinForm(p => ({ ...p, symbol: e.target.value.toUpperCase() }))}
+                    className="ex-input w-full text-sm" placeholder="GRXT" maxLength={10} />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Name *</label>
+                  <input value={newCoinForm.name} onChange={e => setNewCoinForm(p => ({ ...p, name: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="GROXchange Token" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Price (USDT) *</label>
+                  <input type="number" value={newCoinForm.priceUsdt} onChange={e => setNewCoinForm(p => ({ ...p, priceUsdt: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="0.10" step="0.000001" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Price Source</label>
+                  <select value={newCoinForm.priceSource} onChange={e => setNewCoinForm(p => ({ ...p, priceSource: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    <option value="manual">Manual</option>
+                    <option value="coingecko">CoinGecko (auto)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">CoinGecko ID</label>
+                  <input value={newCoinForm.coingeckoId} onChange={e => setNewCoinForm(p => ({ ...p, coingeckoId: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="bitcoin (optional)" />
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Sort Order</label>
+                  <input type="number" value={newCoinForm.sortOrder} onChange={e => setNewCoinForm(p => ({ ...p, sortOrder: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="0" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs text-gray-500 mb-1 block">Image URL</label>
+                  <input value={newCoinForm.imageUrl} onChange={e => setNewCoinForm(p => ({ ...p, imageUrl: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="https://..." />
+                </div>
+              </div>
+              <button onClick={async () => {
+                if (!newCoinForm.symbol || !newCoinForm.name) { toast.error("Symbol and name required"); return; }
+                const r = await fetch("/api/admin/coins", { method: "POST", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "create", symbol: newCoinForm.symbol, name: newCoinForm.name,
+                    imageUrl: newCoinForm.imageUrl, priceUsdt: Number(newCoinForm.priceUsdt),
+                    priceSource: newCoinForm.priceSource, coingeckoId: newCoinForm.coingeckoId || null,
+                    sortOrder: Number(newCoinForm.sortOrder) }) });
+                const d = await r.json();
+                if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                toast.success("Coin created!");
+                setNewCoinForm({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0" });
+                fetchCoins();
+              }} className="px-5 py-2 bg-ex-yellow text-black font-bold text-sm rounded-xl hover:bg-ex-yellow/90 transition-colors">
+                Add Coin
+              </button>
+            </div>
+
+            {/* Existing coins */}
+            {platformCoins.length > 0 && (
+              <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+                <h3 className="font-bold mb-4 text-sm text-gray-400 uppercase tracking-wide">All Coins ({platformCoins.length})</h3>
+                <div className="space-y-2">
+                  {platformCoins.map((coin: any) => (
+                    <div key={coin.id} className="bg-ex-card2 rounded-xl p-4 border border-ex-border">
+                      {editCoinId === coin.id ? (
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                          <input value={editCoinForm.name} onChange={e => setEditCoinForm(p => ({ ...p, name: e.target.value }))} className="ex-input text-sm" placeholder="Name" />
+                          <input type="number" value={editCoinForm.priceUsdt} onChange={e => setEditCoinForm(p => ({ ...p, priceUsdt: e.target.value }))} className="ex-input text-sm" placeholder="Price USDT" step="0.000001" />
+                          <select value={editCoinForm.priceSource} onChange={e => setEditCoinForm(p => ({ ...p, priceSource: e.target.value }))} className="ex-input text-sm">
+                            <option value="manual">Manual</option>
+                            <option value="coingecko">CoinGecko</option>
+                          </select>
+                          <input type="number" value={editCoinForm.sortOrder} onChange={e => setEditCoinForm(p => ({ ...p, sortOrder: e.target.value }))} className="ex-input text-sm" placeholder="Sort Order" />
+                          <input value={editCoinForm.coingeckoId} onChange={e => setEditCoinForm(p => ({ ...p, coingeckoId: e.target.value }))} className="ex-input text-sm" placeholder="CoinGecko ID" />
+                          <div className="col-span-2">
+                            <input value={editCoinForm.imageUrl} onChange={e => setEditCoinForm(p => ({ ...p, imageUrl: e.target.value }))} className="ex-input w-full text-sm" placeholder="Image URL" />
+                          </div>
+                          <select value={editCoinForm.isActive ? "true" : "false"} onChange={e => setEditCoinForm(p => ({ ...p, isActive: e.target.value === "true" }))} className="ex-input text-sm">
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                          </select>
+                          <div className="flex gap-2 items-center">
+                            <button onClick={async () => {
+                              const r = await fetch("/api/admin/coins", { method: "POST", headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ action: "update", id: coin.id, name: editCoinForm.name,
+                                  imageUrl: editCoinForm.imageUrl, priceUsdt: Number(editCoinForm.priceUsdt),
+                                  priceSource: editCoinForm.priceSource, coingeckoId: editCoinForm.coingeckoId || null,
+                                  sortOrder: Number(editCoinForm.sortOrder), isActive: editCoinForm.isActive }) });
+                              if (r.ok) { toast.success("Coin updated"); setEditCoinId(null); fetchCoins(); }
+                              else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
+                            }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20">Save</button>
+                            <button onClick={() => setEditCoinId(null)} className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {coin.imageUrl ? (
+                              <img src={coin.imageUrl} alt={coin.symbol} className="w-8 h-8 rounded-full object-contain bg-ex-card border border-ex-border shrink-0" />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-ex-card2 border border-ex-border flex items-center justify-center shrink-0">
+                                <span className="text-[9px] font-black text-gray-300">{coin.symbol.slice(0,4)}</span>
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-semibold text-sm flex items-center gap-2">
+                                {coin.name}
+                                <span className="text-xs font-mono text-ex-yellow">{coin.symbol}</span>
+                                {!coin.isActive && <span className="text-xs text-red-400 bg-red-900/20 px-1.5 py-0.5 rounded">Inactive</span>}
+                              </div>
+                              <div className="text-xs text-gray-500 flex gap-3 mt-0.5">
+                                <span className="text-ex-green font-mono">${Number(coin.priceUsdt).toFixed(6)}</span>
+                                <span>{coin.priceSource === "coingecko" ? "CoinGecko auto" : "Manual"}</span>
+                                <span>Order: {coin.sortOrder}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <button onClick={() => { setEditCoinId(coin.id); setEditCoinForm({ name: coin.name, imageUrl: coin.imageUrl ?? "", priceUsdt: String(coin.priceUsdt), priceSource: coin.priceSource, coingeckoId: coin.coingeckoId ?? "", sortOrder: String(coin.sortOrder), isActive: coin.isActive, symbol: coin.symbol }); }}
+                            className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white hover:border-white/30 transition-colors flex items-center gap-1 shrink-0">
+                            <Edit3 className="w-3 h-3" /> Edit
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── COIN CONVERSIONS ──────────────────────────────────────────────── */}
+        {tab === "conversions" && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-black text-lg">Coin Conversions</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Define which coin pairs users can convert between</p>
+              </div>
+              <button onClick={fetchConversions} className="text-xs text-gray-400 hover:text-white flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-colors">
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingConversions ? "animate-spin" : ""}`} /> Refresh
+              </button>
+            </div>
+
+            {/* Add new pair */}
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-5 space-y-4">
+              <h3 className="font-bold text-sm text-gray-400 uppercase tracking-wide">Add Conversion Pair</h3>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">From Coin</label>
+                  <select value={newPairForm.fromCoin} onChange={e => setNewPairForm(p => ({ ...p, fromCoin: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"GRXT"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">To Coin</label>
+                  <select value={newPairForm.toCoin} onChange={e => setNewPairForm(p => ({ ...p, toCoin: e.target.value }))}
+                    className="ex-input w-full text-sm">
+                    {(platformCoins.length > 0 ? platformCoins : [{symbol:"USDT"},{symbol:"GRXT"}]).map((c: any) => <option key={c.symbol} value={c.symbol}>{c.symbol}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">Fee %</label>
+                  <input type="number" value={newPairForm.feePercent} onChange={e => setNewPairForm(p => ({ ...p, feePercent: e.target.value }))}
+                    className="ex-input w-full text-sm" placeholder="0" step="0.01" min="0" max="100" />
+                </div>
+                <button onClick={async () => {
+                  if (newPairForm.fromCoin === newPairForm.toCoin) { toast.error("From and To must differ"); return; }
+                  const r = await fetch("/api/admin/conversions", { method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "create", fromCoin: newPairForm.fromCoin, toCoin: newPairForm.toCoin, feePercent: Number(newPairForm.feePercent) }) });
+                  const d = await r.json();
+                  if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
+                  toast.success("Conversion pair added!");
+                  fetchConversions();
+                  if (platformCoins.length === 0) fetchCoins();
+                }} className="px-5 py-2 bg-ex-yellow text-black font-bold text-sm rounded-xl hover:bg-ex-yellow/90 transition-colors h-10">
+                  Add Pair
+                </button>
+              </div>
+            </div>
+
+            {/* Existing pairs */}
+            {conversionPairs.length > 0 && (
+              <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
+                <h3 className="font-bold mb-4 text-sm text-gray-400 uppercase tracking-wide">Active Pairs ({conversionPairs.length})</h3>
+                <div className="space-y-2">
+                  {conversionPairs.map((pair: any) => (
+                    <div key={pair.id} className="bg-ex-card2 rounded-xl p-4 border border-ex-border">
+                      {editPairId === pair.id ? (
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span className="font-mono text-sm text-white">{pair.fromCoin} → {pair.toCoin}</span>
+                          <div className="flex items-center gap-1.5">
+                            <label className="text-xs text-gray-500">Fee %</label>
+                            <input type="number" value={editPairForm.feePercent} onChange={e => setEditPairForm(p => ({ ...p, feePercent: e.target.value }))}
+                              className="ex-input text-sm w-24" step="0.01" min="0" max="100" />
+                          </div>
+                          <select value={editPairForm.isActive ? "true" : "false"} onChange={e => setEditPairForm(p => ({ ...p, isActive: e.target.value === "true" }))} className="ex-input text-sm">
+                            <option value="true">Active</option>
+                            <option value="false">Inactive</option>
+                          </select>
+                          <button onClick={async () => {
+                            const r = await fetch("/api/admin/conversions", { method: "POST", headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "update", id: pair.id, feePercent: Number(editPairForm.feePercent), isActive: editPairForm.isActive }) });
+                            if (r.ok) { toast.success("Updated"); setEditPairId(null); fetchConversions(); }
+                            else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
+                          }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20">Save</button>
+                          <button onClick={() => setEditPairId(null)} className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white">Cancel</button>
+                          <button onClick={async () => {
+                            const r = await fetch("/api/admin/conversions", { method: "POST", headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ action: "delete", id: pair.id }) });
+                            if (r.ok) { toast.success("Deleted"); setEditPairId(null); fetchConversions(); }
+                          }} className="px-3 py-1.5 bg-red-900/20 text-red-400 border border-red-800/30 text-xs font-bold rounded-lg hover:bg-red-900/40 ml-auto">Delete</button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3">
+                            <div className="font-mono text-sm font-semibold">
+                              <span className="text-ex-yellow">{pair.fromCoin}</span>
+                              <span className="text-gray-500 mx-2">→</span>
+                              <span className="text-ex-green">{pair.toCoin}</span>
+                            </div>
+                            <span className="text-xs text-gray-500">Fee: {pair.feePercent}%</span>
+                            {!pair.isActive && <span className="text-xs text-red-400 bg-red-900/20 px-1.5 py-0.5 rounded">Inactive</span>}
+                          </div>
+                          <button onClick={() => { setEditPairId(pair.id); setEditPairForm({ feePercent: String(pair.feePercent), isActive: pair.isActive }); }}
+                            className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white hover:border-white/30 transition-colors flex items-center gap-1 shrink-0">
+                            <Edit3 className="w-3 h-3" /> Edit
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {conversionPairs.length === 0 && !loadingConversions && (
+              <div className="text-center py-16 text-gray-500">
+                <ArrowUpRight className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p>No conversion pairs yet. Add one above.</p>
               </div>
             )}
           </div>

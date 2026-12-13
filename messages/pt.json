@@ -1270,7 +1270,8 @@
     "nav_out": "Sair",
     "loading_account": "Carregando sua conta...",
     "nav_earn": "Ganhos Simples",
-    "nav_referral": "Referral"
+    "nav_referral": "Referral",
+    "nav_convert": "Converter"
   },
   "security": {
     "title": "Segurança",

@@ -1270,7 +1270,8 @@
     "nav_out": "Keluar",
     "loading_account": "Memuat akun Anda...",
     "nav_earn": "Penghasilan Mudah",
-    "nav_referral": "Referral"
+    "nav_referral": "Referral",
+    "nav_convert": "Konversi"
   },
   "security": {
     "title": "Keamanan",

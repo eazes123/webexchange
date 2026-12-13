@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   Copy, CheckCircle, Users, TrendingUp, Wallet, Clock,
   ArrowUpRight, RefreshCw, ExternalLink, Share2, DollarSign,
-  ChevronDown, ChevronUp, AlertCircle,
+  ChevronDown, ChevronUp, AlertCircle, Loader2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { toast } from "sonner";
@@ -16,21 +16,40 @@ interface ReferredUser {
   commissionRate: number; joinedAt: string; stakedAt: string | null;
 }
 interface Withdrawal {
-  id: string; amount: number; network: string; address: string;
+  id: string; amount: number; coin?: string; network: string; address: string;
   status: "pending" | "approved" | "rejected";
   adminNote: string | null; txHash: string | null;
   requestedAt: string; processedAt: string | null;
 }
+interface PlatformCoin {
+  id: string; symbol: string; name: string; imageUrl?: string;
+  priceUsdt: number; sortOrder: number; isActive: boolean;
+}
 interface Stats {
-  marketer: { refCode: string; totalEarned: number; totalWithdrawn: number; pendingBalance: number; availableBalance: number; };
+  marketer: {
+    refCode: string; totalEarned: number; totalWithdrawn: number;
+    pendingBalance: number; availableBalance: number;
+    coinAvailableBalances?: Record<string, number>;
+  };
   stats: { totalSignups: number; totalStaked: number; };
   earningsChart: EarningsPoint[];
   referredUsers: ReferredUser[];
   withdrawals: Withdrawal[];
+  coins?: PlatformCoin[];
 }
 
 function fmt(n: number) { return n.toFixed(2); }
 function shortDate(s: string) { return new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+
+function CoinBadge({ symbol, imageUrl }: { symbol: string; imageUrl?: string }) {
+  return (
+    <div className="w-7 h-7 rounded-full bg-ex-card2 border border-ex-border flex items-center justify-center overflow-hidden shrink-0">
+      {imageUrl
+        ? <img src={imageUrl} alt={symbol} className="w-5 h-5 object-contain" />
+        : <span className="text-[9px] font-bold text-gray-300">{symbol.slice(0, 4)}</span>}
+    </div>
+  );
+}
 
 export default function RefPanelPage() {
   const router = useRouter();
@@ -43,6 +62,7 @@ export default function RefPanelPage() {
   const [withdrawLoading, setWithdrawLoading] = useState(false);
   const [showWithdrawForm, setShowWithdrawForm] = useState(false);
   const [minWithdrawal, setMinWithdrawal] = useState(200);
+  const [transferLoadingCoin, setTransferLoadingCoin] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,6 +98,25 @@ export default function RefPanelPage() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Could not copy to clipboard");
+    }
+  };
+
+  const handleTransferToWallet = async (coin: string) => {
+    setTransferLoadingCoin(coin);
+    try {
+      const res = await fetch("/api/referral/transfer-to-wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coin }),
+      });
+      const json = await res.json();
+      if (!res.ok) { toast.error(json.error ?? "Transfer failed"); return; }
+      toast.success(`${coin} transferred to your wallet!`);
+      load();
+    } catch {
+      toast.error("Network error");
+    } finally {
+      setTransferLoadingCoin(null);
     }
   };
 
@@ -118,8 +157,25 @@ export default function RefPanelPage() {
   if (!data) return null;
 
   const { marketer, stats, earningsChart, referredUsers, withdrawals } = data;
+  const platformCoins: PlatformCoin[] = data.coins ?? [];
+  const coinImgMap: Record<string, string> = {};
+  platformCoins.forEach(c => { if (c.imageUrl) coinImgMap[c.symbol] = c.imageUrl; });
+
+  // Build per-coin balances from API or fall back to USDT legacy
+  const coinBalances: { symbol: string; available: number; imageUrl?: string }[] = [];
+  if (marketer.coinAvailableBalances && Object.keys(marketer.coinAvailableBalances).length > 0) {
+    Object.entries(marketer.coinAvailableBalances).forEach(([sym, bal]) => {
+      if (bal > 0) {
+        const coin = platformCoins.find(c => c.symbol === sym);
+        coinBalances.push({ symbol: sym, available: bal, imageUrl: coin?.imageUrl });
+      }
+    });
+  } else if (marketer.availableBalance > 0) {
+    coinBalances.push({ symbol: "USDT", available: marketer.availableBalance, imageUrl: coinImgMap["USDT"] });
+  }
+
   const maxEarned = Math.max(...earningsChart.map(p => p.earned), 0.01);
-  const monthLabels = earningsChart.map(p => p.month.slice(5)); // MM
+  const monthLabels = earningsChart.map(p => p.month.slice(5));
 
   const statusColor: Record<string, string> = {
     pending: "var(--ex-fg-muted)",
@@ -143,7 +199,7 @@ export default function RefPanelPage() {
       {/* Referral link card */}
       <div className="rounded-2xl p-5 border" style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
         <div className="flex items-center gap-2 mb-3">
-          <Share2 className="w-4 h-4 text-ex-yellow" style={{ color: "var(--ex-yellow, #f59e0b)" }} />
+          <Share2 className="w-4 h-4" style={{ color: "var(--ex-yellow, #f59e0b)" }} />
           <span className="text-sm font-semibold">Your Referral Link</span>
         </div>
         <div className="flex gap-2">
@@ -180,14 +236,49 @@ export default function RefPanelPage() {
           </div>
         ))}
       </div>
+
       {marketer.pendingBalance > 0 && (
         <div className="flex items-center gap-3 p-3 rounded-xl border text-sm"
           style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
           <Clock className="w-4 h-4 shrink-0" style={{ color: "var(--ex-yellow, #f59e0b)" }} />
           <span>
-            <span className="font-bold" style={{ color: "var(--ex-yellow, #f59e0b)" }}>${fmt(marketer.pendingBalance)} USDT</span>
+            <span className="font-bold" style={{ color: "var(--ex-yellow, #f59e0b)" }}>${fmt(marketer.pendingBalance)}</span>
             <span style={{ color: "var(--ex-fg-muted)" }}> in clearance. Will be available after the clearance period set by admin.</span>
           </span>
+        </div>
+      )}
+
+      {/* Per-coin balances */}
+      {coinBalances.length > 0 && (
+        <div className="rounded-2xl p-5 border space-y-3" style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
+          <h3 className="font-semibold text-sm">Referral Balances</h3>
+          <div className="space-y-2">
+            {coinBalances.map(({ symbol, available, imageUrl }) => (
+              <div key={symbol} className="flex items-center justify-between gap-4 p-3 rounded-xl"
+                style={{ background: "var(--ex-card2)" }}>
+                <div className="flex items-center gap-3">
+                  <CoinBadge symbol={symbol} imageUrl={imageUrl} />
+                  <div>
+                    <div className="font-bold text-sm">{fmt(available)} <span className="font-normal text-xs" style={{ color: "var(--ex-fg-muted)" }}>{symbol}</span></div>
+                    <div className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>Available to transfer</div>
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleTransferToWallet(symbol)}
+                  disabled={transferLoadingCoin === symbol}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-opacity hover:opacity-80 disabled:opacity-50"
+                  style={{ background: "var(--ex-yellow, #f59e0b)", color: "#000" }}>
+                  {transferLoadingCoin === symbol
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    : <ArrowUpRight className="w-3.5 h-3.5" />}
+                  Transfer to Wallet
+                </button>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>
+            Transferred coins go directly to your platform wallet. For external blockchain withdrawals, use the Withdraw option below.
+          </p>
         </div>
       )}
 
@@ -229,19 +320,18 @@ export default function RefPanelPage() {
             })}
           </div>
 
-          {/* Withdraw section */}
+          {/* External USDT withdrawal */}
           <div className="mt-5 pt-4 border-t" style={{ borderColor: "var(--ex-border)" }}>
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm font-semibold">Available Balance</p>
+                <p className="text-sm font-semibold">External Withdrawal (USDT)</p>
                 <p className="text-xl font-black">${fmt(marketer.availableBalance)} <span className="text-sm font-normal" style={{ color: "var(--ex-fg-muted)" }}>USDT</span></p>
               </div>
               <button
                 onClick={() => setShowWithdrawForm(v => !v)}
                 className="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-opacity hover:opacity-80"
                 style={{ background: "var(--ex-yellow, #f59e0b)", color: "#000" }}
-                disabled={marketer.availableBalance < minWithdrawal}
-              >
+                disabled={marketer.availableBalance < minWithdrawal}>
                 <ArrowUpRight className="w-4 h-4" />
                 Withdraw
                 {showWithdrawForm ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -321,7 +411,7 @@ export default function RefPanelPage() {
                     <div className="text-right">
                       {u.staked ? (
                         <>
-                          <p className="text-sm font-semibold text-ex-green" style={{ color: "var(--ex-green, #22c55e)" }}>
+                          <p className="text-sm font-semibold" style={{ color: "var(--ex-green, #22c55e)" }}>
                             +${fmt(u.commissionEarned)}
                           </p>
                           <p className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>
@@ -363,18 +453,25 @@ export default function RefPanelPage() {
                 <div key={w.id} className="px-5 py-3">
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold">${fmt(w.amount)}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full"
-                        style={{ background: "var(--ex-card2)", color: "var(--ex-fg-muted)" }}>
-                        {w.network}
-                      </span>
+                      {(w.coin && w.coin !== "USDT") && (
+                        <CoinBadge symbol={w.coin} imageUrl={coinImgMap[w.coin]} />
+                      )}
+                      <span className="font-semibold">{fmt(w.amount)} {w.coin ?? "USDT"}</span>
+                      {w.network && (
+                        <span className="text-xs px-2 py-0.5 rounded-full"
+                          style={{ background: "var(--ex-card2)", color: "var(--ex-fg-muted)" }}>
+                          {w.network}
+                        </span>
+                      )}
                     </div>
                     <span className="text-xs font-semibold capitalize px-2 py-0.5 rounded-full"
                       style={{ color: statusColor[w.status], background: "var(--ex-card2)" }}>
                       {w.status}
                     </span>
                   </div>
-                  <p className="text-xs font-mono truncate" style={{ color: "var(--ex-fg-muted)" }}>{w.address}</p>
+                  {w.address && (
+                    <p className="text-xs font-mono truncate" style={{ color: "var(--ex-fg-muted)" }}>{w.address}</p>
+                  )}
                   <div className="flex items-center justify-between mt-1">
                     <p className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>{shortDate(w.requestedAt)}</p>
                     {w.txHash && (
