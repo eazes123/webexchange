@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronUp, AlertCircle, Loader2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { fmtCoin } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface EarningsPoint { month: string; earned: number; }
@@ -38,7 +39,10 @@ interface Stats {
   coins?: PlatformCoin[];
 }
 
-function fmt(n: number) { return n.toFixed(2); }
+function fmt(n: number) {
+  const v = Math.floor(n * 100) / 100;
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 function shortDate(s: string) { return new Date(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
 
 function CoinBadge({ symbol, imageUrl }: { symbol: string; imageUrl?: string }) {
@@ -259,7 +263,7 @@ export default function RefPanelPage() {
                 <div className="flex items-center gap-3">
                   <CoinBadge symbol={symbol} imageUrl={imageUrl} />
                   <div>
-                    <div className="font-bold text-sm">{fmt(available)} <span className="font-normal text-xs" style={{ color: "var(--ex-fg-muted)" }}>{symbol}</span></div>
+                    <div className="font-bold text-sm">{fmtCoin(available, symbol)} <span className="font-normal text-xs" style={{ color: "var(--ex-fg-muted)" }}>{symbol}</span></div>
                     <div className="text-xs" style={{ color: "var(--ex-fg-muted)" }}>Available to transfer</div>
                   </div>
                 </div>

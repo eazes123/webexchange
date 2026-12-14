@@ -140,3 +140,11 @@ BEGIN
   DO UPDATE SET available = wallet_balances.available + p_to_amount;
 END;
 $$;
+
+-- ── 8. Withdrawable flag on platform_coins ────────────────────────────────────
+ALTER TABLE platform_coins
+  ADD COLUMN IF NOT EXISTS is_withdrawable boolean NOT NULL DEFAULT false;
+
+-- USDT is withdrawable by default; all other coins start as non-withdrawable
+-- (admin must explicitly enable withdrawal per coin)
+UPDATE platform_coins SET is_withdrawable = true WHERE symbol = 'USDT';

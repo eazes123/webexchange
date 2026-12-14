@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useStore, type Transaction } from "@/lib/store";
 import { COINS, WITHDRAWAL_FEES } from "@/lib/mock-data";
+import { fmtCoin, fmtUsd, fmtQty } from "@/lib/utils";
 import { gtmEvent } from "@/lib/gtm";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
@@ -19,7 +20,7 @@ import { useTranslations } from "next-intl";
 type ActiveTab = "overview" | "assets" | "deposit" | "transfer" | "history" | "whitelist";
 type HistoryFilter = "all" | "deposit" | "withdrawal" | "transfer" | "other";
 
-const ASSETS = ["USDT", "BTC", "ETH", "BNB", "SOL", "XRP"];
+const BASE_ASSETS = ["USDT", "BTC", "ETH", "BNB", "SOL", "XRP"];
 const TRON_SCAN = "https://tronscan.org/#/transaction";
 const BSC_SCAN  = "https://bscscan.com/tx";
 const POLL_INTERVAL_MS = 30_000;
@@ -66,6 +67,8 @@ function TxIcon({ type }: { type: string }) {
     refund:       { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
     transfer_out: { icon: <Send           className="w-4 h-4" />, cls: "bg-orange-500/10 text-orange-400" },
     transfer_in:  { icon: <ArrowDownLeft  className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
+    convert_out:  { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
+    convert_in:   { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
   };
   const c = cfg[type] ?? cfg["fee"];
   return <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${c.cls}`}>{c.icon}</div>;
@@ -88,8 +91,8 @@ function StatusChip({ status }: { status: string }) {
 }
 
 function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
-  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning"].includes(tx.type);
-  const isOutgoing = ["withdrawal","fee","stake","transfer_out"].includes(tx.type);
+  const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning","convert_in"].includes(tx.type);
+  const isOutgoing = ["withdrawal","fee","stake","transfer_out","convert_out"].includes(tx.type);
   return (
     <div className="flex items-center gap-4 px-5 py-4 hover:bg-ex-card2/30 transition-colors">
       <TxIcon type={tx.type} />
@@ -111,7 +114,7 @@ function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
       <div className="text-right shrink-0">
         <div className={`font-semibold font-num text-sm ${isIncoming ? "text-ex-green" : isOutgoing ? "text-ex-red" : "text-white"}`}>
           {isIncoming ? "+" : "−"}
-          {hideBalance ? "••••" : tx.amount.toLocaleString("en-US", { maximumFractionDigits: 6 })} {tx.asset}
+          {hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)} {tx.asset}
         </div>
         <div className="mt-1"><StatusChip status={tx.status} /></div>
       </div>
@@ -122,6 +125,12 @@ function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
 export default function WalletPage() {
   const t = useTranslations("wallet");
   const { walletBalances, transactions, withdraw, coins, demoUser, hydrate } = useStore();
+
+  // All known asset symbols: base set + any extra coins from wallet (e.g. GRXT)
+  const ASSETS = [...new Set([...BASE_ASSETS, ...Object.keys(walletBalances)])];
+
+  // Withdrawable coins from platform_coins (fetched once on mount alongside /api/wallet)
+  const [withdrawableSymbols, setWithdrawableSymbols] = useState<Set<string>>(new Set(["USDT"]));
 
   // ── UI ─────────────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab]           = useState<ActiveTab>("overview");
@@ -219,7 +228,12 @@ export default function WalletPage() {
   const rafRef    = useRef<number | null>(null);
 
   // ── Earning summaries (derived from SWR cache) ────────────────────────────
-  const simpleEarnTotal = (staking?.positions ?? []).reduce((s, p) => s + (p.pendingEarnings ?? 0), 0);
+  const earnTotals: Record<string, number> = {};
+  (staking?.positions ?? []).forEach(p => {
+    const coin = p.plan?.earnCoin ?? "USDT";
+    earnTotals[coin] = (earnTotals[coin] ?? 0) + (p.pendingEarnings ?? 0);
+  });
+  const simpleEarnTotal = Object.values(earnTotals).reduce((s, v) => s + v, 0);
   const refBalance = referralStats?.marketer?.availableBalance ?? 0;
 
   // ── Derived ────────────────────────────────────────────────────────────────
@@ -272,6 +286,12 @@ export default function WalletPage() {
         if (d.withdrawalFees)                 setAdminFees(d.withdrawalFees);
         if (d.transferLimits)                 setTransferLimits(d.transferLimits);
         if (d.whitelistEnforced !== undefined) setWlEnforced(d.whitelistEnforced);
+      }).catch(() => {}),
+      fetch("/api/coins").then(r => r.json()).then((platformCoins: any[]) => {
+        const withdrawable = new Set(platformCoins
+          .filter((c: any) => c.isWithdrawable)
+          .map((c: any) => c.symbol as string));
+        if (withdrawable.size > 0) setWithdrawableSymbols(withdrawable);
       }).catch(() => {}),
       fetchWhitelist(),
     ]).finally(() => setWalletApiLoaded(true));
@@ -589,7 +609,7 @@ export default function WalletPage() {
                   ? <span className="text-white/20 select-none">$•••••••</span>
                   : !walletLoaded
                     ? <span className="inline-block h-10 w-40 skeleton" />
-                    : `$${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    : `$${fmtUsd(totalUSD)}`}
               </div>
               <div className="mt-2.5 text-xs text-gray-600">
                 {t("active_assets", { count: ASSETS.filter(a => (walletBalances[a]?.available ?? 0) > 0).length })}
@@ -673,16 +693,16 @@ export default function WalletPage() {
                     </div>
                   </div>
                   <div className="font-semibold font-num text-sm mb-0.5">
-                    {hideBalance ? "••••" : bal.toLocaleString("en-US", { maximumFractionDigits: 6 })}
+                    {hideBalance ? "••••" : fmtCoin(bal, sym)}
                   </div>
                   <div className="text-xs text-gray-500 mb-2">
-                    {hideBalance ? "••" : `$${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}
+                    {hideBalance ? "••" : `$${fmtUsd(usd)}`}
                   </div>
                   <div className="h-1 bg-ex-bg rounded-full overflow-hidden">
                     <div className="h-full bg-ex-yellow/70 rounded-full transition-all" style={{ width: `${Math.min(pct, 100)}%` }} />
                   </div>
                   {locked > 0 && (
-                    <div className="mt-1.5 text-[10px] text-purple-400 font-semibold">{t("locked_amount", { amount: locked })}</div>
+                    <div className="mt-1.5 text-[10px] text-purple-400 font-semibold">{t("locked_amount", { amount: fmtCoin(locked, sym) })}</div>
                   )}
                 </div>
               );
@@ -700,7 +720,9 @@ export default function WalletPage() {
                     <span className="text-xs text-gray-500 font-semibold">{t("simple_earn_label")}</span>
                   </div>
                   <div className="font-black text-ex-yellow">
-                    {hideBalance ? "••••" : `${simpleEarnTotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
+                    {hideBalance ? "••••" : Object.entries(earnTotals).length > 0
+                      ? Object.entries(earnTotals).map(([coin, amt]) => `${fmtCoin(amt, coin)} ${coin}`).join(" + ")
+                      : `${fmtCoin(simpleEarnTotal, "USDT")} USDT`}
                   </div>
                   <div className="text-[10px] text-gray-600 mt-0.5">{t("pending_earnings")}</div>
                 </div>
@@ -710,7 +732,7 @@ export default function WalletPage() {
                     <span className="text-xs text-gray-500 font-semibold">{t("referral_wallet")}</span>
                   </div>
                   <div className="font-black text-ex-green">
-                    {hideBalance ? "••••" : `${refBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} USDT`}
+                    {hideBalance ? "••••" : `${fmtCoin(refBalance, "USDT")} USDT`}
                   </div>
                   <div className="text-[10px] text-gray-600 mt-0.5">{t("available_to_transfer")}</div>
                 </div>
@@ -781,15 +803,15 @@ export default function WalletPage() {
                         </div>
                       </td>
                       <td className="px-5 py-4 text-right font-num font-semibold">
-                        {hideBalance ? "••••" : bal.toLocaleString("en-US", { maximumFractionDigits: 6 })}
+                        {hideBalance ? "••••" : fmtCoin(bal, sym)}
                       </td>
                       <td className="px-5 py-4 text-right font-num hidden md:table-cell">
                         {hideBalance ? "••••" : locked > 0
-                          ? <span className="text-purple-400 font-semibold">{locked.toLocaleString("en-US", { maximumFractionDigits: 6 })}</span>
+                          ? <span className="text-purple-400 font-semibold">{fmtCoin(locked, sym)}</span>
                           : <span className="text-gray-600">—</span>}
                       </td>
                       <td className="px-5 py-4 text-right font-num hidden md:table-cell text-gray-300">
-                        {hideBalance ? "••••" : `$${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })}`}
+                        {hideBalance ? "••••" : `$${fmtUsd(usd)}`}
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-center gap-1.5">
@@ -797,7 +819,8 @@ export default function WalletPage() {
                             className="px-2.5 py-1.5 bg-ex-green/10 text-ex-green text-xs font-bold rounded-lg hover:bg-ex-green/20 border border-ex-green/20 transition-colors flex items-center gap-1">
                             <ArrowDownLeft className="w-3 h-3" /> {t("deposit_btn")}
                           </button>
-                          <button onClick={() => openWithdraw(sym)} disabled={bal <= 0}
+                          <button onClick={() => openWithdraw(sym)} disabled={bal <= 0 || !withdrawableSymbols.has(sym)}
+                            title={!withdrawableSymbols.has(sym) ? "Withdrawal not available for this coin" : undefined}
                             className="px-2.5 py-1.5 bg-ex-card2 text-gray-300 text-xs font-bold rounded-lg hover:bg-ex-border border border-ex-border transition-colors disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1">
                             <ArrowUpRight className="w-3 h-3" /> {t("withdraw_btn")}
                           </button>
@@ -882,7 +905,7 @@ export default function WalletPage() {
                           {tx.confirmed ? t("deposit_detected_label") : t("incoming")}
                         </span>
                       </div>
-                      <span className="font-bold font-num text-ex-green">+{tx.amount} USDT</span>
+                      <span className="font-bold font-num text-ex-green">+{fmtCoin(tx.amount, "USDT")} USDT</span>
                     </div>
                   ))}
 
@@ -1087,7 +1110,7 @@ export default function WalletPage() {
                       <div className="flex items-center gap-2 text-xs">
                         <span className="text-gray-600">{t("th_available")}:</span>
                         <span className="font-bold text-white">
-                          {(walletBalances[txAsset]?.available ?? 0).toLocaleString("en-US", { maximumFractionDigits: 6 })} {txAsset}
+                          {fmtCoin(walletBalances[txAsset]?.available ?? 0, txAsset)} {txAsset}
                         </span>
                         <button onClick={() => setTxAmount(String(walletBalances[txAsset]?.available ?? 0))}
                           className="text-ex-yellow hover:underline font-black">{t("max_btn")}</button>
@@ -1242,11 +1265,11 @@ export default function WalletPage() {
                             </div>
                           </td>
                           <td className={`px-5 py-4 text-right font-semibold font-num text-sm whitespace-nowrap ${isInc ? "text-ex-green" : isOut ? "text-ex-red" : "text-gray-300"}`}>
-                            {isInc ? "+" : "−"}{hideBalance ? "••••" : tx.amount.toLocaleString("en-US", { maximumFractionDigits: 6 })}
+                            {isInc ? "+" : "−"}{hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)}
                             <span className="text-xs font-normal text-gray-500 ml-1">{tx.asset}</span>
                           </td>
                           <td className="px-5 py-4 text-right text-xs text-gray-500 hidden md:table-cell whitespace-nowrap">
-                            {(tx.fee ?? 0) > 0 ? <span>{tx.fee} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">—</span>}
+                            {(tx.fee ?? 0) > 0 ? <span>{fmtCoin(tx.fee ?? 0, tx.asset)} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">—</span>}
                           </td>
                           <td className="px-5 py-4 text-right">
                             <StatusChip status={tx.status} />
@@ -1627,7 +1650,7 @@ export default function WalletPage() {
             <div className="p-5">
               {/* Asset selector */}
               <div className="flex gap-1.5 mb-5 flex-wrap">
-                {ASSETS.filter(a => (walletBalances[a]?.available ?? 0) > 0).map(a => (
+                {ASSETS.filter(a => withdrawableSymbols.has(a) && (walletBalances[a]?.available ?? 0) > 0).map(a => (
                   <button key={a} onClick={() => setSelectedAsset(a)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-colors ${
                       selectedAsset === a ? "bg-ex-yellow text-black" : "bg-ex-card2 text-gray-400 hover:text-white border border-ex-border"
@@ -1665,7 +1688,7 @@ export default function WalletPage() {
               <form onSubmit={handleWithdraw} className="space-y-4">
                 <div className="flex justify-between items-center bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-sm">
                   <span className="text-gray-500">{t("th_available")}</span>
-                  <span className="font-bold font-num">{avail.toLocaleString("en-US", { maximumFractionDigits: 6 })} {selectedAsset}</span>
+                  <span className="font-bold font-num">{fmtCoin(avail, selectedAsset)} {selectedAsset}</span>
                 </div>
 
                 <div>
@@ -1727,12 +1750,12 @@ export default function WalletPage() {
                   <div className="bg-ex-card2 border border-ex-border rounded-xl p-3 text-xs space-y-2">
                     <div className="flex justify-between">
                       <span className="text-gray-500">{t("network_fee_label")}</span>
-                      <span className="font-bold">{wdFee.fee} {selectedAsset}</span>
+                      <span className="font-bold">{fmtCoin(wdFee.fee, selectedAsset)} {selectedAsset}</span>
                     </div>
                     <div className="flex justify-between font-bold">
                       <span className="text-gray-400">{t("you_receive_label")}</span>
                       <span className="text-ex-green font-num">
-                        {Math.max(0, parseFloat(withdrawAmount || "0") - wdFee.fee).toFixed(6)} {selectedAsset}
+                        {fmtCoin(Math.max(0, parseFloat(withdrawAmount || "0") - wdFee.fee), selectedAsset)} {selectedAsset}
                       </span>
                     </div>
                   </div>

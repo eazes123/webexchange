@@ -1895,6 +1895,7 @@ export interface DbPlatformCoin {
   coingeckoId: string | null;
   sortOrder: number;
   isActive: boolean;
+  isWithdrawable: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -1908,6 +1909,7 @@ function rowToPlatformCoin(r: any): DbPlatformCoin {
     coingeckoId: r.coingecko_id ?? null,
     sortOrder: r.sort_order ?? 0,
     isActive: r.is_active ?? true,
+    isWithdrawable: r.is_withdrawable ?? false,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -1923,16 +1925,17 @@ export async function getPlatformCoins(includeInactive = false): Promise<DbPlatf
 export async function createPlatformCoin(coin: {
   symbol: string; name: string; imageUrl?: string;
   priceUsdt: number; priceSource?: "manual" | "coingecko";
-  coingeckoId?: string | null; sortOrder?: number;
+  coingeckoId?: string | null; sortOrder?: number; isWithdrawable?: boolean;
 }): Promise<DbPlatformCoin> {
   const { data, error } = await supabaseAdmin.from("platform_coins").insert({
-    symbol:       coin.symbol.toUpperCase().trim(),
-    name:         coin.name.trim(),
-    image_url:    coin.imageUrl ?? "",
-    price_usdt:   coin.priceUsdt,
-    price_source: coin.priceSource ?? "manual",
-    coingecko_id: coin.coingeckoId ?? null,
-    sort_order:   coin.sortOrder ?? 0,
+    symbol:          coin.symbol.toUpperCase().trim(),
+    name:            coin.name.trim(),
+    image_url:       coin.imageUrl ?? "",
+    price_usdt:      coin.priceUsdt,
+    price_source:    coin.priceSource ?? "manual",
+    coingecko_id:    coin.coingeckoId ?? null,
+    sort_order:      coin.sortOrder ?? 0,
+    is_withdrawable: coin.isWithdrawable ?? false,
   }).select().single();
   if (error) throw new Error(error.message);
   return rowToPlatformCoin(data);
@@ -1941,17 +1944,18 @@ export async function createPlatformCoin(coin: {
 export async function updatePlatformCoin(id: string, fields: Partial<{
   symbol: string; name: string; imageUrl: string; priceUsdt: number;
   priceSource: "manual" | "coingecko"; coingeckoId: string | null;
-  sortOrder: number; isActive: boolean;
+  sortOrder: number; isActive: boolean; isWithdrawable: boolean;
 }>): Promise<void> {
   const row: any = { updated_at: new Date().toISOString() };
-  if (fields.symbol      !== undefined) row.symbol       = fields.symbol.toUpperCase().trim();
-  if (fields.name        !== undefined) row.name         = fields.name.trim();
-  if (fields.imageUrl    !== undefined) row.image_url    = fields.imageUrl;
-  if (fields.priceUsdt   !== undefined) row.price_usdt   = fields.priceUsdt;
-  if (fields.priceSource !== undefined) row.price_source = fields.priceSource;
-  if ("coingeckoId" in fields)          row.coingecko_id = fields.coingeckoId;
-  if (fields.sortOrder   !== undefined) row.sort_order   = fields.sortOrder;
-  if (fields.isActive    !== undefined) row.is_active    = fields.isActive;
+  if (fields.symbol         !== undefined) row.symbol          = fields.symbol.toUpperCase().trim();
+  if (fields.name           !== undefined) row.name            = fields.name.trim();
+  if (fields.imageUrl       !== undefined) row.image_url       = fields.imageUrl;
+  if (fields.priceUsdt      !== undefined) row.price_usdt      = fields.priceUsdt;
+  if (fields.priceSource    !== undefined) row.price_source    = fields.priceSource;
+  if ("coingeckoId" in fields)             row.coingecko_id    = fields.coingeckoId;
+  if (fields.sortOrder      !== undefined) row.sort_order      = fields.sortOrder;
+  if (fields.isActive       !== undefined) row.is_active       = fields.isActive;
+  if (fields.isWithdrawable !== undefined) row.is_withdrawable = fields.isWithdrawable;
   const { error } = await supabaseAdmin.from("platform_coins").update(row).eq("id", id);
   if (error) throw new Error(error.message);
 }

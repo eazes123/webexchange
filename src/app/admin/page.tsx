@@ -375,9 +375,9 @@ export default function AdminPage() {
   // Platform Coins state
   const [platformCoins, setPlatformCoins]       = useState<any[]>([]);
   const [loadingCoins, setLoadingCoins]         = useState(false);
-  const [newCoinForm, setNewCoinForm]           = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0" });
+  const [newCoinForm, setNewCoinForm]           = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0", isWithdrawable: false });
   const [editCoinId, setEditCoinId]             = useState<string | null>(null);
-  const [editCoinForm, setEditCoinForm]         = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "", priceSource: "manual", coingeckoId: "", sortOrder: "", isActive: true });
+  const [editCoinForm, setEditCoinForm]         = useState({ symbol: "", name: "", imageUrl: "", priceUsdt: "", priceSource: "manual", coingeckoId: "", sortOrder: "", isActive: true, isWithdrawable: false });
 
   // Coin Conversions state
   const [conversionPairs, setConversionPairs]   = useState<any[]>([]);
@@ -3403,6 +3403,16 @@ export default function AdminPage() {
                   <input value={newCoinForm.imageUrl} onChange={e => setNewCoinForm(p => ({ ...p, imageUrl: e.target.value }))}
                     className="ex-input w-full text-sm" placeholder="https://..." />
                 </div>
+                <div className="col-span-2 flex items-center gap-3">
+                  <label className="text-xs text-gray-500">Withdrawable</label>
+                  <button type="button" onClick={() => setNewCoinForm(p => ({ ...p, isWithdrawable: !p.isWithdrawable }))}
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${newCoinForm.isWithdrawable ? "bg-ex-green" : "bg-ex-card2 border border-ex-border"}`}>
+                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${newCoinForm.isWithdrawable ? "translate-x-4" : "translate-x-1"}`} />
+                  </button>
+                  <span className={`text-xs font-semibold ${newCoinForm.isWithdrawable ? "text-ex-green" : "text-gray-500"}`}>
+                    {newCoinForm.isWithdrawable ? "On" : "Off"}
+                  </span>
+                </div>
               </div>
               <button onClick={async () => {
                 if (!newCoinForm.symbol || !newCoinForm.name) { toast.error("Symbol and name required"); return; }
@@ -3410,11 +3420,11 @@ export default function AdminPage() {
                   body: JSON.stringify({ action: "create", symbol: newCoinForm.symbol, name: newCoinForm.name,
                     imageUrl: newCoinForm.imageUrl, priceUsdt: Number(newCoinForm.priceUsdt),
                     priceSource: newCoinForm.priceSource, coingeckoId: newCoinForm.coingeckoId || null,
-                    sortOrder: Number(newCoinForm.sortOrder) }) });
+                    sortOrder: Number(newCoinForm.sortOrder), isWithdrawable: newCoinForm.isWithdrawable }) });
                 const d = await r.json();
                 if (!r.ok) { toast.error(d.error ?? "Failed"); return; }
                 toast.success("Coin created!");
-                setNewCoinForm({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0" });
+                setNewCoinForm({ symbol: "", name: "", imageUrl: "", priceUsdt: "1", priceSource: "manual", coingeckoId: "", sortOrder: "0", isWithdrawable: false });
                 fetchCoins();
               }} className="px-5 py-2 bg-ex-yellow text-black font-bold text-sm rounded-xl hover:bg-ex-yellow/90 transition-colors">
                 Add Coin
@@ -3441,6 +3451,13 @@ export default function AdminPage() {
                           <div className="col-span-2">
                             <input value={editCoinForm.imageUrl} onChange={e => setEditCoinForm(p => ({ ...p, imageUrl: e.target.value }))} className="ex-input w-full text-sm" placeholder="Image URL" />
                           </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-gray-500 whitespace-nowrap">Withdrawable</span>
+                            <button type="button" onClick={() => setEditCoinForm(p => ({ ...p, isWithdrawable: !p.isWithdrawable }))}
+                              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${editCoinForm.isWithdrawable ? "bg-ex-green" : "bg-ex-card2 border border-ex-border"}`}>
+                              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${editCoinForm.isWithdrawable ? "translate-x-4" : "translate-x-1"}`} />
+                            </button>
+                          </div>
                           <select value={editCoinForm.isActive ? "true" : "false"} onChange={e => setEditCoinForm(p => ({ ...p, isActive: e.target.value === "true" }))} className="ex-input text-sm">
                             <option value="true">Active</option>
                             <option value="false">Inactive</option>
@@ -3451,7 +3468,8 @@ export default function AdminPage() {
                                 body: JSON.stringify({ action: "update", id: coin.id, name: editCoinForm.name,
                                   imageUrl: editCoinForm.imageUrl, priceUsdt: Number(editCoinForm.priceUsdt),
                                   priceSource: editCoinForm.priceSource, coingeckoId: editCoinForm.coingeckoId || null,
-                                  sortOrder: Number(editCoinForm.sortOrder), isActive: editCoinForm.isActive }) });
+                                  sortOrder: Number(editCoinForm.sortOrder), isActive: editCoinForm.isActive,
+                                  isWithdrawable: editCoinForm.isWithdrawable }) });
                               if (r.ok) { toast.success("Coin updated"); setEditCoinId(null); fetchCoins(); }
                               else { const d = await r.json(); toast.error(d.error ?? "Failed"); }
                             }} className="px-3 py-1.5 bg-ex-green/10 text-ex-green border border-ex-green/30 text-xs font-bold rounded-lg hover:bg-ex-green/20">Save</button>
@@ -3481,7 +3499,7 @@ export default function AdminPage() {
                               </div>
                             </div>
                           </div>
-                          <button onClick={() => { setEditCoinId(coin.id); setEditCoinForm({ name: coin.name, imageUrl: coin.imageUrl ?? "", priceUsdt: String(coin.priceUsdt), priceSource: coin.priceSource, coingeckoId: coin.coingeckoId ?? "", sortOrder: String(coin.sortOrder), isActive: coin.isActive, symbol: coin.symbol }); }}
+                          <button onClick={() => { setEditCoinId(coin.id); setEditCoinForm({ name: coin.name, imageUrl: coin.imageUrl ?? "", priceUsdt: String(coin.priceUsdt), priceSource: coin.priceSource, coingeckoId: coin.coingeckoId ?? "", sortOrder: String(coin.sortOrder), isActive: coin.isActive, isWithdrawable: coin.isWithdrawable ?? false, symbol: coin.symbol }); }}
                             className="px-3 py-1.5 border border-ex-border text-gray-400 text-xs rounded-lg hover:text-white hover:border-white/30 transition-colors flex items-center gap-1 shrink-0">
                             <Edit3 className="w-3 h-3" /> Edit
                           </button>

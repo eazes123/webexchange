@@ -1,6 +1,33 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+const STABLES = new Set(["USDT", "USDC", "BUSD", "DAI"]);
+
+/** Floor-truncate a coin amount (never rounds up). USDT/stables → 2dp, BTC → 8dp, others → 6dp. */
+export function fmtCoin(amount: number, symbol: string): string {
+  if (STABLES.has(symbol)) {
+    const v = Math.floor(amount * 100) / 100;
+    return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const dp = symbol === "BTC" ? 8 : 6;
+  const factor = Math.pow(10, dp);
+  const v = Math.floor(amount * factor) / factor;
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: dp });
+}
+
+/** Floor-truncate a USD value to exactly 2dp (never rounds up). */
+export function fmtUsd(amount: number): string {
+  const v = Math.floor(amount * 100) / 100;
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Floor-truncate to exactly `dp` decimal places (never rounds up). */
+export function fmtQty(amount: number, dp: number): string {
+  const factor = Math.pow(10, dp);
+  const v = Math.floor(amount * factor) / factor;
+  return v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

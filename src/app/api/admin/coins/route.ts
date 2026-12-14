@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const { action } = body;
 
   if (action === "create") {
-    const { symbol, name, imageUrl, priceUsdt, priceSource, coingeckoId, sortOrder } = body;
+    const { symbol, name, imageUrl, priceUsdt, priceSource, coingeckoId, sortOrder, isWithdrawable } = body;
     if (!symbol || !name || priceUsdt === undefined) {
       return NextResponse.json({ error: "symbol, name, priceUsdt required" }, { status: 400 });
     }
@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
         priceSource: (priceSource ?? "manual") as "manual" | "coingecko",
         coingeckoId: coingeckoId ?? null,
         sortOrder: Number(sortOrder ?? 0),
+        isWithdrawable: Boolean(isWithdrawable ?? false),
       });
       return NextResponse.json({ success: true, coin });
     } catch (e: any) {
@@ -60,14 +61,15 @@ export async function POST(req: NextRequest) {
     }
     try {
       await updatePlatformCoin(id, {
-        symbol:      fields.symbol      ? String(fields.symbol).toUpperCase().trim() : undefined,
-        name:        fields.name        ? String(fields.name).trim()                 : undefined,
-        imageUrl:    fields.imageUrl    !== undefined ? fields.imageUrl              : undefined,
-        priceUsdt:   fields.priceUsdt   !== undefined ? Number(fields.priceUsdt)     : undefined,
-        priceSource: fields.priceSource,
-        coingeckoId: "coingeckoId" in fields ? (fields.coingeckoId ?? null)          : undefined,
-        sortOrder:   fields.sortOrder   !== undefined ? Number(fields.sortOrder)     : undefined,
-        isActive:    fields.isActive    !== undefined ? Boolean(fields.isActive)     : undefined,
+        symbol:         fields.symbol         ? String(fields.symbol).toUpperCase().trim() : undefined,
+        name:           fields.name           ? String(fields.name).trim()                 : undefined,
+        imageUrl:       fields.imageUrl       !== undefined ? fields.imageUrl              : undefined,
+        priceUsdt:      fields.priceUsdt      !== undefined ? Number(fields.priceUsdt)     : undefined,
+        priceSource:    fields.priceSource,
+        coingeckoId:    "coingeckoId" in fields ? (fields.coingeckoId ?? null)             : undefined,
+        sortOrder:      fields.sortOrder      !== undefined ? Number(fields.sortOrder)     : undefined,
+        isActive:       fields.isActive       !== undefined ? Boolean(fields.isActive)     : undefined,
+        isWithdrawable: fields.isWithdrawable !== undefined ? Boolean(fields.isWithdrawable) : undefined,
       });
       return NextResponse.json({ success: true });
     } catch (e: any) {

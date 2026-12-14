@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ArrowUpDown, RefreshCw, Loader2, AlertCircle, CheckCircle, Info } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
+import { fmtCoin, fmtQty } from "@/lib/utils";
 
 interface PlatformCoin {
   id: string; symbol: string; name: string; imageUrl?: string;
@@ -13,7 +14,9 @@ interface ConversionPair {
 }
 
 function fmt(n: number, decimals = 6) {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: decimals });
+  const factor = Math.pow(10, decimals);
+  const v = Math.floor(n * factor) / factor;
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: decimals });
 }
 
 function CoinSelect({

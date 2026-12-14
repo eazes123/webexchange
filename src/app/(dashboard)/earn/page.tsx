@@ -73,7 +73,8 @@ interface Position {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function fmtUsdt(n: number) {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  const v = Math.floor(n * 1e6) / 1e6;
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 }
 
 function fmtDate(iso: string) {

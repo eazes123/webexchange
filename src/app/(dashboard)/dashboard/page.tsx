@@ -6,7 +6,7 @@ import {
   Sparkles, BarChart2, Users, Globe
 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, fmtCoin, fmtUsd, fmtQty } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useStaking } from "@/hooks/useStaking";
 import { useReferralStats } from "@/hooks/useReferralStats";
@@ -31,9 +31,11 @@ export default function DashboardPage() {
 
   const usdtAvail   = walletBalances.USDT?.available ?? 0;
   const usdtLocked  = walletBalances.USDT?.locked    ?? 0;
-  const btcVal      = (walletBalances.BTC?.available ?? 0) * (coins.find(c => c.symbol === "BTC")?.price ?? 0);
-  const ethVal      = (walletBalances.ETH?.available ?? 0) * (coins.find(c => c.symbol === "ETH")?.price ?? 0);
-  const totalPortfolio = usdtAvail + usdtLocked + btcVal + ethVal + referralAvailable;
+  const coinPrices: Record<string, number> = { USDT: 1 };
+  coins.forEach(c => { coinPrices[c.symbol] = c.price; });
+  const totalPortfolio = Object.values(walletBalances).reduce((acc, wb) => {
+    return acc + (wb.available + wb.locked) * (coinPrices[wb.symbol] ?? 0);
+  }, 0) + referralAvailable;
 
   const profileIncomplete = !demoUser.phone || !demoUser.country;
   const activePositions   = (stakingData?.positions ?? []).filter(p => p.status === "active");
@@ -94,23 +96,23 @@ export default function DashboardPage() {
             </div>
             <div className="text-[2.4rem] font-black leading-none text-white">
               {loaded
-                ? `$${totalPortfolio.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                ? `$${fmtUsd(totalPortfolio)}`
                 : <span className="inline-block h-9 w-36 skeleton" />}
             </div>
             <div className="text-xs text-gray-500 mt-1">{t("total_portfolio_value")}</div>
             {/* Per-coin balances as pills */}
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {["USDT","BTC","ETH","BNB","SOL","XRP"].map(sym => {
-                const bal = (walletBalances[sym]?.available ?? 0) + (walletBalances[sym]?.locked ?? 0);
+              {Object.values(walletBalances).filter(wb => (wb.available + wb.locked) > 0).map(wb => {
+                const sym = wb.symbol;
+                const bal = wb.available + wb.locked;
                 const coin   = coins.find(c => c.symbol === sym);
                 const imgSrc = coin?.image ?? (sym === "USDT" ? "https://assets.coingecko.com/coins/images/325/large/Tether.png" : null);
-                const decimals = sym === "USDT" ? 2 : 6;
                 return (
                   <div key={sym} className="flex items-center gap-1 bg-white/5 border border-white/8 rounded-full px-2 py-0.5">
                     {imgSrc
                       ? <img src={imgSrc} alt={sym} className="w-3.5 h-3.5 rounded-full shrink-0" onError={e => { (e.target as HTMLImageElement).style.display="none"; }} />
                       : <div className="w-3.5 h-3.5 rounded-full bg-white/15 flex items-center justify-center text-[7px] font-black shrink-0">{sym[0]}</div>}
-                    <span className="text-[11px] font-semibold text-gray-300">{bal.toLocaleString("en-US", { maximumFractionDigits: decimals })}</span>
+                    <span className="text-[11px] font-semibold text-gray-300">{fmtCoin(bal, sym)}</span>
                   </div>
                 );
               })}
@@ -121,13 +123,13 @@ export default function DashboardPage() {
           <div className="flex gap-6 md:gap-8">
             <div className="text-center">
               <div className="text-xl font-black text-ex-green">
-                {loaded ? totalStaked.toFixed(2) : <span className="inline-block h-5 w-14 skeleton" />}
+                {loaded ? fmtUsd(totalStaked) : <span className="inline-block h-5 w-14 skeleton" />}
               </div>
               <div className="text-[11px] text-gray-500 mt-0.5">{t("staked_usdt_label")}</div>
             </div>
             <div className="w-px bg-ex-border" />
             <div className="text-center">
-              <div className="text-xl font-black text-ex-blue">{usdtAvail.toFixed(2)}</div>
+              <div className="text-xl font-black text-ex-blue">{fmtCoin(usdtAvail, "USDT")}</div>
               <div className="text-[11px] text-gray-500 mt-0.5">{t("available_usdt_label")}</div>
             </div>
           </div>
@@ -152,7 +154,7 @@ export default function DashboardPage() {
             color: "text-ex-blue",
             bg: "bg-ex-blue/10",
             label: t("stat_available"),
-            value: `${usdtAvail.toFixed(2)}`,
+            value: `${fmtCoin(usdtAvail, "USDT")}`,
             sub: "USDT",
           },
           {
@@ -160,7 +162,7 @@ export default function DashboardPage() {
             color: "text-ex-yellow",
             bg: "bg-ex-yellow/10",
             label: t("stat_total_earned"),
-            value: !loaded ? null : (combinedTotalEarned > 0 ? `+${combinedTotalEarned.toFixed(4)}` : "—"),
+            value: !loaded ? null : (combinedTotalEarned > 0 ? `+${fmtQty(combinedTotalEarned, 4)}` : "—"),
             sub: !loaded ? null : (combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking")),
           },
           {
@@ -168,7 +170,7 @@ export default function DashboardPage() {
             color: "text-ex-green",
             bg: "bg-ex-green/10",
             label: t("stat_daily_earning"),
-            value: !loaded ? null : (dailyEarnings > 0 ? `+${dailyEarnings.toFixed(4)}` : "—"),
+            value: !loaded ? null : (dailyEarnings > 0 ? `+${fmtQty(dailyEarnings, 4)}` : "—"),
             sub: !loaded ? null : (dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions")),
           },
           {
@@ -176,7 +178,7 @@ export default function DashboardPage() {
             color: "text-purple-400",
             bg: "bg-purple-500/10",
             label: t("stat_referral_earned"),
-            value: !loaded ? null : (referralDailyEarning > 0 ? `+${referralDailyEarning.toFixed(4)}` : (referralEarned > 0 ? `+${referralEarned.toFixed(4)}` : "—")),
+            value: !loaded ? null : (referralDailyEarning > 0 ? `+${fmtQty(referralDailyEarning, 4)}` : (referralEarned > 0 ? `+${fmtQty(referralEarned, 4)}` : "—")),
             sub: !loaded ? null : (referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"))),
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (
@@ -282,16 +284,16 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between pt-3 border-t border-ex-border">
                       <div>
                         <div className="text-[11px] text-gray-500 mb-0.5">{t("position_staked_label")}</div>
-                        <div className="text-sm font-bold">{Number(pos.amount).toFixed(2)} USDT</div>
+                        <div className="text-sm font-bold">{fmtCoin(Number(pos.amount), pos.plan?.stakeCoin ?? "USDT")} {pos.plan?.stakeCoin ?? "USDT"}</div>
                       </div>
                       <div className="text-right">
                         <div className="text-[11px] text-gray-500 mb-0.5">{t("position_daily_earning_label")}</div>
                         <div className="text-sm font-bold text-ex-green">
-                          +{daily.toFixed(4)} USDT
+                          +{fmtQty(daily, 4)} {pos.plan?.earnCoin ?? "USDT"}
                         </div>
                         {credited > 0.000001 && (
                           <div className="text-[10px] text-ex-green/70 mt-0.5">
-                            +{credited.toFixed(4)} {t("position_added_suffix")}
+                            +{fmtQty(credited, 4)} {t("position_added_suffix")}
                           </div>
                         )}
                       </div>
@@ -399,7 +401,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Wallet Balances ── */}
-      {(usdtAvail > 0 || usdtLocked > 0 || (walletBalances.BTC?.available ?? 0) > 0) && (
+      {Object.values(walletBalances).some(wb => wb.available > 0 || wb.locked > 0) && (
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
@@ -411,24 +413,27 @@ export default function DashboardPage() {
             </Link>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            {["USDT", "BTC", "ETH"].map(sym => {
-              const bal   = walletBalances[sym]?.available ?? 0;
-              const lkd   = walletBalances[sym]?.locked ?? 0;
-              const price = sym === "USDT" ? 1 : coins.find(c => c.symbol === sym)?.price ?? 0;
+            {Object.values(walletBalances).filter(wb => wb.available > 0 || wb.locked > 0).map(wb => {
+              const sym   = wb.symbol;
+              const bal   = wb.available;
+              const lkd   = wb.locked;
+              const price = coinPrices[sym] ?? 0;
               const usd   = bal * price;
               const coin  = coins.find(c => c.symbol === sym);
               return (
                 <div key={sym} className="bg-ex-card2 border border-ex-border rounded-xl p-3">
                   <div className="flex items-center gap-2 mb-2">
-                    {coin && (
-                      <img src={coin.image} alt={sym} className="w-5 h-5 rounded-full"
-                        onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                    )}
+                    {coin
+                      ? <img src={coin.image} alt={sym} className="w-5 h-5 rounded-full"
+                          onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                      : sym === "USDT"
+                        ? <img src="https://assets.coingecko.com/coins/images/325/large/Tether.png" alt="USDT" className="w-5 h-5 rounded-full" />
+                        : <div className="w-5 h-5 rounded-full bg-ex-card flex items-center justify-center text-[8px] font-black">{sym[0]}</div>}
                     <span className="text-sm font-semibold text-gray-300">{sym}</span>
                   </div>
-                  <div className="font-black font-num">{bal.toLocaleString("en-US", { maximumFractionDigits: 6 })}</div>
-                  {lkd > 0 && <div className="text-xs text-purple-400 mt-0.5">{t("locked_in_wallet", { amount: lkd.toFixed(2) })}</div>}
-                  <div className="text-xs text-gray-500">${usd.toLocaleString("en-US", { maximumFractionDigits: 2 })}</div>
+                  <div className="font-black font-num">{fmtCoin(bal, sym)}</div>
+                  {lkd > 0 && <div className="text-xs text-purple-400 mt-0.5">{t("locked_in_wallet", { amount: fmtCoin(lkd, sym) })}</div>}
+                  <div className="text-xs text-gray-500">${fmtUsd(usd)}</div>
                 </div>
               );
             })}
