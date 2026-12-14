@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, getSupportChatById, getSupportMessages, getActiveSupportChatByUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { touchPresence } from "@/lib/presence";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const chatId = request.nextUrl.searchParams.get("chatId");
 
-  // chatId provided — no auth needed; the UUID itself is the access token
+  // chatId provided - no auth needed; the UUID itself is the access token
   if (chatId) {
     const chat = await getSupportChatById(chatId);
     if (!chat) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // No chatId — requires auth; returns user's active/pending chat for session restore
+  // No chatId - requires auth; returns user's active/pending chat for session restore
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const user = await getSessionUser(token);
   if (!user) return NextResponse.json({ chat: null });

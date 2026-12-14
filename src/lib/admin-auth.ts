@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { verifyAdminToken, ADMIN_2FA_COOKIE } from "@/lib/admin-totp";
@@ -7,7 +7,7 @@ const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "";
 
 type AdminAuthResult = { user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>> } | NextResponse;
 
-// Checks only user session + admin email — used by the TOTP verify endpoint itself
+// Checks only user session + admin email - used by the TOTP verify endpoint itself
 export async function requireAdminUserSession(request: NextRequest): Promise<AdminAuthResult> {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

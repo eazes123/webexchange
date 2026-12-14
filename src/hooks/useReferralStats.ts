@@ -15,8 +15,9 @@ export interface ReferralMarketer {
   pendingBalance: number;
   availableBalance: number;
   dailyReferralEarning: number;
-  referralCount: number;
-  activeReferrals: number;
+  coinBalances: Record<string, number>;
+  coinWithdrawn: Record<string, number>;
+  coinAvailableBalances: Record<string, number>;
 }
 
 export interface ReferredUser {
@@ -32,14 +33,26 @@ export interface ReferredUser {
 export interface EarningEntry {
   id: string;
   amount: number;
+  asset: string;
   date: string;
   desc: string;
   status: string;
 }
 
+export interface EarningsPoint {
+  month: string;
+  earned: number;
+}
+
+export interface PlatformCoin {
+  id: string; symbol: string; name: string; imageUrl?: string;
+  priceUsdt: number; sortOrder: number; isActive: boolean;
+}
+
 export interface ReferralWithdrawal {
   id: string;
   amount: number;
+  coin: string;
   network: string;
   address: string;
   status: string;
@@ -50,10 +63,13 @@ export interface ReferralWithdrawal {
 }
 
 export interface ReferralStatsData {
-  marketer: ReferralMarketer | null;
+  marketer: ReferralMarketer;
+  stats: { totalSignups: number; totalStaked: number };
+  earningsChart: EarningsPoint[];
   referredUsers: ReferredUser[];
   withdrawals: ReferralWithdrawal[];
   earningHistory: EarningEntry[];
+  coins: PlatformCoin[];
 }
 
 export function useReferralStats() {

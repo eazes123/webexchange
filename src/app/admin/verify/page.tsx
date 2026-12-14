@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useRef } from "react";
 
 export default function AdminVerifyPage() {
@@ -76,7 +76,7 @@ export default function AdminVerifyPage() {
               cursor: "pointer", fontSize: 13, color: "#58a6ff",
               fontWeight: 600, userSelect: "none",
             }}>
-              First-time setup — show authenticator URI
+              First-time setup - show authenticator URI
             </summary>
             <div style={{
               marginTop: 10, padding: "10px 12px", background: "#0d1117",

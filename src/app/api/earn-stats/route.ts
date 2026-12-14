@@ -1,11 +1,11 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getStakingPlans, getSetting } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// Demo base offsets — added to real DB values so displayed numbers look impressive.
+// Demo base offsets - added to real DB values so displayed numbers look impressive.
 // Admin can override via settings: earn_base_staked, earn_base_stakers, earn_base_earned.
 const DEFAULT_BASE_STAKED   = 48_000_000;   // $48M
 const DEFAULT_BASE_STAKERS  = 12_000;       // 12,000 stakers

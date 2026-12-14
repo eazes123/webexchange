@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -138,7 +138,7 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
         setPhase("error");
       }
     })();
-    // Only mark alive=false on cleanup — stream stays open until captureSelfie or unmount
+    // Only mark alive=false on cleanup - stream stays open until captureSelfie or unmount
     return () => { alive = false; };
   }, [phase]);
 
@@ -236,7 +236,7 @@ export default function LivenessCheck({ onComplete, onCancel }: Props) {
       let condMet = false;
 
       switch (ch) {
-        // yaw is in raw (unmirrored) video coords — user's left = positive yaw
+        // yaw is in raw (unmirrored) video coords - user's left = positive yaw
         case "LOOK_LEFT":  condMet = yaw   >  0.19; break;
         case "LOOK_RIGHT": condMet = yaw   < -0.19; break;
         case "LOOK_UP":    condMet = pitch <  0.28; break;

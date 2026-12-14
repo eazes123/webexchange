@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -338,7 +338,7 @@ export default function SupportPanels() {
 
   const removePanel = (chatId: string) => {
     setPanels(prev => prev.filter(p => p.id !== chatId));
-    // Don't delete from addedIds — prevents re-opening same chat automatically
+    // Don't delete from addedIds - prevents re-opening same chat automatically
     // But if user wants to reopen from history, they can
   };
 
@@ -374,7 +374,7 @@ export default function SupportPanels() {
 
   return (
     <>
-      {/* Global support availability toggle — always visible for admin */}
+      {/* Global support availability toggle - always visible for admin */}
       <div className="fixed bottom-4 left-4 z-[200]">
         <button
           onClick={toggleSupport}

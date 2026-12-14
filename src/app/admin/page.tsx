@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
@@ -1202,7 +1202,7 @@ export default function AdminPage() {
                                         return (
                                           <div key={pos.id} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
                                             {[
-                                              { label: "Plan",         value: pos.plan?.name ?? "—" },
+                                              { label: "Plan",         value: pos.plan?.name ?? "-" },
                                               { label: "Principal",    value: `${Number(pos.amount).toFixed(2)} ${stakeCoin}`, color: "text-white" },
                                               { label: "APY",          value: `${(apy * 100).toFixed(0)}%`, color: "text-blue-400" },
                                               { label: "Daily Earn",   value: `+${dailyEarn.toFixed(4)} ${earnCoin}`, color: "text-ex-green" },
@@ -1254,8 +1254,8 @@ export default function AdminPage() {
                                   <div className="mt-3 bg-ex-card border border-ex-yellow/20 rounded-xl px-3 py-2 flex items-center gap-2 flex-wrap">
                                     <Gift className="w-3.5 h-3.5 text-ex-yellow flex-shrink-0" />
                                     <span className="text-xs text-gray-500">Referred by:</span>
-                                    <span className="text-xs font-semibold text-white">{mktr?.user?.fullName ?? "—"}</span>
-                                    <span className="text-xs font-mono text-ex-yellow">({mktr?.refCode ?? "—"})</span>
+                                    <span className="text-xs font-semibold text-white">{mktr?.user?.fullName ?? "-"}</span>
+                                    <span className="text-xs font-mono text-ex-yellow">({mktr?.refCode ?? "-"})</span>
                                     {signup.staked ? (
                                       <span className="text-xs text-ex-green ml-1">
                                         · Staked ${signup.stakeAmount?.toLocaleString()} · Commission ${signup.commissionEarned.toFixed(2)}
@@ -2957,8 +2957,8 @@ export default function AdminPage() {
                           <tr className="cursor-pointer hover:bg-white/[0.015]"
                             onClick={() => setExpandedMarketer(expandedMarketer === m.id ? null : m.id)}>
                             <td>
-                              <div className="font-semibold text-sm">{m.user?.fullName ?? "—"}</div>
-                              <div className="text-xs text-gray-500">{m.user?.email ?? "—"}</div>
+                              <div className="font-semibold text-sm">{m.user?.fullName ?? "-"}</div>
+                              <div className="text-xs text-gray-500">{m.user?.email ?? "-"}</div>
                             </td>
                             <td className="font-mono text-xs hidden sm:table-cell text-ex-yellow">{m.refCode}</td>
                             <td className="text-right hidden lg:table-cell">
@@ -3011,8 +3011,8 @@ export default function AdminPage() {
                                     {mSignups.map(s => (
                                       <div key={s.id} className="flex items-center gap-3 bg-ex-card border border-ex-border rounded-xl px-3 py-2 text-xs flex-wrap">
                                         <div className="min-w-0 flex-1">
-                                          <span className="font-semibold text-white">{s.referee?.fullName ?? "—"}</span>
-                                          <span className="text-gray-500 ml-2">{s.referee?.email ?? "—"}</span>
+                                          <span className="font-semibold text-white">{s.referee?.fullName ?? "-"}</span>
+                                          <span className="text-gray-500 ml-2">{s.referee?.email ?? "-"}</span>
                                         </div>
                                         {s.staked ? (
                                           <>
@@ -3070,7 +3070,7 @@ export default function AdminPage() {
                             <span className="text-xs px-2 py-0.5 rounded-full bg-ex-card2 text-gray-400">{w.network}</span>
                             <Badge status={w.status} />
                           </div>
-                          <p className="text-xs text-gray-500 mb-0.5">{w.marketer?.user?.fullName ?? "—"} · {w.marketer?.user?.email ?? "—"}</p>
+                          <p className="text-xs text-gray-500 mb-0.5">{w.marketer?.user?.fullName ?? "-"} · {w.marketer?.user?.email ?? "-"}</p>
                           <p className="text-xs font-mono text-gray-500 truncate">{w.address}</p>
                           <p className="text-xs text-gray-600 mt-0.5">{new Date(w.requestedAt).toLocaleString()}</p>
                           {w.adminNote && <p className="text-xs italic text-gray-500 mt-1">{w.adminNote}</p>}
@@ -3318,12 +3318,12 @@ export default function AdminPage() {
                             <div className="font-medium text-xs">{pos.userFullName}</div>
                             <div className="text-[11px] text-gray-500">{pos.userEmail}</div>
                           </td>
-                          <td className="py-2 pr-4 text-xs">{pos.plan?.name ?? "—"}</td>
+                          <td className="py-2 pr-4 text-xs">{pos.plan?.name ?? "-"}</td>
                           <td className="py-2 pr-4 font-mono text-xs">{Number(pos.amount).toFixed(2)} <span className="text-gray-600">{pos.plan?.stakeCoin ?? "USDT"}</span></td>
                           <td className="py-2 pr-4 font-mono text-xs text-ex-yellow">
                             {pos.status === "active"
                               ? <>{`+${(Number(pos.amount) * (pos.plan?.apy ?? 0) / 365).toFixed(4)}`} <span className="text-gray-600">{pos.plan?.earnCoin ?? "USDT"}</span></>
-                              : <span className="text-gray-600">—</span>}
+                              : <span className="text-gray-600">-</span>}
                           </td>
                           <td className="py-2 pr-4 font-mono text-xs text-ex-green">+{Number(pos.pendingEarnings).toFixed(4)}</td>
                           <td className="py-2 pr-4 font-mono text-xs">{Number(pos.totalEarned).toFixed(4)}</td>
@@ -3716,9 +3716,9 @@ export default function AdminPage() {
                           </td>
                           <td className="px-4 py-2.5 font-mono text-[11px] text-gray-500 max-w-[120px] truncate">
                             {entry.target_type && <span className="text-gray-600 mr-1">{entry.target_type}:</span>}
-                            {entry.target_id ? entry.target_id.slice(0, 12) + "…" : "—"}
+                            {entry.target_id ? entry.target_id.slice(0, 12) + "…" : "-"}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-[11px] text-gray-600">{entry.ip_address ?? "—"}</td>
+                          <td className="px-4 py-2.5 font-mono text-[11px] text-gray-600">{entry.ip_address ?? "-"}</td>
                           <td className="px-4 py-2.5 max-w-[200px]">
                             {entry.details ? (
                               <details className="cursor-pointer">
@@ -3729,7 +3729,7 @@ export default function AdminPage() {
                                   {JSON.stringify(entry.details, null, 2)}
                                 </pre>
                               </details>
-                            ) : <span className="text-gray-700">—</span>}
+                            ) : <span className="text-gray-700">-</span>}
                           </td>
                         </tr>
                       ))}

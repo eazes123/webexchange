@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
@@ -18,7 +18,7 @@ function OAuthEventFirer() {
     const method = params.get("method");
     if (!ev) return;
     gtmEvent(ev, { method: method ?? undefined });
-    // replaceState cleans the URL without triggering Next.js router —
+    // replaceState cleans the URL without triggering Next.js router -
     // avoids a spurious page_view event from GTMProvider
     window.history.replaceState(null, "", "/dashboard");
   }, []);

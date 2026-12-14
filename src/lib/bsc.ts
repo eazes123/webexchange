@@ -1,4 +1,4 @@
-import { mnemonicToSeedSync } from "bip39";
+﻿import { mnemonicToSeedSync } from "bip39";
 import { HDKey } from "@scure/bip32";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -47,7 +47,7 @@ export function deriveEvmPrivateKey(mnemonic: string, index: number): Uint8Array
   return child.privateKey;
 }
 
-// Exchange hot wallet — account index 1
+// Exchange hot wallet - account index 1
 export function getEvmExchangeWallet(mnemonic: string): { address: string; privateKey: Uint8Array } {
   const seed  = mnemonicToSeedSync(mnemonic);
   const root  = HDKey.fromMasterSeed(seed);
@@ -76,7 +76,7 @@ function bscscanKey(): string {
 }
 
 // scan_checkpoints(address TEXT, chain TEXT, last_block TEXT, updated_at TIMESTAMPTZ)
-// PK: (address, chain) — run this in Supabase SQL editor once:
+// PK: (address, chain) - run this in Supabase SQL editor once:
 // CREATE TABLE IF NOT EXISTS scan_checkpoints (
 //   address TEXT NOT NULL, chain TEXT NOT NULL, last_block TEXT NOT NULL,
 //   updated_at TIMESTAMPTZ DEFAULT now(),

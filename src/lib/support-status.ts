@@ -1,4 +1,4 @@
-// In-memory support status — resets on server restart (acceptable for MVP)
+﻿// In-memory support status - resets on server restart (acceptable for MVP)
 
 // ── Global availability ────────────────────────────────────────────────────
 let supportOnline = true;

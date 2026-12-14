@@ -1,4 +1,4 @@
-import { MetadataRoute } from "next";
+﻿import { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
         disallow: ["/api/", "/admin/"],
       },
-      // Allow AI crawlers — helps with AI Overview and LLM indexing
+      // Allow AI crawlers - helps with AI Overview and LLM indexing
       {
         userAgent: ["GPTBot", "Claude-Web", "CCBot", "anthropic-ai", "Googlebot", "Bingbot"],
         allow: "/",

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { getUserById, checkSweepLog, recordSweepLog } from "@/lib/db";
 import {
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json() as { chain: "TRC20" | "BSC"; userId: string; pin: string };
   const { chain, userId, pin } = body;
 
-  // PIN check — env only, never stored in DB
+  // PIN check - env only, never stored in DB
   const sweepPin = process.env.SWEEP_PIN;
   if (!sweepPin) {
     return NextResponse.json({ error: "SWEEP_PIN not configured in server environment" }, { status: 500 });
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
 
   const sweepDate = new Date().toISOString().split("T")[0];
 
-  // M22: Idempotency check — refuse if already swept today
+  // M22: Idempotency check - refuse if already swept today
   const existing = await checkSweepLog(userId, chain, sweepDate);
   if (existing.alreadySwept) {
     return NextResponse.json(
@@ -164,5 +164,5 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ error: "Invalid chain — must be TRC20 or BSC" }, { status: 400 });
+  return NextResponse.json({ error: "Invalid chain - must be TRC20 or BSC" }, { status: 400 });
 }

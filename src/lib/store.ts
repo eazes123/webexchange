@@ -1,4 +1,4 @@
-import { create } from "zustand";
+﻿import { create } from "zustand";
 import { COINS, type Coin, type KycStatus, type LoanStatus } from "./mock-data";
 
 export interface WalletBalance {
@@ -213,7 +213,7 @@ export const useStore = create<AppStore>((set, get) => ({
     }));
   },
 
-  // Kept for compatibility — real deposits detected via check-deposit
+  // Kept for compatibility - real deposits detected via check-deposit
   deposit: (asset, amount) => {
     set((state) => ({
       walletBalances: {

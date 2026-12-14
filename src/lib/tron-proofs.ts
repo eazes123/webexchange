@@ -1,4 +1,4 @@
-// TRONSCAN API utility — server-side only
+﻿// TRONSCAN API utility - server-side only
 const USDT_CONTRACT = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
 const TRONSCAN_BASE = "https://apilist.tronscanapi.com";
 const USDT_DECIMALS = 6;
@@ -74,7 +74,7 @@ export async function fetchDailyProofs(
   const results: TronProof[] = [];
   let offset = 0;
   const PAGE_SIZE = 200;
-  const MAX_PAGES = 100; // up to 5,000 txns scanned — TRONSCAN caps at 50/page
+  const MAX_PAGES = 100; // up to 5,000 txns scanned - TRONSCAN caps at 50/page
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const { txns, total } = await fetchPage(startMs, endMs, offset, PAGE_SIZE);

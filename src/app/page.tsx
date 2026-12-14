@@ -137,7 +137,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="grid md:grid-cols-2 gap-12 items-center">
 
-            {/* Left — text */}
+            {/* Left - text */}
             <motion.div initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7 }}>
               <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold mb-6"
                 style={{ background: "rgba(14,203,129,0.08)", border: "1px solid rgba(14,203,129,0.2)", color: "#0ecb81", letterSpacing: "0.04em" }}>
@@ -190,7 +190,7 @@ export default function LandingPage() {
               </div>
             </motion.div>
 
-            {/* Right — live coin cards */}
+            {/* Right - live coin cards */}
             <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7, delay: 0.15 }}
               className="hidden md:flex flex-col gap-3">
               {heroCoins.map((coin, i) => (

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -105,13 +105,13 @@ export default function RefPanelPage() {
     }
   };
 
-  const handleTransferToWallet = async (coin: string) => {
+  const handleTransferToWallet = async (coin: string, amount: number) => {
     setTransferLoadingCoin(coin);
     try {
       const res = await fetch("/api/referral/transfer-to-wallet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coin }),
+        body: JSON.stringify({ coin, amount }),
       });
       const json = await res.json();
       if (!res.ok) { toast.error(json.error ?? "Transfer failed"); return; }
@@ -268,7 +268,7 @@ export default function RefPanelPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => handleTransferToWallet(symbol)}
+                  onClick={() => handleTransferToWallet(symbol, available)}
                   disabled={transferLoadingCoin === symbol}
                   className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-opacity hover:opacity-80 disabled:opacity-50"
                   style={{ background: "var(--ex-yellow, #f59e0b)", color: "#000" }}>
@@ -300,7 +300,7 @@ export default function RefPanelPage() {
         ))}
       </div>
 
-      {/* Overview tab — earnings chart */}
+      {/* Overview tab - earnings chart */}
       {tab === "overview" && (
         <div className="rounded-2xl p-5 border" style={{ background: "var(--ex-card)", borderColor: "var(--ex-border)" }}>
           <h3 className="font-semibold mb-4 text-sm">Earnings: Last 6 Months</h3>
@@ -460,7 +460,7 @@ export default function RefPanelPage() {
                       {(w.coin && w.coin !== "USDT") && (
                         <CoinBadge symbol={w.coin} imageUrl={coinImgMap[w.coin]} />
                       )}
-                      <span className="font-semibold">{fmt(w.amount)} {w.coin ?? "USDT"}</span>
+                      <span className="font-semibold">{fmtCoin(w.amount, w.coin ?? "USDT")} {w.coin ?? "USDT"}</span>
                       {w.network && (
                         <span className="text-xs px-2 py-0.5 rounded-full"
                           style={{ background: "var(--ex-card2)", color: "var(--ex-fg-muted)" }}>

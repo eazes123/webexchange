@@ -1,6 +1,6 @@
-import { createHmac, timingSafeEqual } from "crypto";
+﻿import { createHmac, timingSafeEqual } from "crypto";
 
-// ── TOTP (RFC 6238) — pure Node.js, no deps ───────────────────────────────────
+// ── TOTP (RFC 6238) - pure Node.js, no deps ───────────────────────────────────
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 

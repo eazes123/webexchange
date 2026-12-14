@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isDepositProcessed, markDepositProcessed, updateWalletBalance, createTransaction } from "@/lib/db";
 import { fetchUsdtDeposits } from "@/lib/tron";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (already) continue;
 
     const wasNew = await markDepositProcessed(dep.txHash, user.id, dep.amount);
-    if (!wasNew) continue; // concurrent request claimed this txHash first — skip to avoid double-credit
+    if (!wasNew) continue; // concurrent request claimed this txHash first - skip to avoid double-credit
     await updateWalletBalance(user.id, "USDT", { available: dep.amount });
     await createTransaction({
       userId: user.id, type: "deposit", asset: "USDT", amount: dep.amount,

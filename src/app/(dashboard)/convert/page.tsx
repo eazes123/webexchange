@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useCallback } from "react";
 import { ArrowUpDown, RefreshCw, Loader2, AlertCircle, CheckCircle, Info } from "lucide-react";
 import { toast } from "sonner";
@@ -35,8 +35,9 @@ function CoinSelect({
         <select
           value={value}
           onChange={e => onChange(e.target.value)}
-          className="ex-input w-full text-sm pl-10 appearance-none">
-          {coins.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol} — {c.name}</option>)}
+          className="ex-input w-full text-sm appearance-none"
+          style={{ paddingLeft: coin?.imageUrl ? '2.5rem' : undefined }}>
+          {coins.map(c => <option key={c.symbol} value={c.symbol}>{c.symbol} - {c.name}</option>)}
         </select>
         {coin?.imageUrl && (
           <img src={coin.imageUrl} alt={coin.symbol}

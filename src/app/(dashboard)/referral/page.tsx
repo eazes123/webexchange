@@ -1,18 +1,15 @@
-"use client";
-import { useState, useEffect } from "react";
-import { useReferralStats, type ReferralMarketer as RefStats, type ReferralWithdrawal as Withdrawal, type ReferredUser, type EarningEntry } from "@/hooks/useReferralStats";
+﻿"use client";
+import { useState, useEffect, useRef } from "react";
+import { useReferralStats } from "@/hooks/useReferralStats";
+import { useStore } from "@/lib/store";
 import {
   Users, Copy, CheckCircle, Gift, TrendingUp, Wallet,
-  Info, ChevronRight, Loader2, ArrowUpRight,
-  Clock, Shield, Zap,
+  Info, Loader2, ArrowUpRight,
+  Clock, Shield, Zap, X, KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-
-
-function fmt(n: number) {
-  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
-}
+import { fmtCoin, fmtUsd } from "@/lib/utils";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -21,18 +18,30 @@ function fmtDate(iso: string) {
 export default function ReferralPage() {
   const t = useTranslations("referral");
   const { referralStats, referralLoading, mutateReferral } = useReferralStats();
+  const { demoUser } = useStore();
   const stats          = referralStats?.marketer    ?? null;
   const referredUsers  = referralStats?.referredUsers ?? [];
   const withdrawals    = referralStats?.withdrawals   ?? [];
   const earningHistory = referralStats?.earningHistory ?? [];
 
+  // per-coin available balances: { USDT: 10.5, GRXT: 50, BTC: 0.001 }
+  const coinAvailable: Record<string, number> = stats?.coinAvailableBalances ?? {};
+  // coins with nonzero balance
+  const availableCoins = Object.entries(coinAvailable).filter(([, v]) => v > 0);
+
   const [commissionRate, setCommissionRate] = useState<number | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const loading = referralLoading || !settingsLoaded;
 
-  const [copied,     setCopied]     = useState(false);
-  const [transferAmt, setTransferAmt] = useState("");
-  const [transferLoading, setTransferLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  // Auth modal state
+  const [authModal, setAuthModal]       = useState<{ coin: string; amount: number } | null>(null);
+  const [authCode,  setAuthCode]        = useState("");
+  const [authLoading, setAuthLoading]   = useState(false);
+  const [otpSent,   setOtpSent]         = useState(false);
+  const [otpSending, setOtpSending]     = useState(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
 
   const origin  = typeof window !== "undefined" ? window.location.origin : "";
   const refLink = stats ? `${origin}/register?ref=${stats.refCode}` : "";
@@ -50,32 +59,58 @@ export default function ReferralPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const openAuthModal = (coin: string, amount: number) => {
+    setAuthModal({ coin, amount });
+    setAuthCode("");
+    setOtpSent(false);
+    setTimeout(() => codeInputRef.current?.focus(), 100);
+  };
+
+  const closeAuthModal = () => {
+    setAuthModal(null);
+    setAuthCode("");
+    setOtpSent(false);
+  };
+
+  const requestOtp = async () => {
+    setOtpSending(true);
+    try {
+      const res = await fetch("/api/referral/request-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: authModal?.amount ?? 0, network: "INTERNAL" }),
+      });
+      const d = await res.json();
+      if (!res.ok) { toast.error(d.error ?? "Failed to send code"); return; }
+      setOtpSent(true);
+      toast.success("Code sent to your email");
+    } catch { toast.error("Network error"); }
+    finally { setOtpSending(false); }
+  };
+
   const handleTransfer = async () => {
-    const amount = parseFloat(transferAmt);
-    if (!amount || amount <= 0 || isNaN(amount)) { toast.error(t("enter_valid_amount_error")); return; }
-    if (!stats || amount > stats.availableBalance + 0.000001) {
-      toast.error(t("insufficient_balance_error", { amount: fmt(stats?.availableBalance ?? 0) }));
-      return;
-    }
-    setTransferLoading(true);
+    if (!authModal) return;
+    if (!/^\d{6}$/.test(authCode)) { toast.error("Enter a valid 6-digit code"); return; }
+    if (!demoUser?.totpEnabled && !otpSent) { toast.error("Send the code to your email first"); return; }
+    const { coin, amount } = authModal;
+    setAuthLoading(true);
     try {
       const res = await fetch("/api/referral/transfer-to-wallet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ coin, amount, otp: authCode }),
       });
       const d = await res.json();
       if (!res.ok) { toast.error(d.error ?? t("transfer_failed_toast")); return; }
-      toast.success(t("transfer_success_toast", { amount: fmt(amount) }));
-      setTransferAmt("");
+      toast.success(`${fmtCoin(amount, coin)} ${coin} transferred to wallet!`);
+      closeAuthModal();
       await mutateReferral();
     } catch { toast.error(t("network_error_toast")); }
-    finally { setTransferLoading(false); }
+    finally { setAuthLoading(false); }
   };
 
   const stakedCount  = referredUsers.filter(u => u.staked).length;
   const pendingCount = referredUsers.filter(u => !u.staked).length;
-  const availableBalance = stats?.availableBalance ?? 0;
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-6">
@@ -100,7 +135,7 @@ export default function ReferralPage() {
           <div className="flex-1">
             <div className="text-xs text-gray-500 uppercase tracking-wide mb-1">{t("commission_rate_label")}</div>
             <div className="text-5xl font-black text-ex-yellow">
-              {loading ? <span className="inline-block h-12 w-20 skeleton" /> : commissionRate !== null ? `${commissionRate}%` : "—"}
+              {loading ? <span className="inline-block h-12 w-20 skeleton" /> : commissionRate !== null ? `${commissionRate}%` : "-"}
             </div>
             <p className="text-sm text-gray-400 mt-2 max-w-sm">
               {t("commission_desc_before")}<strong className="text-white">{commissionRate}%</strong>{t("commission_desc_mid")}<span className="text-ex-green font-semibold">{t("commission_desc_credited")}</span>{t("commission_desc_after")}
@@ -140,16 +175,16 @@ export default function ReferralPage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-500 bg-ex-card2 border border-ex-border rounded-xl px-3 py-2">
           <span className="text-ex-yellow font-semibold">{t("code_label")}</span>
-          <span className="font-mono font-bold text-white">{stats?.refCode ?? "—"}</span>
+          <span className="font-mono font-bold text-white">{stats?.refCode ?? "-"}</span>
         </div>
       </div>
 
       {/* Earnings stats */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {[
-          { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: t("total_earned_label"),    value: stats ? `${fmt(stats.totalEarned)} USDT` : null    },
-          { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: t("available_now_label"),   value: stats ? `${fmt(availableBalance)} USDT` : null       },
-          { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: t("transferred_out_label"), value: stats ? `${fmt(stats.totalWithdrawn)} USDT` : null   },
+          { icon: TrendingUp,   color: "text-ex-green",  bg: "bg-ex-green/10",  label: t("total_earned_label"),    value: stats ? `$${fmtUsd(stats.totalEarned)}` : null },
+          { icon: Wallet,       color: "text-ex-yellow", bg: "bg-ex-yellow/10", label: t("available_now_label"),   value: stats ? `$${fmtUsd(availableCoins.reduce((s,[,v]) => s + v, 0))}` : null },
+          { icon: ArrowUpRight, color: "text-ex-blue",   bg: "bg-ex-blue/10",   label: t("transferred_out_label"), value: stats ? `$${fmtUsd(stats.totalWithdrawn)}` : null },
         ].map(({ icon: Icon, color, bg, label, value }) => (
           <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
             <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center mb-3`}>
@@ -163,49 +198,39 @@ export default function ReferralPage() {
         ))}
       </div>
 
-      {/* Transfer to main wallet */}
+      {/* Per-coin balances + transfer to wallet */}
       {stats && (
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-1">
             <Wallet className="w-5 h-5 text-ex-green" />
             <h2 className="font-bold">{t("transfer_title")}</h2>
           </div>
-          <p className="text-xs text-gray-500 mb-4">
-            {t("transfer_desc")}
-          </p>
+          <p className="text-xs text-gray-500 mb-4">{t("transfer_desc")}</p>
 
-          <div className="flex items-center gap-2 bg-ex-green/5 border border-ex-green/15 rounded-xl px-4 py-2.5 mb-4">
-            <Zap className="w-4 h-4 text-ex-green shrink-0" />
-            <span className="text-sm text-gray-300">{t("available_to_transfer")} <strong className="text-ex-green">{fmt(availableBalance)} USDT</strong></span>
-          </div>
-
-          {availableBalance > 0 ? (
-            <div className="flex gap-3">
-              <div className="flex-1 relative">
-                <input
-                  type="number"
-                  value={transferAmt}
-                  onChange={e => setTransferAmt(e.target.value)}
-                  placeholder={t("amount_placeholder")}
-                  className="w-full bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-white text-sm font-mono focus:outline-none focus:border-ex-green/50 pr-16"
-                />
-                <button
-                  onClick={() => setTransferAmt(String(availableBalance.toFixed(6)))}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ex-yellow font-bold bg-ex-yellow/10 border border-ex-yellow/20 rounded-lg px-2 py-1 hover:bg-ex-yellow/15 transition-colors">
-                  {t("max_btn")}
-                </button>
-              </div>
-              <button
-                onClick={handleTransfer}
-                disabled={transferLoading}
-                className="btn-primary px-5 py-3 text-sm font-black flex items-center gap-2 shrink-0 disabled:opacity-50">
-                {transferLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />}
-                {t("transfer_btn")}
-              </button>
-            </div>
-          ) : (
+          {availableCoins.length === 0 ? (
             <div className="text-center py-4 text-sm text-gray-500">
               {t("no_earnings_msg")}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {availableCoins.map(([coin, available]) => (
+                <div key={coin}
+                  className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
+                  <div>
+                    <div className="text-xs text-gray-500 mb-0.5">Available</div>
+                    <div className="text-base font-black text-ex-green">
+                      {fmtCoin(available, coin)} <span className="text-sm font-bold">{coin}</span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => openAuthModal(coin, available)}
+                    className="px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-opacity hover:opacity-80"
+                    style={{ background: "var(--ex-green, #22c55e)", color: "#000" }}>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    {t("transfer_btn")}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -247,7 +272,7 @@ export default function ReferralPage() {
         </div>
       </div>
 
-      {/* Commission history / referred users */}
+      {/* Referred users */}
       <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
@@ -277,16 +302,14 @@ export default function ReferralPage() {
                   <div className="font-semibold text-sm">{u.namePreview}</div>
                   <div className="text-xs text-gray-500">
                     {t("joined_label", { date: fmtDate(u.joinedAt) })}
-                    {u.staked && u.stakedAt ? <> · {t("staked_since", { amount: fmt(u.stakeAmount ?? 0), date: fmtDate(u.stakedAt) })}</> : ` · ${t("not_yet_staked")}`}
+                    {u.staked && u.stakedAt ? <> · {t("staked_since", { amount: fmtCoin(u.stakeAmount ?? 0, "USDT"), date: fmtDate(u.stakedAt) })}</> : ` · ${t("not_yet_staked")}`}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
                   {u.staked ? (
-                    <div>
-                      <span className="text-xs font-bold text-ex-green bg-ex-green/10 border border-ex-green/20 rounded-full px-2.5 py-1">
-                        {t("daily_earning_badge", { rate: commissionRate ?? u.commissionRate })}
-                      </span>
-                    </div>
+                    <span className="text-xs font-bold text-ex-green bg-ex-green/10 border border-ex-green/20 rounded-full px-2.5 py-1">
+                      {t("daily_earning_badge", { rate: commissionRate ?? u.commissionRate })}
+                    </span>
                   ) : (
                     <span className="text-xs text-gray-500 bg-gray-500/10 border border-gray-500/15 rounded-full px-2.5 py-1">{t("awaiting_stake")}</span>
                   )}
@@ -312,25 +335,30 @@ export default function ReferralPage() {
           </div>
         ) : (
           <div className="space-y-1.5">
-            {earningHistory.map(e => (
-              <div key={e.id} className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-ex-yellow/10 border border-ex-yellow/20 flex items-center justify-center shrink-0">
-                    <Zap className="w-3.5 h-3.5 text-ex-yellow" />
+            {earningHistory.map(e => {
+              const coin = e.asset ?? "USDT";
+              return (
+                <div key={e.id} className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-ex-yellow/10 border border-ex-yellow/20 flex items-center justify-center shrink-0">
+                      <Zap className="w-3.5 h-3.5 text-ex-yellow" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-white">{e.desc}</div>
+                      <div className="text-xs text-gray-500">{e.date}</div>
+                    </div>
                   </div>
-                  <div>
-                    <div className="text-sm font-semibold text-white">{e.desc}</div>
-                    <div className="text-xs text-gray-500">{e.date}</div>
+                  <div className="text-sm font-black text-ex-green">
+                    +{fmtCoin(e.amount, coin)} {coin}
                   </div>
                 </div>
-                <div className="text-sm font-black text-ex-green">+{fmt(e.amount)} USDT</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Transfer history (internal transfers to wallet) */}
+      {/* Transfer history */}
       {withdrawals.length > 0 && (
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
@@ -338,24 +366,106 @@ export default function ReferralPage() {
             <h2 className="font-bold">{t("transfer_history_title")}</h2>
           </div>
           <div className="space-y-2">
-            {withdrawals.map(w => (
-              <div key={w.id} className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
-                <div>
-                  <div className="font-bold text-sm">{fmt(w.amount)} USDT</div>
-                  <div className="text-xs text-gray-500">
-                    {w.network === "INTERNAL" ? t("to_main_wallet") : `${w.network} · ${w.address.slice(0, 10)}…`}
-                    {" · "}{fmtDate(w.requestedAt)}
+            {withdrawals.map(w => {
+              const coin = w.coin ?? "USDT";
+              return (
+                <div key={w.id} className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
+                  <div>
+                    <div className="font-bold text-sm">{fmtCoin(w.amount, coin)} {coin}</div>
+                    <div className="text-xs text-gray-500">
+                      {w.network === "INTERNAL" ? t("to_main_wallet") : `${w.network} · ${w.address.slice(0, 10)}…`}
+                      {" · "}{fmtDate(w.requestedAt)}
+                    </div>
                   </div>
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                    w.status === "completed" ? "bg-ex-green/10 text-ex-green" :
+                    w.status === "rejected"  ? "bg-ex-red/10 text-ex-red"    :
+                    "bg-ex-yellow/10 text-ex-yellow"
+                  }`}>
+                    {w.status === "completed" && w.network === "INTERNAL" ? t("transferred_status") : w.status}
+                  </span>
                 </div>
-                <span className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
-                  w.status === "completed" ? "bg-ex-green/10 text-ex-green" :
-                  w.status === "rejected"  ? "bg-ex-red/10 text-ex-red"    :
-                  "bg-ex-yellow/10 text-ex-yellow"
-                }`}>
-                  {w.status === "completed" && w.network === "INTERNAL" ? t("transferred_status") : w.status}
-                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Authenticator / OTP modal */}
+      {authModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.65)", backdropFilter: "blur(4px)" }}
+          onClick={e => { if (e.target === e.currentTarget) closeAuthModal(); }}>
+          <div className="w-full max-w-sm rounded-2xl border border-ex-border bg-ex-card p-6 space-y-5 shadow-2xl">
+
+            {/* Header */}
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-8 h-8 rounded-xl bg-ex-green/10 border border-ex-green/20 flex items-center justify-center">
+                    <Shield className="w-4 h-4 text-ex-green" />
+                  </div>
+                  <h3 className="font-black text-base">Confirm Transfer</h3>
+                </div>
+                <p className="text-xs text-gray-500 ml-10">
+                  {fmtCoin(authModal.amount, authModal.coin)} {authModal.coin} → Main Wallet
+                </p>
               </div>
-            ))}
+              <button onClick={closeAuthModal}
+                className="p-1.5 rounded-lg hover:bg-ex-card2 text-gray-500 hover:text-white transition-colors shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Method badge */}
+            <div className={`flex items-center gap-2 text-xs rounded-xl px-3 py-2 border ${
+              demoUser?.totpEnabled
+                ? "bg-purple-500/10 border-purple-500/25 text-purple-300"
+                : "bg-ex-blue/10 border-ex-blue/25 text-ex-blue"
+            }`}>
+              <KeyRound className="w-3.5 h-3.5 shrink-0" />
+              {demoUser?.totpEnabled
+                ? <span>Enter your Authenticator App code</span>
+                : <span>A 6-digit code will be sent to your email</span>}
+            </div>
+
+            {/* Send code button (email OTP only) */}
+            {!demoUser?.totpEnabled && (
+              <button onClick={requestOtp} disabled={otpSending}
+                className="w-full py-2.5 rounded-xl text-xs font-black border border-ex-blue/40 text-ex-blue bg-ex-blue/10 hover:bg-ex-blue/15 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                {otpSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                {otpSent ? "Resend Code" : "Send Code to Email"}
+                {otpSent && <CheckCircle className="w-3.5 h-3.5" />}
+              </button>
+            )}
+
+            {/* Code input */}
+            <div>
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">
+                {demoUser?.totpEnabled ? "Authenticator Code" : "Enter Code"}
+              </label>
+              <input
+                ref={codeInputRef}
+                type="text"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                value={authCode}
+                onChange={e => setAuthCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                onKeyDown={e => { if (e.key === "Enter") handleTransfer(); }}
+                placeholder="000000"
+                className="w-full bg-ex-card2 border border-ex-border rounded-xl px-4 py-3 text-white text-lg font-mono tracking-widest text-center focus:outline-none focus:border-ex-green/50"
+              />
+            </div>
+
+            {/* Confirm button */}
+            <button
+              onClick={handleTransfer}
+              disabled={authLoading || authCode.length !== 6 || (!demoUser?.totpEnabled && !otpSent)}
+              className="btn-primary w-full py-3.5 font-black flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+              {authLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpRight className="w-4 h-4" />}
+              Confirm Transfer
+            </button>
           </div>
         </div>
       )}

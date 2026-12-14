@@ -1,4 +1,4 @@
-export interface Coin {
+﻿export interface Coin {
   id: string;
   symbol: string;
   name: string;
@@ -195,7 +195,7 @@ export const COINS: Coin[] = [
 
 export const CAMPAIGN_STATS = {
   totalSpots: 1000,
-  spotsUsed: 15,        // initial offset — updated live from /api/stats
+  spotsUsed: 15,        // initial offset - updated live from /api/stats
   spotsRemaining: 985,  // initial display value before fetch
   deadline: new Date("2026-12-31T23:59:59"),
   stakeAmount: 500,

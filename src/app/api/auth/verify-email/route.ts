@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { verifyOtpDb } from "@/lib/db-otp";
 import {
   findUserByEmail, updateUserSecurity, createSession,
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid verification code." }, { status: 400 });
   }
 
-  // OTP valid — mark email as verified and create session
+  // OTP valid - mark email as verified and create session
   const user = await findUserByEmail(normalizedEmail);
   if (!user) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });

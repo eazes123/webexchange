@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import {
   findUserByEmail, createUser, createInitialWallets, countUsers, generateUniqueUid,
   recordReferralSignup, ensureUserMarketer,
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    // Existing but unverified — resend OTP so they can complete verification
+    // Existing but unverified - resend OTP so they can complete verification
     const otpCode = await createOtpDb(normalizedEmail);
     try {
       await sendOtpEmail(normalizedEmail, otpCode, "verify");
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
   // race (two concurrent requests reading the same maxIdx would derive the same address).
   const _randBuf = new Uint32Array(1);
   crypto.getRandomValues(_randBuf);
-  const addressIndex = _randBuf[0] >>> 1; // 31-bit positive int — safe for BIP32 unhardened path
+  const addressIndex = _randBuf[0] >>> 1; // 31-bit positive int - safe for BIP32 unhardened path
 
   const tronMnemonic = process.env.TRON_MASTER_MNEMONIC!;
   const bscMnemonic  = process.env.BSC_MASTER_MNEMONIC ?? tronMnemonic;
@@ -127,6 +127,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not send verification email. Check server logs." }, { status: 500 });
   }
 
-  // Session is NOT created here — only after email OTP is verified
+  // Session is NOT created here - only after email OTP is verified
   return NextResponse.json({ needsVerification: true });
 }

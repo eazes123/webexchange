@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSupportChatById, addSupportMessage } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Message too long (max 2000 characters)" }, { status: 400 });
   }
 
-  // chatId UUID is the access token — no session needed
+  // chatId UUID is the access token - no session needed
   const chat = await getSupportChatById(chatId);
   if (!chat) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

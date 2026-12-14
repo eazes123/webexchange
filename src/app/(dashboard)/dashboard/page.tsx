@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
 import {
   Clock, CheckCircle, Shield, Wallet, TrendingUp, ChevronRight,
@@ -162,7 +162,7 @@ export default function DashboardPage() {
             color: "text-ex-yellow",
             bg: "bg-ex-yellow/10",
             label: t("stat_total_earned"),
-            value: !loaded ? null : (combinedTotalEarned > 0 ? `+${fmtQty(combinedTotalEarned, 4)}` : "—"),
+            value: !loaded ? null : (combinedTotalEarned > 0 ? `+${fmtQty(combinedTotalEarned, 4)}` : "-"),
             sub: !loaded ? null : (combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking")),
           },
           {
@@ -170,7 +170,7 @@ export default function DashboardPage() {
             color: "text-ex-green",
             bg: "bg-ex-green/10",
             label: t("stat_daily_earning"),
-            value: !loaded ? null : (dailyEarnings > 0 ? `+${fmtQty(dailyEarnings, 4)}` : "—"),
+            value: !loaded ? null : (dailyEarnings > 0 ? `+${fmtQty(dailyEarnings, 4)}` : "-"),
             sub: !loaded ? null : (dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions")),
           },
           {
@@ -178,7 +178,7 @@ export default function DashboardPage() {
             color: "text-purple-400",
             bg: "bg-purple-500/10",
             label: t("stat_referral_earned"),
-            value: !loaded ? null : (referralDailyEarning > 0 ? `+${fmtQty(referralDailyEarning, 4)}` : (referralEarned > 0 ? `+${fmtQty(referralEarned, 4)}` : "—")),
+            value: !loaded ? null : (referralDailyEarning > 0 ? `+${fmtQty(referralDailyEarning, 4)}` : (referralEarned > 0 ? `+${fmtQty(referralEarned, 4)}` : "-")),
             sub: !loaded ? null : (referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"))),
           },
         ].map(({ icon: Icon, color, bg, label, value, sub }) => (

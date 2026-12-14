@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useStaking } from "@/hooks/useStaking";
 import { useReferralStats } from "@/hooks/useReferralStats";
@@ -126,11 +126,24 @@ export default function WalletPage() {
   const t = useTranslations("wallet");
   const { walletBalances, transactions, withdraw, coins, demoUser, hydrate } = useStore();
 
-  // All known asset symbols: base set + any extra coins from wallet (e.g. GRXT)
-  const ASSETS = [...new Set([...BASE_ASSETS, ...Object.keys(walletBalances)])];
-
   // Withdrawable coins from platform_coins (fetched once on mount alongside /api/wallet)
   const [withdrawableSymbols, setWithdrawableSymbols] = useState<Set<string>>(new Set(["USDT"]));
+  // platform_coins sorted by admin sort_order
+  const [platformCoinOrder, setPlatformCoinOrder]     = useState<string[]>([]);
+
+  // All asset symbols: admin sort_order first, then extras; nonzero-balance coins bubble up
+  const ASSETS = (() => {
+    const orderList = platformCoinOrder.length > 0 ? platformCoinOrder : BASE_ASSETS;
+    const orderSet  = new Set(orderList);
+    const extras    = Object.keys(walletBalances).filter(s => !orderSet.has(s));
+    const all       = [...orderList, ...extras];
+    return all.sort((a, b) => {
+      const aHas = (walletBalances[a]?.available ?? 0) + (walletBalances[a]?.locked ?? 0) > 0 ? 0 : 1;
+      const bHas = (walletBalances[b]?.available ?? 0) + (walletBalances[b]?.locked ?? 0) > 0 ? 0 : 1;
+      if (aHas !== bHas) return aHas - bHas;
+      return all.indexOf(a) - all.indexOf(b);
+    });
+  })();
 
   // ── UI ─────────────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab]           = useState<ActiveTab>("overview");
@@ -288,10 +301,10 @@ export default function WalletPage() {
         if (d.whitelistEnforced !== undefined) setWlEnforced(d.whitelistEnforced);
       }).catch(() => {}),
       fetch("/api/coins").then(r => r.json()).then((platformCoins: any[]) => {
-        const withdrawable = new Set(platformCoins
-          .filter((c: any) => c.isWithdrawable)
-          .map((c: any) => c.symbol as string));
+        const sorted = [...platformCoins].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        const withdrawable = new Set(sorted.filter((c: any) => c.isWithdrawable).map((c: any) => c.symbol as string));
         if (withdrawable.size > 0) setWithdrawableSymbols(withdrawable);
+        if (sorted.length > 0) setPlatformCoinOrder(sorted.map((c: any) => c.symbol as string));
       }).catch(() => {}),
       fetchWhitelist(),
     ]).finally(() => setWalletApiLoaded(true));
@@ -808,7 +821,7 @@ export default function WalletPage() {
                       <td className="px-5 py-4 text-right font-num hidden md:table-cell">
                         {hideBalance ? "••••" : locked > 0
                           ? <span className="text-purple-400 font-semibold">{fmtCoin(locked, sym)}</span>
-                          : <span className="text-gray-600">—</span>}
+                          : <span className="text-gray-600">-</span>}
                       </td>
                       <td className="px-5 py-4 text-right font-num hidden md:table-cell text-gray-300">
                         {hideBalance ? "••••" : `$${fmtUsd(usd)}`}
@@ -1243,8 +1256,8 @@ export default function WalletPage() {
                   </thead>
                   <tbody className="divide-y divide-ex-border/30">
                     {paginatedTxns.map(tx => {
-                      const isInc = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning"].includes(tx.type);
-                      const isOut = ["withdrawal","fee","stake","transfer_out"].includes(tx.type);
+                      const isInc = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning","convert_in"].includes(tx.type);
+                      const isOut = ["withdrawal","fee","stake","transfer_out","convert_out"].includes(tx.type);
                       return (
                         <tr key={tx.id} className="hover:bg-ex-card2/25 transition-colors group">
                           <td className="px-5 py-4 text-xs text-gray-400 whitespace-nowrap font-mono">{tx.date}</td>
@@ -1269,7 +1282,7 @@ export default function WalletPage() {
                             <span className="text-xs font-normal text-gray-500 ml-1">{tx.asset}</span>
                           </td>
                           <td className="px-5 py-4 text-right text-xs text-gray-500 hidden md:table-cell whitespace-nowrap">
-                            {(tx.fee ?? 0) > 0 ? <span>{fmtCoin(tx.fee ?? 0, tx.asset)} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">—</span>}
+                            {(tx.fee ?? 0) > 0 ? <span>{fmtCoin(tx.fee ?? 0, tx.asset)} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">-</span>}
                           </td>
                           <td className="px-5 py-4 text-right">
                             <StatusChip status={tx.status} />

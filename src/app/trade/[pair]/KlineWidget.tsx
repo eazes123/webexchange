@@ -1,5 +1,5 @@
 ﻿"use client";
-// Loaded only via next/dynamic ssr:false — top-level klinecharts import is safe.
+// Loaded only via next/dynamic ssr:false - top-level klinecharts import is safe.
 import { useState, useEffect, useRef } from "react";
 import { init, dispose } from "klinecharts";
 import type { DataLoader, Period } from "klinecharts";

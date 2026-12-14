@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { ExternalLink, CheckCircle2, TrendingUp, Calendar, Hash } from "lucide-react";
@@ -82,7 +82,7 @@ export default function WithdrawalsClient() {
         textAlign: "center",
       }}>
         <span style={{ color: "#f0b90b", fontSize: "12px", fontWeight: 500, letterSpacing: "0.02em" }}>
-          ⚠ CLASS DEMO PROJECT — FOR PRESENTATION PURPOSES ONLY. Transactions shown are real TRON blockchain transfers used as illustrative examples.
+          ⚠ CLASS DEMO PROJECT - FOR PRESENTATION PURPOSES ONLY. Transactions shown are real TRON blockchain transfers used as illustrative examples.
         </span>
       </div> */}
 

@@ -1,4 +1,4 @@
-// Email OTP store — uses globalThis so the same Map is shared across all
+﻿// Email OTP store - uses globalThis so the same Map is shared across all
 // Next.js route module instances (dev HMR) and within a single serverless worker.
 
 interface OtpEntry {

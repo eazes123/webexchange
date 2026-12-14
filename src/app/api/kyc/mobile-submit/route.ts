@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, upsertKyc, updateUser } from "@/lib/db";
 import { verifyMobileToken } from "@/lib/kyc-mobile-tokens";
 import { sendKycSubmittedEmail } from "@/lib/email";
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   const sessionToken = verifyMobileToken(body.kycToken ?? "");
   if (!sessionToken) {
-    return NextResponse.json({ error: "Link expired — scan the QR code again" }, { status: 401 });
+    return NextResponse.json({ error: "Link expired - scan the QR code again" }, { status: 401 });
   }
 
   const user = await getSessionUser(sessionToken);

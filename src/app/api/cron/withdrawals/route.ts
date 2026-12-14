@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { fetchDailyProofs } from "@/lib/tron-proofs";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 5 min — TRONSCAN caps at 50/page so we may need 100 pages
+export const maxDuration = 300; // 5 min - TRONSCAN caps at 50/page so we may need 100 pages
 
 function verifyCronSecret(authHeader: string | null): boolean {
   const cronSecret = process.env.CRON_SECRET;
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Fetch YESTERDAY's data — the full day is complete, no future-timestamp 400 errors
+  // Fetch YESTERDAY's data - the full day is complete, no future-timestamp 400 errors
   const yesterday = Date.now() - 86_400_000;
   const proofs = await fetchDailyProofs(yesterday, 7);
 

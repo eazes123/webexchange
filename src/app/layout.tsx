@@ -155,7 +155,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         </noscript>
 
-        {/* GTM script — loads after hydration, fires on every route */}
+        {/* GTM script - loads after hydration, fires on every route */}
         <Script
           id="gtm"
           strategy="afterInteractive"

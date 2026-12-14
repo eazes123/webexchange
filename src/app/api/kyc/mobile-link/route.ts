@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { createMobileToken, verifyMobileToken } from "@/lib/kyc-mobile-tokens";
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ token });
 }
 
-// Mobile page validation — returns JSON, no redirect, no cookie
+// Mobile page validation - returns JSON, no redirect, no cookie
 export async function GET(request: NextRequest) {
   const token = new URL(request.url).searchParams.get("token");
   if (!token) return NextResponse.json({ valid: false, error: "Missing token" }, { status: 400 });

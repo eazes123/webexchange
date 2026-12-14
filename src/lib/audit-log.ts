@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Admin audit log helper (L8).
  *
  * Every destructive or sensitive admin action is recorded here.
@@ -46,7 +46,7 @@ function getClientIp(req: NextRequest): string {
   );
 }
 
-/** Fire-and-forget admin audit log. Never throws — log failure must not abort the action. */
+/** Fire-and-forget admin audit log. Never throws - log failure must not abort the action. */
 export async function logAdminAction(
   req: NextRequest,
   adminEmail: string,

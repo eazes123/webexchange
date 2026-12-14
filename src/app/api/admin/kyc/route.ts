@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getUserById, updateUser, updateKycStatus } from "@/lib/db";
 import { requireAdminSession } from "@/lib/admin-auth";
@@ -12,7 +12,7 @@ const SIGNED_URL_TTL = 30 * 60; // 30 minutes
 /** Generate a fresh signed URL from a stored path or legacy signed URL. */
 async function freshUrl(bucket: string, storedPath: string | null): Promise<string | null> {
   if (!storedPath) return null;
-  // Legacy: stored value is a full URL — return as-is until it expires naturally
+  // Legacy: stored value is a full URL - return as-is until it expires naturally
   if (storedPath.startsWith("http")) return storedPath;
   const { data } = await supabaseAdmin.storage.from(bucket).createSignedUrl(storedPath, SIGNED_URL_TTL);
   return data?.signedUrl ?? null;

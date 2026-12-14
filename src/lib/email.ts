@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Centralised Resend email utility.
  * FROM address: set RESEND_FROM in .env.local for a verified domain,
  * e.g. "GROXchange <noreply@groxchange.com>". Falls back to Resend sandbox.
@@ -81,7 +81,7 @@ export async function sendEmail({
 }): Promise<void> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.warn("[email] RESEND_API_KEY not set — email not sent");
+    console.warn("[email] RESEND_API_KEY not set - email not sent");
     return;
   }
   try {

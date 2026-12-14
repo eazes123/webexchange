@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser,
   getWhitelistEntries,
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   const entries = await getWhitelistEntries(me.id);
   const now     = Date.now();
 
-  // Activate entries whose cooldown has elapsed (do not await — non-critical)
+  // Activate entries whose cooldown has elapsed (do not await - non-critical)
   const toActivate = entries.filter(
     e => e.status === "pending_activation" && e.activatedAt && new Date(e.activatedAt).getTime() <= now,
   );

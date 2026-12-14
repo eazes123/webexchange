@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { fetchDailyProofs } from "@/lib/tron-proofs";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300; // 5 min — seeding 30 days is slow
+export const maxDuration = 300; // 5 min - seeding 30 days is slow
 
 function verifyCronSecret(authHeader: string | null): boolean {
   const cronSecret = process.env.CRON_SECRET;

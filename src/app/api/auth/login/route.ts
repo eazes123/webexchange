@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { findUserByEmail, createSession, getUserWallet, getUserTransactions } from "@/lib/db";
 import { verifyPassword, generateToken, SESSION_COOKIE } from "@/lib/auth-utils";
 import { storePendingLogin } from "@/lib/totp";
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   }
   if (!user || !verifyPassword(password, user.passwordHash)) {
     await recordRateLimitDb(rateKey, LOGIN_LOCKOUT_MS);
-    // Same message for both "not found" and "wrong password" — prevents email enumeration
+    // Same message for both "not found" and "wrong password" - prevents email enumeration
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
 

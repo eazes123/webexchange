@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import React, { useState, useEffect, useCallback } from "react";
 import { useStaking } from "@/hooks/useStaking";
 import {
@@ -255,7 +255,7 @@ function PositionInfoPopup({ pos, onClose }: { pos: Position; onClose: () => voi
           <div className="bg-ex-card2 border border-ex-border rounded-xl p-4">
             <div className="text-xs text-gray-500 uppercase tracking-wide mb-2 font-semibold">{t("plan_info_section")}</div>
             <ul className="space-y-1.5 text-sm text-gray-300">
-              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> {t("pos_plan_label")} <span className="font-semibold text-white ml-auto">{plan?.name ?? "—"}</span></li>
+              <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> {t("pos_plan_label")} <span className="font-semibold text-white ml-auto">{plan?.name ?? "-"}</span></li>
               <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> {t("plan_type_label")} <span className="font-semibold text-white ml-auto">{plan?.type === "fixed" ? t("plan_type_fixed") : t("plan_type_flexible")}</span></li>
               <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> {t("plan_apy_label")} <span className="font-black text-ex-yellow ml-auto">{apy.toFixed(0)}%</span></li>
               <li className="flex items-start gap-2"><span className="text-ex-yellow mt-0.5">•</span> {t("pos_principal_label")} <span className="font-semibold text-white ml-auto">{fmtUsdt(pos.amount)} {plan?.stakeCoin ?? "USDT"}</span></li>
@@ -685,7 +685,7 @@ export default function EarnPage() {
   } | null>(null);
 
 
-  // Called when StakeModal "Confirm" is pressed — open 2FA
+  // Called when StakeModal "Confirm" is pressed - open 2FA
   const handleStakeIntent = (amount: number) => {
     if (!stakeModal) return;
     setTwoFA({ action: "stake", amount, coin: stakeModal.stakeCoin ?? "USDT" });
@@ -711,7 +711,7 @@ export default function EarnPage() {
   };
 
   const handlePositionAction = async (posId: string, action: "claim" | "restake" | "unstake") => {
-    // unstake requires 2FA — open modal first
+    // unstake requires 2FA - open modal first
     if (action === "unstake") {
       const pos = positions.find(p => p.id === posId);
       setTwoFA({
@@ -801,7 +801,7 @@ export default function EarnPage() {
         </section>
       )}
 
-      {/* Available plans — skeletons while loading */}
+      {/* Available plans - skeletons while loading */}
       {loading ? (
         <section className="mb-8">
           <div className="h-3.5 w-28 skeleton mb-4" />
@@ -840,7 +840,7 @@ export default function EarnPage() {
         </div>
       ) : null}
 
-      {/* Referral teaser — full page at /referral */}
+      {/* Referral teaser - full page at /referral */}
       {refCode && (
         <div className="bg-ex-card border border-ex-border rounded-2xl p-5 mt-6 flex items-center gap-4">
           <div className="w-11 h-11 rounded-2xl bg-ex-yellow/10 flex items-center justify-center shrink-0">
@@ -881,7 +881,7 @@ export default function EarnPage() {
         />
       )}
 
-      {/* 2FA modal — stake */}
+      {/* 2FA modal - stake */}
       {twoFA?.action === "stake" && (
         <TwoFAModal
           totpEnabled={demoUser.totpEnabled}
@@ -893,7 +893,7 @@ export default function EarnPage() {
         />
       )}
 
-      {/* 2FA modal — unstake */}
+      {/* 2FA modal - unstake */}
       {twoFA?.action === "unstake" && (
         <TwoFAModal
           totpEnabled={demoUser.totpEnabled}

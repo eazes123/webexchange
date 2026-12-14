@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, Suspense } from "react";
 import { gtmPush } from "@/lib/gtm";
@@ -6,7 +6,7 @@ import { gtmPush } from "@/lib/gtm";
 function PageViewTracker() {
   const pathname     = usePathname();
   const searchParams = useSearchParams();
-  const isFirst      = useRef(true); // skip initial load — GTM fires its own page view on init
+  const isFirst      = useRef(true); // skip initial load - GTM fires its own page view on init
 
   useEffect(() => {
     if (isFirst.current) { isFirst.current = false; return; }

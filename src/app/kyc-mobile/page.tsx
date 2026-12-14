@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -270,7 +270,7 @@ export default function KycMobilePage() {
         </div>
       )}
 
-      {/* Logo header — centered, no menu, no nav */}
+      {/* Logo header - centered, no menu, no nav */}
       <div className="flex flex-col items-center pt-10 pb-5 px-4">
         <div className="w-12 h-12 rounded-2xl bg-[#f0b90b] flex items-center justify-center mb-3 shadow-lg shadow-[#f0b90b]/20">
           <Shield className="w-6 h-6 text-black" />
@@ -373,7 +373,7 @@ export default function KycMobilePage() {
           </div>
         )}
 
-        {/* Step 3: Selfie — AI Liveness Check */}
+        {/* Step 3: Selfie - AI Liveness Check */}
         {step === 3 && (
           <div className="space-y-4">
             {livenessMode === "active" && (
@@ -518,7 +518,7 @@ export default function KycMobilePage() {
         )}
       </div>
 
-      {/* Fixed bottom nav — no footer, just nav buttons */}
+      {/* Fixed bottom nav - no footer, just nav buttons */}
       <div className="fixed bottom-0 left-0 right-0 bg-ex-bg/95 backdrop-blur border-t border-ex-border p-4 flex gap-3">
         {step > 1 && (
           <button

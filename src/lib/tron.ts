@@ -1,4 +1,4 @@
-import { generateMnemonic, mnemonicToSeedSync } from "bip39";
+﻿import { generateMnemonic, mnemonicToSeedSync } from "bip39";
 import { HDKey } from "@scure/bip32";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
@@ -73,7 +73,7 @@ export function derivePrivateKey(mnemonic: string, index: number): Uint8Array {
   return child.privateKey;
 }
 
-// Exchange hot wallet — account index 1, completely separate from user deposit addresses (account 0)
+// Exchange hot wallet - account index 1, completely separate from user deposit addresses (account 0)
 export function getExchangeWallet(mnemonic: string): { address: string; privateKey: Uint8Array } {
   const seed  = mnemonicToSeedSync(mnemonic);
   const root  = HDKey.fromMasterSeed(seed);

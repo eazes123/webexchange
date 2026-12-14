@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getSetting } from "@/lib/db";
 
@@ -8,7 +8,7 @@ export const revalidate = 0;
 // Actual trading pairs in the platform (coins minus USDC stablecoin)
 const ACTUAL_PAIRS = 24;
 
-// Demo base offsets — tuned to look proportional for a growing exchange
+// Demo base offsets - tuned to look proportional for a growing exchange
 const DEFAULT_BASE_USERS  = 120_000;    // 120K base users → shows as 120K+
 const DEFAULT_BASE_VOLUME = 148_000_000; // $148M 24h volume → shows as $148M+
 

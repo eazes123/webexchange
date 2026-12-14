@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import {
   getSessionUser, ensureUserMarketer, getMarketerSignups,
   getReferralWithdrawals, getPlatformCoins,
@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     .reduce((sum, w) => sum + w.amount, 0);
   const availableBalance = Math.max(0, totalEarned - totalWithdrawn - pendingAmount);
 
-  // Daily earning estimate — join with actual plan APY per referred user
+  // Daily earning estimate - join with actual plan APY per referred user
   const stakedSignups = signups.filter(s => s.staked && s.stakeAmount && s.stakeAmount > 0);
   let dailyReferralEarning = 0;
   if (stakedSignups.length > 0) {
@@ -89,6 +89,20 @@ export async function GET(req: NextRequest) {
     stakedAt: s.stakedAt,
   }));
 
+  // Build earningsChart: last 6 calendar months, sum by month
+  const now = new Date();
+  const earningsChart: { month: string; earned: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    earningsChart.push({ month: key, earned: 0 });
+  }
+  for (const t of earningTxns) {
+    const key = t.date.slice(0, 7);
+    const slot = earningsChart.find(e => e.month === key);
+    if (slot) slot.earned += Number(t.amount);
+  }
+
   return NextResponse.json({
     marketer: {
       refCode: marketer.refCode,
@@ -101,6 +115,11 @@ export async function GET(req: NextRequest) {
       availableBalance,
       dailyReferralEarning,
     },
+    stats: {
+      totalSignups: signups.length,
+      totalStaked: signups.filter(s => s.staked).length,
+    },
+    earningsChart,
     coins: platformCoins,
     referredUsers,
     earningHistory: earningTxns.map(t => ({

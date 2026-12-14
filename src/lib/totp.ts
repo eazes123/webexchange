@@ -1,4 +1,4 @@
-// TOTP (RFC 6238) implementation using @noble/hashes
+﻿// TOTP (RFC 6238) implementation using @noble/hashes
 // Compatible with Google Authenticator and all standard TOTP apps.
 
 import { createHmac, timingSafeEqual } from "crypto";
@@ -70,11 +70,11 @@ function signingKey(): string {
   const key = process.env.LOGIN_PENDING_SECRET
     ?? process.env.SUPABASE_SECRET_KEY
     ?? process.env.CRON_SECRET;
-  if (!key) throw new Error("[totp] LOGIN_PENDING_SECRET is not set — cannot sign pending-login tokens");
+  if (!key) throw new Error("[totp] LOGIN_PENDING_SECRET is not set - cannot sign pending-login tokens");
   return key;
 }
 
-// ── TOTP Setup Token — prevents client-supplied secrets during enrollment ─────
+// ── TOTP Setup Token - prevents client-supplied secrets during enrollment ─────
 /** Sign a setup token that binds userId + secret for 10 minutes. */
 export function signSetupToken(userId: string, secret: string): string {
   const expiresAt = Date.now() + 10 * 60 * 1000;

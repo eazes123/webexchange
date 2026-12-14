@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Key-material abstraction layer (M10).
  *
  * Risk: Private keys derived from the mnemonic live in Node.js heap memory.
@@ -7,14 +7,14 @@
  * change). This module provides the best practical defence available without
  * external KMS:
  *
- *  1. Keys are derived and used inside a single function call — never stored
+ *  1. Keys are derived and used inside a single function call - never stored
  *     in module-level variables or closures.
  *  2. The key buffer is zeroed immediately after the signing call returns.
  *  3. All callers go through this module, so the pattern is enforced.
  *
  * Binance / major exchange practice at this scale:
  *  - Cold wallets: air-gapped HSM, manual approval for large amounts.
- *  - Warm/hot wallets: AWS KMS or Nitro Enclaves — the private key never
+ *  - Warm/hot wallets: AWS KMS or Nitro Enclaves - the private key never
  *    touches general-purpose RAM; signing happens inside the enclave.
  *  - This module mirrors the warm-wallet signing contract without the enclave.
  *    Upgrade path: replace the body of each sign* function with a KMS API

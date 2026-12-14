@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
@@ -245,7 +245,7 @@ export default function Navbar() {
 
     </nav>
 
-      {/* Mobile drawer — full-height slide-in from right — OUTSIDE nav (nav has backdrop-filter which would trap fixed children) */}
+      {/* Mobile drawer - full-height slide-in from right - OUTSIDE nav (nav has backdrop-filter which would trap fixed children) */}
       {/* Backdrop */}
       <div
         className="md:hidden fixed inset-0 z-50 transition-opacity duration-300"

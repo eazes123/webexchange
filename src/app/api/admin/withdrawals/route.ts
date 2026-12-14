@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import {
   getWithdrawalById, getWithdrawalRequests,
   processWithdrawal, finalizeWithdrawal, failWithdrawal, approveWithdrawal,
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         } catch (err: any) {
           await failWithdrawal(id, err.message);
           return NextResponse.json(
-            { error: `BSC send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error — verify on-chain before retrying.` },
+            { error: `BSC send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error - verify on-chain before retrying.` },
             { status: 500 }
           );
         }
@@ -166,7 +166,7 @@ export async function POST(request: NextRequest) {
         } catch (err: any) {
           await failWithdrawal(id, err.message);
           return NextResponse.json(
-            { error: `On-chain send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error — verify on-chain before retrying.` },
+            { error: `On-chain send failed (${sourceLabel}): ${err.message}. Status set to broadcast_error - verify on-chain before retrying.` },
             { status: 500 }
           );
         }
@@ -255,7 +255,7 @@ export async function POST(request: NextRequest) {
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
     await resetWithdrawalToPending(id);
     logAdminAction(request, auth.user.email, "withdrawal.reset_to_pending", "withdrawal", id, {}).catch(() => {});
-    return NextResponse.json({ success: true, message: "Withdrawal reset to pending — only do this after confirming no on-chain tx was broadcast." });
+    return NextResponse.json({ success: true, message: "Withdrawal reset to pending - only do this after confirming no on-chain tx was broadcast." });
   }
 
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });

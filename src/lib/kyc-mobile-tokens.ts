@@ -1,4 +1,4 @@
-import crypto from "crypto";
+﻿import crypto from "crypto";
 
 // Uses SUPABASE_SECRET_KEY as the HMAC signing secret (already server-side only).
 // Falls back to CRON_SECRET, then a dev placeholder.
@@ -11,7 +11,7 @@ const TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 /**
  * Creates a stateless, HMAC-signed handoff token that encodes the session token
- * and expiry directly. No server-side storage required — works across serverless
+ * and expiry directly. No server-side storage required - works across serverless
  * instances and survives process restarts.
  *
  * Format: base64url(sessionToken:expiresAtMs).hmac_sha256_hex
@@ -43,7 +43,7 @@ export function verifyMobileToken(token: string): string | null {
       .update(payloadB64)
       .digest("hex")
       .slice(0, 32);
-    // Constant-time comparison (requires equal lengths — 32 hex chars each)
+    // Constant-time comparison (requires equal lengths - 32 hex chars each)
     if (sig.length !== expectedSig.length) return null;
     if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) return null;
     const payload = Buffer.from(payloadB64, "base64url").toString();

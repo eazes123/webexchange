@@ -95,7 +95,7 @@ export default function ChatWidget() {
       if (saved.agentName) setSupportAgentName(saved.agentName);
       return;
     }
-    // LS empty — ask server if this user has an active/pending chat
+    // LS empty - ask server if this user has an active/pending chat
     fetch("/api/support/chat", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null))
       .catch(() => null)
@@ -123,7 +123,7 @@ export default function ChatWidget() {
     }
   }, [open, messages, supportMsgs]);
 
-  // ── Polling — only restarts when chatId changes, NOT on every status update ──
+  // ── Polling - only restarts when chatId changes, NOT on every status update ──
   useEffect(() => {
     if (!supportChatId) return;
 

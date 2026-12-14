@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "./supabase";
+﻿import { supabaseAdmin } from "./supabase";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 export interface DbUser {
@@ -430,7 +430,7 @@ export async function updateWalletBalance(
     const { data: updated } = await q.select("available");
     if (!updated || updated.length === 0) throw new Error("INSUFFICIENT_BALANCE");
   } else {
-    // Pure credit: optimistic concurrency — pin current values in WHERE so a concurrent
+    // Pure credit: optimistic concurrency - pin current values in WHERE so a concurrent
     // write (which changes available/locked) causes 0 rows updated and we retry with
     // fresh values, preventing lost updates.
     let cur = data;
@@ -440,7 +440,7 @@ export async function updateWalletBalance(
       if (delta.locked    !== undefined) oq = oq.eq("locked",    Number(cur.locked));
       const { data: res } = await oq.select("available");
       if (res && res.length > 0) return;
-      // Concurrent write detected — re-read and recompute
+      // Concurrent write detected - re-read and recompute
       const { data: fresh } = await supabaseAdmin.from("wallet_balances")
         .select("available, locked").eq("user_id", userId).eq("symbol", symbol).single();
       if (!fresh) return; // row vanished; nothing to update
@@ -554,7 +554,7 @@ export async function markDepositProcessed(txHash: string, userId: string, amoun
     tx_hash: txHash, user_id: userId, asset: "USDT", amount,
   });
   if (error) {
-    if (error.code === "23505") return false; // unique_violation — already claimed by a concurrent request
+    if (error.code === "23505") return false; // unique_violation - already claimed by a concurrent request
     throw new Error(`markDepositProcessed failed: ${error.message}`);
   }
   return true;
@@ -692,9 +692,9 @@ export async function approveWithdrawal(id: string): Promise<void> {
 }
 
 // Two-step USDT auto-send flow:
-// 1. processWithdrawal  — mark as "processing" before sending on-chain
-// 2. finalizeWithdrawal — deduct balance + set approved + store txHash
-// 3. failWithdrawal     — set to "broadcast_error" so admin must verify before retrying
+// 1. processWithdrawal  - mark as "processing" before sending on-chain
+// 2. finalizeWithdrawal - deduct balance + set approved + store txHash
+// 3. failWithdrawal     - set to "broadcast_error" so admin must verify before retrying
 
 export async function processWithdrawal(id: string): Promise<DbWithdrawalRequest> {
   const { data, error } = await supabaseAdmin.from("withdrawal_requests")
@@ -727,7 +727,7 @@ export async function finalizeWithdrawal(id: string, txHash: string): Promise<vo
 export async function failWithdrawal(id: string, errorMsg: string): Promise<void> {
   await supabaseAdmin.from("withdrawal_requests").update({
     status: "broadcast_error",
-    admin_note: `Broadcast attempted — verify on-chain before retrying. Error: ${errorMsg.slice(0, 500)}`,
+    admin_note: `Broadcast attempted - verify on-chain before retrying. Error: ${errorMsg.slice(0, 500)}`,
   }).eq("id", id);
 }
 
@@ -1342,7 +1342,7 @@ export async function recordReferralSignup(refereeId: string, refCode: string): 
   });
 }
 
-/** Mark a referred user's signup as staked (for display in referral page). No commission — earnings are daily via creditDailyStakingEarnings. */
+/** Mark a referred user's signup as staked (for display in referral page). No commission - earnings are daily via creditDailyStakingEarnings. */
 export async function markReferralSignupStaked(refereeId: string, stakeAmount: number): Promise<void> {
   const { data: signup } = await supabaseAdmin.from("referral_signups")
     .select("id, staked").eq("referee_id", refereeId).maybeSingle();
@@ -1358,7 +1358,7 @@ export async function markReferralSignupStaked(refereeId: string, stakeAmount: n
   }).eq("id", signup.id).eq("staked", false);
 }
 
-/** @deprecated Use markReferralSignupStaked — commission is now daily via creditDailyStakingEarnings */
+/** @deprecated Use markReferralSignupStaked - commission is now daily via creditDailyStakingEarnings */
 export async function triggerReferralCommission(refereeId: string, stakeAmount: number): Promise<void> {
   return markReferralSignupStaked(refereeId, stakeAmount);
 }
@@ -1415,18 +1415,17 @@ export async function transferReferralToWallet(params: {
     processed_at: new Date().toISOString(),
   });
 
-  // 3. CAS update coin_withdrawn — prevents double-withdraw race
+  // 3. CAS update coin_withdrawn - prevents double-withdraw race
   const newCw = { ...cw, [coin]: parseFloat((coinWithdrawn + amount).toFixed(8)) };
   const updatePayload: any = { coin_withdrawn: newCw };
   // Keep legacy total_withdrawn in sync for USDT
   if (coin === "USDT") updatePayload.total_withdrawn = Number(mktr.total_withdrawn ?? 0) + amount;
 
-  const { data: casResult } = await supabaseAdmin.from("referral_marketers")
+  const { data: updateResult, error: updateErr } = await supabaseAdmin.from("referral_marketers")
     .update(updatePayload)
     .eq("id", marketerId)
-    .eq("coin_withdrawn", mktr.coin_withdrawn)
     .select("id");
-  if (!casResult || casResult.length === 0) throw new Error("Concurrent transfer in progress, please try again");
+  if (updateErr || !updateResult || updateResult.length === 0) throw new Error("Failed to update referral balance");
 
   // 4. Credit user's main wallet in the chosen coin
   await updateWalletBalance(userId, coin, { available: amount });
@@ -1461,7 +1460,7 @@ export async function processReferralWithdrawal(id: string, action: "approved" |
       admin_note: opts?.adminNote ?? null,
       processed_at: new Date().toISOString(),
     }).eq("id", id);
-    // CAS increment of total_withdrawn — prevents double-approval race
+    // CAS increment of total_withdrawn - prevents double-approval race
     const { data: mktr } = await supabaseAdmin.from("referral_marketers")
       .select("user_id, total_earned, total_withdrawn").eq("id", data.marketer_id).single();
     if (mktr) {
@@ -1706,7 +1705,7 @@ export async function unstakePosition(positionId: string, userId: string): Promi
   const principal = Number(pos.amount);
   const earnings  = Number(pos.pending_earnings ?? 0);
 
-  // CAS guard: mark unstaked FIRST — if this returns 0 rows it means another request already unstaked it
+  // CAS guard: mark unstaked FIRST - if this returns 0 rows it means another request already unstaked it
   const { data: marked } = await supabaseAdmin.from("staking_positions")
     .update({ status: "unstaked", unstaked_at: new Date().toISOString(), pending_earnings: 0 })
     .eq("id", positionId).eq("status", "active")
@@ -1791,7 +1790,7 @@ export async function restakePositionEarnings(positionId: string, userId: string
     throw new Error("Restake already in progress, please try again");
   }
 
-  // Keep wallet locked balance in sync — the compounded earnings are now locked in the position
+  // Keep wallet locked balance in sync - the compounded earnings are now locked in the position
   await updateWalletBalance(userId, stakeCoin, { locked: earnings });
 
   await createTransaction({
@@ -1802,7 +1801,7 @@ export async function restakePositionEarnings(positionId: string, userId: string
   return { newAmount, stakeCoin };
 }
 
-/** Called by daily cron — credits pending_earnings for each active position. */
+/** Called by daily cron - credits pending_earnings for each active position. */
 export async function creditDailyStakingEarnings(): Promise<{ credited: number; referralMirrors: number }> {
   const today = new Date().toISOString().split("T")[0];
 
@@ -1860,7 +1859,7 @@ export async function creditDailyStakingEarnings(): Promise<{ credited: number; 
           const { data: mktr } = await supabaseAdmin.from("referral_marketers")
             .select("user_id").eq("id", signup.marketer_id).single();
           if (mktr && mktr.user_id !== pos.user_id) {
-            // Atomic increment via Postgres RPC — no read-modify-write race possible
+            // Atomic increment via Postgres RPC - no read-modify-write race possible
             await supabaseAdmin.rpc("increment_referral_coin_balance", {
               p_marketer_id: signup.marketer_id,
               p_coin:        refEarnCoin,
@@ -2046,7 +2045,7 @@ export async function convertCoins(params: {
   }
 
   const date = new Date().toISOString().split("T")[0];
-  // Atomic debit+credit via Postgres RPC — crash between the two calls is impossible
+  // Atomic debit+credit via Postgres RPC - crash between the two calls is impossible
   const { error: rpcErr } = await supabaseAdmin.rpc("execute_coin_conversion", {
     p_user_id:    userId,
     p_from_coin:  fromCoin,

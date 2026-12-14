@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth-utils";
 import { verifyTotp, issueAdminToken, totpUri, ADMIN_2FA_COOKIE } from "@/lib/admin-totp";
@@ -19,7 +19,7 @@ async function getAdminUser(request: NextRequest) {
   return user;
 }
 
-// GET — returns otpauth:// URI so admin can scan QR first time
+// GET - returns otpauth:// URI so admin can scan QR first time
 export async function GET(request: NextRequest) {
   const user = await getAdminUser(request);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ uri: totpUri(secret) });
 }
 
-// POST — verify TOTP code and issue admin 2FA cookie
+// POST - verify TOTP code and issue admin 2FA cookie
 export async function POST(request: NextRequest) {
   const user = await getAdminUser(request);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
