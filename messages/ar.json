@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "جارٍ التحميل...",
     "save": "حفظ",
@@ -83,7 +83,10 @@
     "kyc_status": "حالة KYC",
     "my_profile": "ملفي الشخصي",
     "new_year_campaign": "حملة رأس السنة",
-    "security": "الأمان"
+    "security": "الأمان",
+    "referral": "الإحالة",
+    "wallet": "المحفظة",
+    "convert": "تحويل"
   },
   "footer": {
     "brand_desc": "منصة تبادل مصممة للتداول والقروض بالتوثيق.",

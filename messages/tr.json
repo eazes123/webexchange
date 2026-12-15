@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "Yükleniyor...",
     "save": "Kaydet",
@@ -83,7 +83,10 @@
     "kyc_status": "KYC Durumu",
     "my_profile": "Profilim",
     "new_year_campaign": "Yeni Yıl Kampanyası",
-    "security": "Güvenlik"
+    "security": "Güvenlik",
+    "referral": "Referans",
+    "wallet": "Cüzdan",
+    "convert": "Dönüştür"
   },
   "footer": {
     "brand_desc": "Ticaret ve staking kredisi için geliştirilmiş bir borsa platformu.",

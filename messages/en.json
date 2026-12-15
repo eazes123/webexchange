@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "Loading...",
     "save": "Save",
@@ -83,7 +83,10 @@
     "kyc_status": "KYC Status",
     "my_profile": "My Profile",
     "new_year_campaign": "New Year Campaign",
-    "security": "Security"
+    "security": "Security",
+    "referral": "Referral",
+    "wallet": "Wallet",
+    "convert": "Convert"
   },
   "footer": {
     "brand_desc": "A professional crypto exchange built for trading and staking.",

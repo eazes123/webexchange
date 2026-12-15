@@ -156,6 +156,7 @@ export default function DashboardPage() {
             label: t("stat_available"),
             value: `${fmtCoin(usdtAvail, "USDT")}`,
             sub: "USDT",
+            href: "/wallet",
           },
           {
             icon: Sparkles,
@@ -164,6 +165,7 @@ export default function DashboardPage() {
             label: t("stat_total_earned"),
             value: !loaded ? null : (combinedTotalEarned > 0 ? `+${fmtQty(combinedTotalEarned, 4)}` : "-"),
             sub: !loaded ? null : (combinedTotalEarned > 0 ? t("stat_staking_referral") : t("stat_start_staking")),
+            href: "/earn",
           },
           {
             icon: TrendingUp,
@@ -172,6 +174,7 @@ export default function DashboardPage() {
             label: t("stat_daily_earning"),
             value: !loaded ? null : (dailyEarnings > 0 ? `+${fmtQty(dailyEarnings, 4)}` : "-"),
             sub: !loaded ? null : (dailyEarnings > 0 ? t("stat_usdt_per_day") : t("stat_no_active_positions")),
+            href: "/earn",
           },
           {
             icon: Users,
@@ -180,9 +183,10 @@ export default function DashboardPage() {
             label: t("stat_referral_earned"),
             value: !loaded ? null : (referralDailyEarning > 0 ? `+${fmtQty(referralDailyEarning, 4)}` : (referralEarned > 0 ? `+${fmtQty(referralEarned, 4)}` : "-")),
             sub: !loaded ? null : (referralDailyEarning > 0 ? t("stat_usdt_per_day") : (referralEarned > 0 ? t("stat_from_referrals") : t("stat_no_referral_earnings"))),
+            href: "/referral",
           },
-        ].map(({ icon: Icon, color, bg, label, value, sub }) => (
-          <div key={label} className="bg-ex-card border border-ex-border rounded-2xl p-4">
+        ].map(({ icon: Icon, color, bg, label, value, sub, href }) => (
+          <Link key={label} href={href} className="bg-ex-card border border-ex-border rounded-2xl p-4 block hover:border-ex-fg-dim transition-colors">
             <div className="flex items-center justify-between mb-3">
               <div className={`w-8 h-8 rounded-xl ${bg} flex items-center justify-center`}>
                 <Icon className={`w-4 h-4 ${color}`} />
@@ -195,7 +199,7 @@ export default function DashboardPage() {
             <div className="text-xs text-gray-500 mt-0.5">
               {sub === null ? <span className="inline-block h-3 w-20 skeleton" /> : sub}
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 

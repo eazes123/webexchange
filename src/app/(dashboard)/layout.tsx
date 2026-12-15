@@ -41,10 +41,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ];
 
   const BOTTOM_NAV = [
-    { href: "/dashboard", label: t("nav_home"),    icon: LayoutDashboard },
-    { href: "/earn",      label: t("nav_earn"),    icon: Zap },
-    { href: "/convert",   label: t("nav_convert"), icon: ArrowUpDown },
-    { href: "/wallet",    label: t("nav_wallet"),  icon: Wallet },
+    { href: "/dashboard", label: t("nav_home"),     icon: LayoutDashboard },
+    { href: "/earn",      label: t("nav_earn"),     icon: Zap },
+    { href: "/wallet",    label: t("nav_wallet"),   icon: Wallet },
+    { href: "/referral",  label: t("nav_referral"), icon: Users },
+    { href: "/convert",   label: t("nav_convert"),  icon: ArrowUpDown },
   ];
   const [loading, setLoading] = useState(true);
 
@@ -142,11 +143,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {item.label}
           </Link>
         ))}
-        <button onClick={handleLogout}
-          className="flex-1 flex flex-col items-center justify-center py-2.5 gap-1 text-[10px] font-semibold text-gray-500 hover:text-red-400 transition-colors">
-          <LogOut className="w-5 h-5" />
-          {t("nav_out")}
-        </button>
       </nav>
     </div>
   );

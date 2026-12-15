@@ -526,7 +526,7 @@ export default function ChatWidget() {
       {/* Toggle button */}
       <button
         onClick={() => setOpen(p => !p)}
-        className="fixed bottom-4 right-4 z-50 rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105"
+        className="fixed bottom-20 md:bottom-4 right-4 z-50 rounded-full shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105"
         style={{ width: 52, height: 52, background: open ? "var(--ex-card2)" : "#f0b90b", border: "2px solid", borderColor: open ? "var(--ex-border)" : "transparent" }}
         aria-label="Chat with Groxi"
       >

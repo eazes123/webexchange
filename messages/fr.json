@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "Chargement...",
     "save": "Enregistrer",
@@ -83,7 +83,10 @@
     "kyc_status": "Statut KYC",
     "my_profile": "Mon profil",
     "new_year_campaign": "Campagne Nouvel An",
-    "security": "Sécurité"
+    "security": "Sécurité",
+    "referral": "Parrainage",
+    "wallet": "Portefeuille",
+    "convert": "Convertir"
   },
   "footer": {
     "brand_desc": "Une plateforme d'échange conçue pour le trading et les prêts par staking.",

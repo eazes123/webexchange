@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "加载中...",
     "save": "保存",
@@ -83,7 +83,10 @@
     "kyc_status": "KYC状态",
     "my_profile": "我的资料",
     "new_year_campaign": "新年活动",
-    "security": "安全"
+    "security": "安全",
+    "referral": "推荐",
+    "wallet": "钱包",
+    "convert": "兑换"
   },
   "footer": {
     "brand_desc": "专为交易和质押贷款打造的交易所平台。",

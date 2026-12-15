@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "読み込み中...",
     "save": "保存",
@@ -83,7 +83,10 @@
     "kyc_status": "KYCステータス",
     "my_profile": "マイプロフィール",
     "new_year_campaign": "新年キャンペーン",
-    "security": "セキュリティ"
+    "security": "セキュリティ",
+    "referral": "紹介",
+    "wallet": "ウォレット",
+    "convert": "変換"
   },
   "footer": {
     "brand_desc": "取引とステーキングローンのために構築された取引所プラットフォーム。",

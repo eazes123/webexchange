@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import {
   TrendingUp, Menu, X, ChevronDown,
-  LogOut, LayoutDashboard, FileText, Zap, UserCircle, Shield
+  LogOut, LayoutDashboard, FileText, Zap, UserCircle, Shield, Users, Wallet, ArrowUpDown
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -349,6 +349,9 @@ export default function Navbar() {
               </div>
               {[
                 { href: "/dashboard", icon: <LayoutDashboard className="w-4 h-4" />, label: t("dashboard") },
+                { href: "/wallet",    icon: <Wallet        className="w-4 h-4" />, label: t("wallet") },
+                { href: "/referral",  icon: <Users         className="w-4 h-4" />, label: t("referral") },
+                { href: "/convert",   icon: <ArrowUpDown   className="w-4 h-4" />, label: t("convert") },
                 { href: "/profile",   icon: <UserCircle    className="w-4 h-4" />, label: t("my_profile") },
                 { href: "/kyc",       icon: <FileText      className="w-4 h-4" />, label: t("kyc_status") },
                 { href: "/security",  icon: <Shield        className="w-4 h-4" />, label: t("security") },

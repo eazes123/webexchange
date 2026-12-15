@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "loading": "Memuat...",
     "save": "Simpan",
@@ -83,7 +83,10 @@
     "kyc_status": "Status KYC",
     "my_profile": "Profil Saya",
     "new_year_campaign": "Kampanye Tahun Baru",
-    "security": "Keamanan"
+    "security": "Keamanan",
+    "referral": "Referral",
+    "wallet": "Dompet",
+    "convert": "Konversi"
   },
   "footer": {
     "brand_desc": "Platform exchange yang dibangun untuk trading dan pinjaman staking.",
