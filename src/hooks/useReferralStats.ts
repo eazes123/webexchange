@@ -26,6 +26,7 @@ export interface ReferredUser {
   staked: boolean;
   stakeAmount: number | null;
   commissionRate: number;
+  dailyEarning: number;
   joinedAt: string;
   stakedAt: string | null;
 }
