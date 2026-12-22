@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
   const [wallets, transactions, withdrawals] = await Promise.all([
     getUserWallet(user.id),
-    getUserTransactions(user.id, 200),
+    getUserTransactions(user.id, 500, ["staking_referral"]),
     getUserWithdrawalRequests(user.id),
   ]);
 

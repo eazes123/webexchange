@@ -452,12 +452,14 @@ export async function updateWalletBalance(
 }
 
 // ── Transaction helpers ────────────────────────────────────────────────────────
-export async function getUserTransactions(userId: string, limit = 500): Promise<DbTransaction[]> {
-  const { data } = await supabaseAdmin.from("transactions").select("*")
+export async function getUserTransactions(userId: string, limit = 500, excludeTypes: string[] = []): Promise<DbTransaction[]> {
+  let q = supabaseAdmin.from("transactions").select("*")
     .eq("user_id", userId)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
+  for (const t of excludeTypes) q = q.neq("type", t);
+  const { data } = await q;
   return (data ?? []).map(rowToTx);
 }
 

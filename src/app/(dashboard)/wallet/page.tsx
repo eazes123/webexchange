@@ -52,39 +52,44 @@ function timeAgo(ms: number): string {
 }
 
 function TxIcon({ type }: { type: string }) {
-  const cfg: Record<string, { icon: React.ReactNode; cls: string }> = {
-    deposit:      { icon: <ArrowDownLeft  className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    withdrawal:   { icon: <ArrowUpRight   className="w-4 h-4" />, cls: "bg-ex-red/10 text-ex-red" },
-    loan_credit:  { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
-    reward:       { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
-    trade:        { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
-    stake:            { icon: <Lock           className="w-4 h-4" />, cls: "bg-purple-900/30 text-purple-400" },
-    unstake:          { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    staking_claim:    { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    staking_referral: { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-yellow/10 text-ex-yellow" },
-    staking_earning:  { icon: <TrendingUp     className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    fee:          { icon: <Info           className="w-4 h-4" />, cls: "bg-ex-card2 text-gray-400" },
-    refund:       { icon: <RefreshCw      className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    transfer_out: { icon: <Send           className="w-4 h-4" />, cls: "bg-orange-500/10 text-orange-400" },
-    transfer_in:  { icon: <ArrowDownLeft  className="w-4 h-4" />, cls: "bg-ex-green/10 text-ex-green" },
-    convert_out:  { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
-    convert_in:   { icon: <ArrowRightLeft className="w-4 h-4" />, cls: "bg-ex-blue/10 text-ex-blue" },
+  const cfg: Record<string, { icon: React.ReactNode; dot: string }> = {
+    deposit:          { icon: <ArrowDownLeft  className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    withdrawal:       { icon: <ArrowUpRight   className="w-3.5 h-3.5" />, dot: "text-ex-red     bg-ex-red/15" },
+    loan_credit:      { icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-yellow  bg-ex-yellow/15" },
+    reward:           { icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-yellow  bg-ex-yellow/15" },
+    trade:            { icon: <ArrowRightLeft className="w-3.5 h-3.5" />, dot: "text-ex-blue    bg-ex-blue/15" },
+    stake:            { icon: <Lock           className="w-3.5 h-3.5" />, dot: "text-purple-400 bg-purple-500/15" },
+    unstake:          { icon: <RefreshCw      className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    staking_claim:    { icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    staking_referral: { icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-yellow  bg-ex-yellow/15" },
+    staking_earning:  { icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    fee:              { icon: <Info           className="w-3.5 h-3.5" />, dot: "text-gray-500   bg-white/5" },
+    refund:           { icon: <RefreshCw      className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    transfer_out:     { icon: <Send           className="w-3.5 h-3.5" />, dot: "text-orange-400 bg-orange-500/15" },
+    transfer_in:      { icon: <ArrowDownLeft  className="w-3.5 h-3.5" />, dot: "text-ex-green   bg-ex-green/15" },
+    convert_out:      { icon: <ArrowRightLeft className="w-3.5 h-3.5" />, dot: "text-ex-blue    bg-ex-blue/15" },
+    convert_in:       { icon: <ArrowRightLeft className="w-3.5 h-3.5" />, dot: "text-ex-blue    bg-ex-blue/15" },
+    referral_transfer:{ icon: <TrendingUp     className="w-3.5 h-3.5" />, dot: "text-ex-yellow  bg-ex-yellow/15" },
   };
   const c = cfg[type] ?? cfg["fee"];
-  return <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${c.cls}`}>{c.icon}</div>;
+  return (
+    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${c.dot}`}>
+      {c.icon}
+    </div>
+  );
 }
 
 function StatusChip({ status }: { status: string }) {
   const t = useTranslations("wallet");
   const m: Record<string, string> = {
-    completed:  "bg-ex-green/10 text-ex-green",
-    pending:    "bg-ex-yellow/10 text-ex-yellow",
-    processing: "bg-ex-blue/10 text-ex-blue",
-    failed:     "bg-ex-red/10 text-ex-red",
+    completed:  "text-ex-green",
+    pending:    "text-ex-yellow",
+    processing: "text-ex-blue",
+    failed:     "text-ex-red",
   };
   const label = t(`tx_status_${status}` as "tx_status_completed") || status;
   return (
-    <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${m[status] ?? m.pending}`}>
+    <span className={`text-[11px] font-semibold capitalize ${m[status] ?? m.pending}`}>
       {label}
     </span>
   );
@@ -94,29 +99,30 @@ function TxRow({ tx, hideBalance }: { tx: Transaction; hideBalance: boolean }) {
   const isIncoming = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning","convert_in"].includes(tx.type);
   const isOutgoing = ["withdrawal","fee","stake","transfer_out","convert_out"].includes(tx.type);
   return (
-    <div className="flex items-center gap-4 px-5 py-4 hover:bg-ex-card2/30 transition-colors">
+    <div className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.025] transition-colors rounded-xl">
       <TxIcon type={tx.type} />
       <div className="flex-1 min-w-0">
-        <div className="font-medium text-sm truncate">{tx.desc}</div>
-        <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
-          <span>{tx.date}</span>
+        <div className="text-sm font-medium text-gray-100 truncate leading-tight">{tx.desc}</div>
+        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+          <span className="text-[11px] text-gray-600">{tx.date}</span>
           {tx.txHash && (
             <a
               href={tx.desc?.includes("BEP20") ? `${BSC_SCAN}/${tx.txHash}` : `${TRON_SCAN}/${tx.txHash}`}
               target="_blank" rel="noopener noreferrer"
-              className="font-mono text-ex-blue hover:underline flex items-center gap-0.5 truncate max-w-[140px]"
+              className="font-mono text-[11px] text-ex-blue/70 hover:text-ex-blue flex items-center gap-0.5 truncate max-w-[100px]"
               onClick={e => e.stopPropagation()}>
-              {tx.txHash.slice(0, 16)}…<ExternalLink className="w-3 h-3 inline" />
+              {tx.txHash.slice(0, 10)}…<ExternalLink className="w-2.5 h-2.5 inline" />
             </a>
           )}
         </div>
       </div>
       <div className="text-right shrink-0">
-        <div className={`font-semibold font-num text-sm ${isIncoming ? "text-ex-green" : isOutgoing ? "text-ex-red" : "text-white"}`}>
-          {isIncoming ? "+" : "−"}
-          {hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)} {tx.asset}
+        <div className={`font-bold font-num text-sm tabular-nums ${isIncoming ? "text-ex-green" : isOutgoing ? "text-ex-red" : "text-white"}`}>
+          {isIncoming ? "+" : isOutgoing ? "-" : ""}
+          {hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)}
+          <span className="text-xs font-normal text-gray-600 ml-1">{tx.asset}</span>
         </div>
-        <div className="mt-1"><StatusChip status={tx.status} /></div>
+        <div className="mt-0.5"><StatusChip status={tx.status} /></div>
       </div>
     </div>
   );
@@ -273,7 +279,7 @@ export default function WalletPage() {
     if (historyFilter === "all")        return true;
     if (historyFilter === "deposit")    return tx.type === "deposit";
     if (historyFilter === "withdrawal") return tx.type === "withdrawal";
-    if (historyFilter === "transfer")   return tx.type === "transfer_in" || tx.type === "transfer_out";
+    if (historyFilter === "transfer")   return ["transfer_in","transfer_out","referral_transfer"].includes(tx.type);
     return !["deposit","withdrawal","transfer_in","transfer_out"].includes(tx.type);
   });
   const TX_PER_PAGE   = 15;
@@ -755,19 +761,24 @@ export default function WalletPage() {
 
           {/* Recent activity */}
           <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-ex-border flex items-center justify-between">
-              <h3 className="font-semibold text-sm text-gray-200">{t("recent_activity")}</h3>
+            <div className="flex items-center justify-between px-5 py-4">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-gray-600" />
+                <h3 className="font-bold text-sm">{t("recent_activity")}</h3>
+              </div>
               <button onClick={() => setActiveTab("history")}
-                className="text-xs text-ex-yellow/80 hover:text-ex-yellow font-semibold transition-colors">{t("view_all_btn")} →</button>
+                className="text-[11px] font-semibold text-gray-600 hover:text-ex-yellow transition-colors flex items-center gap-1">
+                {t("view_all_btn")} <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
             {transactions.length === 0 ? (
-              <div className="text-center py-10 text-gray-600">
-                <Clock className="w-7 h-7 mx-auto mb-2 opacity-30" />
+              <div className="text-center py-10 text-gray-700 pb-6">
+                <Clock className="w-7 h-7 mx-auto mb-2 opacity-20" />
                 <p className="text-sm">{t("no_transactions_yet")}</p>
               </div>
             ) : (
-              <div className="divide-y divide-ex-border/50">
-                {transactions.slice(0, 5).map(tx => (
+              <div className="px-2 pb-3 space-y-0.5">
+                {transactions.filter(tx => tx.type !== "staking_referral").slice(0, 5).map(tx => (
                   <TxRow key={tx.id} tx={tx} hideBalance={hideBalance} />
                 ))}
               </div>
@@ -1213,96 +1224,90 @@ export default function WalletPage() {
       {activeTab === "history" && (
         <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-4 border-b border-ex-border flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-bold">{t("transaction_history")}</h2>
-              <p className="text-xs text-gray-500 mt-0.5">{t("records_count", { count: filteredTxns.length })}</p>
+              <h2 className="font-bold text-sm">{t("transaction_history")}</h2>
+              <p className="text-[11px] text-gray-600 mt-0.5">{t("records_count", { count: filteredTxns.length })}</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex gap-1 p-1 bg-ex-card2 rounded-xl border border-ex-border">
+              {/* Filter pills */}
+              <div className="flex gap-1 p-1 bg-black/20 rounded-xl">
                 {(["all", "deposit", "withdrawal", "transfer", "other"] as const).map(f => (
                   <button key={f} onClick={() => { setHistoryFilter(f); setTxCurrentPage(1); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${
-                      historyFilter === f ? "bg-ex-yellow text-black shadow-sm" : "text-gray-400 hover:text-white"
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold capitalize transition-all ${
+                      historyFilter === f
+                        ? "bg-ex-yellow text-black shadow-sm"
+                        : "text-gray-500 hover:text-gray-200"
                     }`}>
                     {t(`filter_${f}` as "filter_all")}
                   </button>
                 ))}
               </div>
               <button onClick={exportTxCSV}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ex-card2 border border-ex-border text-xs font-semibold text-gray-400 hover:text-white hover:border-ex-yellow transition-all">
-                <Download className="w-3.5 h-3.5" /> {t("export_csv")}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/20 text-[11px] font-semibold text-gray-500 hover:text-gray-300 transition-all">
+                <Download className="w-3 h-3" /> {t("export_csv")}
               </button>
             </div>
           </div>
 
           {filteredTxns.length === 0 ? (
-            <div className="text-center py-16 text-gray-600">
-              <Clock className="w-8 h-8 mx-auto mb-3 opacity-30" />
+            <div className="text-center py-16 text-gray-700">
+              <Clock className="w-8 h-8 mx-auto mb-3 opacity-20" />
               <p className="text-sm">{t("no_transactions_found")}</p>
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px]">
-                  <thead>
-                    <tr className="text-[11px] uppercase tracking-wider text-gray-500 border-b border-ex-border bg-ex-card2/30">
-                      <th className="text-left px-5 py-3 font-semibold">{t("th_date")}</th>
-                      <th className="text-left px-5 py-3 font-semibold">{t("th_description")}</th>
-                      <th className="text-right px-5 py-3 font-semibold">{t("th_amount")}</th>
-                      <th className="text-right px-5 py-3 font-semibold hidden md:table-cell">{t("th_fee")}</th>
-                      <th className="text-right px-5 py-3 font-semibold">{t("th_status")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ex-border/30">
-                    {paginatedTxns.map(tx => {
-                      const isInc = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning","convert_in"].includes(tx.type);
-                      const isOut = ["withdrawal","fee","stake","transfer_out","convert_out"].includes(tx.type);
-                      return (
-                        <tr key={tx.id} className="hover:bg-ex-card2/25 transition-colors group">
-                          <td className="px-5 py-4 text-xs text-gray-400 whitespace-nowrap font-mono">{tx.date}</td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center gap-3">
-                              <TxIcon type={tx.type} />
-                              <div className="min-w-0">
-                                <div className="text-sm font-medium text-white/90 truncate max-w-[200px] leading-tight">{tx.desc}</div>
-                                {tx.txHash && (
-                                  <a href={tx.desc?.includes("BEP20") ? `${BSC_SCAN}/${tx.txHash}` : `${TRON_SCAN}/${tx.txHash}`}
-                                    target="_blank" rel="noopener noreferrer"
-                                    className="text-[11px] font-mono text-ex-blue hover:underline inline-flex items-center gap-0.5 mt-0.5"
-                                    onClick={e => e.stopPropagation()}>
-                                    {tx.txHash.slice(0, 12)}… <ExternalLink className="w-2.5 h-2.5" />
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className={`px-5 py-4 text-right font-semibold font-num text-sm whitespace-nowrap ${isInc ? "text-ex-green" : isOut ? "text-ex-red" : "text-gray-300"}`}>
-                            {isInc ? "+" : "−"}{hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)}
-                            <span className="text-xs font-normal text-gray-500 ml-1">{tx.asset}</span>
-                          </td>
-                          <td className="px-5 py-4 text-right text-xs text-gray-500 hidden md:table-cell whitespace-nowrap">
-                            {(tx.fee ?? 0) > 0 ? <span>{fmtCoin(tx.fee ?? 0, tx.asset)} <span className="text-gray-600">{tx.asset}</span></span> : <span className="text-gray-700">-</span>}
-                          </td>
-                          <td className="px-5 py-4 text-right">
-                            <StatusChip status={tx.status} />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              {/* Transaction list */}
+              <div className="px-2 pb-2 space-y-0.5">
+                {paginatedTxns.map(tx => {
+                  const isInc = ["deposit","loan_credit","refund","reward","unstake","transfer_in","staking_claim","staking_referral","staking_earning","convert_in"].includes(tx.type);
+                  const isOut = ["withdrawal","fee","stake","transfer_out","convert_out"].includes(tx.type);
+                  return (
+                    <div key={tx.id} className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.025] transition-colors rounded-xl group">
+                      <TxIcon type={tx.type} />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-gray-100 truncate leading-tight">{tx.desc}</div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[11px] text-gray-600">{tx.date}</span>
+                          {tx.txHash && (
+                            <a href={tx.desc?.includes("BEP20") ? `${BSC_SCAN}/${tx.txHash}` : `${TRON_SCAN}/${tx.txHash}`}
+                              target="_blank" rel="noopener noreferrer"
+                              className="text-[11px] font-mono text-ex-blue/60 hover:text-ex-blue inline-flex items-center gap-0.5"
+                              onClick={e => e.stopPropagation()}>
+                              {tx.txHash.slice(0, 10)}… <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                          {(tx.fee ?? 0) > 0 && (
+                            <span className="text-[11px] text-gray-700 hidden md:inline">
+                              fee: {fmtCoin(tx.fee ?? 0, tx.asset)} {tx.asset}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className={`font-bold font-num text-sm tabular-nums ${isInc ? "text-ex-green" : isOut ? "text-ex-red" : "text-white"}`}>
+                          {isInc ? "+" : isOut ? "-" : ""}
+                          {hideBalance ? "••••" : fmtCoin(tx.amount, tx.asset)}
+                          <span className="text-xs font-normal text-gray-600 ml-1">{tx.asset}</span>
+                        </div>
+                        <div className="mt-0.5">
+                          <StatusChip status={tx.status} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Pagination */}
-              <div className="px-5 py-3.5 border-t border-ex-border flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-gray-500">
+              <div className="px-5 py-3 border-t border-ex-border/50 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11px] text-gray-600">
                   {t("pagination_info", { from: (txCurrentPage - 1) * TX_PER_PAGE + 1, to: Math.min(txCurrentPage * TX_PER_PAGE, filteredTxns.length), total: filteredTxns.length })}
                 </span>
                 <div className="flex items-center gap-1">
                   <button disabled={txCurrentPage === 1} onClick={() => setTxCurrentPage(p => p - 1)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg border border-ex-border text-gray-400 hover:text-white hover:border-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
-                    <ChevronLeft className="w-4 h-4" />
+                    className="w-7 h-7 flex items-center justify-center rounded-full text-gray-500 hover:text-white hover:bg-white/[0.07] disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
                   {Array.from({ length: totalTxPages }, (_, i) => i + 1).filter(p =>
                     p === 1 || p === totalTxPages || Math.abs(p - txCurrentPage) <= 1
@@ -1312,15 +1317,17 @@ export default function WalletPage() {
                     return acc;
                   }, []).map((p, i) =>
                     p === "…"
-                      ? <span key={`e${i}`} className="w-8 h-8 flex items-center justify-center text-xs text-gray-600">…</span>
+                      ? <span key={`e${i}`} className="w-7 h-7 flex items-center justify-center text-xs text-gray-600">…</span>
                       : <button key={p} onClick={() => setTxCurrentPage(p as number)}
-                          className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                            txCurrentPage === p ? "bg-ex-yellow text-black" : "text-gray-400 hover:text-white hover:bg-ex-card2 border border-transparent hover:border-ex-border"
+                          className={`w-7 h-7 flex items-center justify-center rounded-full text-xs font-semibold transition-all ${
+                            txCurrentPage === p
+                              ? "bg-ex-yellow text-black"
+                              : "text-gray-500 hover:text-white hover:bg-white/[0.07]"
                           }`}>{p}</button>
                   )}
                   <button disabled={txCurrentPage === totalTxPages} onClick={() => setTxCurrentPage(p => p + 1)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg border border-ex-border text-gray-400 hover:text-white hover:border-gray-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
-                    <ChevronRight className="w-4 h-4" />
+                    className="w-7 h-7 flex items-center justify-center rounded-full text-gray-500 hover:text-white hover:bg-white/[0.07] disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

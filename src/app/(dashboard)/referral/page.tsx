@@ -1,11 +1,11 @@
 ﻿"use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useReferralStats } from "@/hooks/useReferralStats";
 import { useStore } from "@/lib/store";
 import {
   Users, Copy, CheckCircle, Gift, TrendingUp, Wallet,
   Info, Loader2, ArrowUpRight,
-  Clock, Shield, Zap, X, KeyRound,
+  Clock, Shield, Zap, X, KeyRound, ChevronDown, ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -34,6 +34,35 @@ export default function ReferralPage() {
   const loading = referralLoading || !settingsLoaded;
 
   const [copied, setCopied] = useState(false);
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set());
+  const [visibleDateCount, setVisibleDateCount] = useState(10);
+
+  // amount -> namePreview lookup (each staker has a unique daily earning)
+  const earningNameLookup = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const u of referredUsers) {
+      if (u.dailyEarning > 0) map[u.dailyEarning.toFixed(6)] = u.namePreview;
+    }
+    return map;
+  }, [referredUsers]);
+
+  const earningsByDate = useMemo(() => {
+    const map: Record<string, { date: string; total: number; asset: string; entries: typeof earningHistory }> = {};
+    for (const e of earningHistory) {
+      if (!map[e.date]) map[e.date] = { date: e.date, total: 0, asset: e.asset ?? "USDT", entries: [] };
+      map[e.date].total = parseFloat((map[e.date].total + e.amount).toFixed(6));
+      map[e.date].entries.push(e);
+    }
+    return Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
+  }, [earningHistory]);
+
+  const toggleDate = (date: string) => {
+    setExpandedDates(prev => {
+      const next = new Set(prev);
+      next.has(date) ? next.delete(date) : next.add(date);
+      return next;
+    });
+  };
 
   // Auth modal state
   const [authModal, setAuthModal]       = useState<{ coin: string; amount: number } | null>(null);
@@ -321,40 +350,100 @@ export default function ReferralPage() {
       </div>
 
       {/* Daily earning history */}
-      <div className="bg-ex-card border border-ex-border rounded-2xl p-5">
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="w-5 h-5 text-ex-yellow" />
-          <h2 className="font-bold">{t("daily_history_title")}</h2>
+      <div className="bg-ex-card border border-ex-border rounded-2xl overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <TrendingUp className="w-4 h-4 text-ex-yellow" />
+            <h2 className="font-bold text-sm">{t("daily_history_title")}</h2>
+          </div>
+          {earningsByDate.length > 0 && (
+            <span className="text-[11px] text-gray-600 tabular-nums">{earningsByDate.length} days</span>
+          )}
         </div>
 
-        {earningHistory.length === 0 ? (
-          <div className="text-center py-8">
-            <TrendingUp className="w-10 h-10 mx-auto mb-3 text-gray-700" />
+        {earningsByDate.length === 0 ? (
+          <div className="text-center py-10 px-5">
+            <TrendingUp className="w-9 h-9 mx-auto mb-3 text-gray-700" />
             <p className="text-sm text-gray-500">{t("no_earnings_title")}</p>
             <p className="text-xs text-gray-600 mt-1">{t("no_earnings_desc")}</p>
           </div>
         ) : (
-          <div className="space-y-1.5">
-            {earningHistory.map(e => {
-              const coin = e.asset ?? "USDT";
-              return (
-                <div key={e.id} className="flex items-center justify-between bg-ex-card2 border border-ex-border rounded-xl px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-ex-yellow/10 border border-ex-yellow/20 flex items-center justify-center shrink-0">
-                      <Zap className="w-3.5 h-3.5 text-ex-yellow" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-white">{e.desc}</div>
-                      <div className="text-xs text-gray-500">{e.date}</div>
-                    </div>
+          <>
+            <div className="space-y-0.5 px-2 pb-2">
+              {earningsByDate.slice(0, visibleDateCount).map((group) => {
+                const isOpen  = expandedDates.has(group.date);
+                const coin    = group.asset;
+                const d       = new Date(group.date + "T00:00:00Z");
+                const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
+                const dayNum  = d.getUTCDate();
+                const month   = d.toLocaleDateString("en-US", { month: "short" });
+                const year    = d.getUTCFullYear();
+
+                return (
+                  <div key={group.date} className={`rounded-xl overflow-hidden transition-colors ${isOpen ? "bg-ex-yellow/[0.06]" : ""}`}>
+                    {/* Date header */}
+                    <button
+                      onClick={() => toggleDate(group.date)}
+                      className="w-full flex items-center justify-between px-3 py-3 hover:bg-white/[0.03] transition-colors group rounded-xl"
+                    >
+                      <div className="flex items-center gap-3">
+                        {/* Date block - pure text, no box or border */}
+                        <div className="w-9 text-center shrink-0">
+                          <div className={`text-[9px] font-semibold uppercase tracking-widest ${isOpen ? "text-ex-yellow/60" : "text-gray-600"}`}>{weekday}</div>
+                          <div className={`text-lg font-black leading-tight tabular-nums ${isOpen ? "text-ex-yellow" : "text-gray-300"}`}>{dayNum}</div>
+                        </div>
+                        <div className="text-left">
+                          <div className="text-sm font-medium text-gray-200">{month} {year}</div>
+                          <div className="text-[11px] text-gray-600 mt-0.5">{group.entries.length} earning{group.entries.length !== 1 ? "s" : ""}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-sm font-bold tabular-nums text-ex-green">+{fmtCoin(group.total, coin)} {coin}</span>
+                        <ChevronDown className={`w-3.5 h-3.5 transition-transform shrink-0 ${isOpen ? "rotate-180 text-ex-yellow/60" : "text-gray-700 group-hover:text-gray-500"}`} />
+                      </div>
+                    </button>
+
+                    {/* Expanded entries */}
+                    {isOpen && (
+                      <div className="pb-1.5">
+                        {group.entries.map((e) => {
+                          const name    = earningNameLookup[e.amount.toFixed(6)];
+                          const initial = name ? name.slice(0, 1).toUpperCase() : "?";
+                          const hue     = (initial.charCodeAt(0) * 53) % 360;
+                          return (
+                            <div key={e.id} className="flex items-center justify-between px-4 py-2 ml-12">
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-black text-white/80"
+                                  style={{ background: `hsl(${hue} 35% 25%)` }}
+                                >
+                                  {initial}
+                                </div>
+                                <span className="text-xs text-gray-500">{name ?? "Referral earning"}</span>
+                              </div>
+                              <span className="text-xs font-semibold text-ex-green/80 tabular-nums">+{fmtCoin(e.amount, coin)} {coin}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-sm font-black text-ex-green">
-                    +{fmtCoin(e.amount, coin)} {coin}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+
+            {visibleDateCount < earningsByDate.length && (
+              <div className="px-4 pb-4">
+                <button
+                  onClick={() => setVisibleDateCount(c => c + 10)}
+                  className="w-full py-2.5 rounded-xl bg-white/[0.03] hover:bg-ex-yellow/[0.08] text-xs font-semibold text-gray-600 hover:text-ex-yellow/80 transition-all"
+                >
+                  Load {Math.min(10, earningsByDate.length - visibleDateCount)} more days
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
