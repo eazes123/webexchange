@@ -43,6 +43,11 @@ export async function GET() {
         activeStakers: baseStakers + realStakers,
         totalEarned:   baseEarned  + realEarned,
         minStake,
+        plans: plans.map(p => ({
+          id: p.id, name: p.name, type: p.type,
+          apy: p.apy, lockDays: p.lockDays, minStake: p.minStake,
+          sortOrder: p.sortOrder,
+        })),
       },
       { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } }
     );

@@ -23,11 +23,22 @@ const PARTNERS = [
 
 // FEATURES, EARN_PLANS, FAQS are defined inside LandingPage using useTranslations
 
+interface EarnPlan {
+  id: string;
+  name: string;
+  type: "fixed" | "flexible";
+  apy: number;
+  lockDays: number | null;
+  minStake: number;
+  sortOrder: number;
+}
+
 interface EarnStats {
   totalStaked: number;
   activeStakers: number;
   totalEarned: number;
   minStake: number;
+  plans?: EarnPlan[];
 }
 
 interface PlatformStats {
@@ -77,11 +88,40 @@ export default function LandingPage() {
     { icon: Users,    title: t("feat6_title"), desc: t("feat6_desc") },
   ];
 
-  const EARN_PLANS = [
-    { name: t("plan1_name"), apy: "8",   lock: t("plan1_lock"), color: "#0ecb81", badge: t("plan1_badge"), badgeColor: "rgba(14,203,129,0.12)",  badgeTxt: "#0ecb81" },
-    { name: t("plan2_name"), apy: "36",  lock: t("plan2_lock"), color: "#f0b90b", badge: t("plan2_badge"), badgeColor: "rgba(240,185,11,0.12)",   badgeTxt: "#f0b90b" },
-    { name: t("plan3_name"), apy: "120", lock: t("plan3_lock"), color: "#c084fc", badge: t("plan3_badge"), badgeColor: "rgba(192,132,252,0.12)",  badgeTxt: "#c084fc" },
-  ];
+  const PLAN_COLORS = ["#0ecb81", "#f0b90b", "#c084fc", "#38bdf8", "#fb923c"];
+  const PLAN_BADGES = [t("plan1_badge"), t("plan2_badge"), t("plan3_badge")];
+
+  function planLockLabel(p: EarnPlan): string {
+    if (p.type === "flexible" || !p.lockDays) return t("plan1_lock");
+    if (p.lockDays >= 365) return `${Math.round(p.lockDays / 365)}-Year Lock`;
+    return `${p.lockDays}-Day Lock`;
+  }
+
+  const dbPlans = [...(earnStats.plans ?? [])].sort((a, b) => {
+    if (a.type === "flexible" && b.type !== "flexible") return -1;
+    if (a.type !== "flexible" && b.type === "flexible") return 1;
+    return a.sortOrder - b.sortOrder;
+  });
+  const EARN_PLANS = dbPlans.length > 0
+    ? dbPlans.map((p, i) => {
+        const color = PLAN_COLORS[i % PLAN_COLORS.length];
+        const hex = color.replace("#", "");
+        const r = parseInt(hex.slice(0,2),16), g = parseInt(hex.slice(2,4),16), b = parseInt(hex.slice(4,6),16);
+        return {
+          name: p.name,
+          apy: String(Math.round(p.apy * 100)),
+          lock: planLockLabel(p),
+          color,
+          badge: PLAN_BADGES[i] ?? null,
+          badgeColor: `rgba(${r},${g},${b},0.12)`,
+          badgeTxt: color,
+        };
+      })
+    : [
+        { name: t("plan1_name"), apy: "8",   lock: t("plan1_lock"), color: "#0ecb81", badge: t("plan1_badge"), badgeColor: "rgba(14,203,129,0.12)", badgeTxt: "#0ecb81" },
+        { name: t("plan2_name"), apy: "36",  lock: t("plan2_lock"), color: "#f0b90b", badge: t("plan2_badge"), badgeColor: "rgba(240,185,11,0.12)",  badgeTxt: "#f0b90b" },
+        { name: t("plan3_name"), apy: "120", lock: t("plan3_lock"), color: "#c084fc", badge: t("plan3_badge"), badgeColor: "rgba(192,132,252,0.12)", badgeTxt: "#c084fc" },
+      ];
 
   const FAQS = [
     { q: t("faq1_q"), a: t("faq1_a") },
