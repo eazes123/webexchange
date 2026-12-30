@@ -226,6 +226,25 @@ export default function KycPage() {
     setSelfiePreview(null); setFormData(d => ({ ...d, selfie: null })); setCameraMode("idle");
   };
 
+  const compressImage = (file: File, maxPx: number, quality: number): Promise<File> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+        const w = Math.round(img.width  * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          blob => resolve(blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }) : file),
+          "image/jpeg", quality
+        );
+      };
+      img.onerror = () => resolve(file);
+      img.src = URL.createObjectURL(file);
+    });
+
   const handleNext = async () => {
     if (step === 1) {
       if (!formData.fullName.trim())    { toast.error(t("err_full_name_required"));  return; }
@@ -277,23 +296,28 @@ export default function KycPage() {
         return null;
       };
 
-      // Upload selfie
+      // Upload selfie (compress to 1280px, 88% quality)
       let selfieUrl: string | null = null;
       if (formData.selfie) {
         try {
+          const compressed = await compressImage(formData.selfie, 1280, 0.88);
           const fd = new FormData();
-          fd.append("file", formData.selfie);
+          fd.append("file", compressed);
           const r = await fetch("/api/kyc/selfie", { method: "POST", body: fd });
           if (r.ok) { const d = await r.json(); selfieUrl = d.url ?? null; }
         } catch {}
       }
 
-      // Upload ID docs and address proof in parallel
+      // Compress docs to 1920px, 82% quality, then upload in parallel
       const [docFrontUrl, docBackUrl, addressDocUrl] = await Promise.all([
-        formData.docFront   ? uploadDoc(formData.docFront,   "front")   : Promise.resolve(null),
-        formData.docBack    ? uploadDoc(formData.docBack,    "back")    : Promise.resolve(null),
-        formData.addressDoc ? uploadDoc(formData.addressDoc, "address") : Promise.resolve(null),
+        formData.docFront   ? compressImage(formData.docFront,   1920, 0.82).then(f => uploadDoc(f, "front"))   : Promise.resolve(null),
+        formData.docBack    ? compressImage(formData.docBack,    1920, 0.82).then(f => uploadDoc(f, "back"))    : Promise.resolve(null),
+        formData.addressDoc ? compressImage(formData.addressDoc, 1920, 0.82).then(f => uploadDoc(f, "address")) : Promise.resolve(null),
       ]);
+
+      if (!selfieUrl)    { toast.error(t("err_missing_selfie"));   return; }
+      if (!docFrontUrl)  { toast.error(t("err_missing_id"));       return; }
+      if (!addressDocUrl){ toast.error(t("err_missing_address"));  return; }
 
       const res = await fetch("/api/kyc", {
         method: "POST",

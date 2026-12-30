@@ -34,6 +34,10 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json();
 
+  if (!body.selfieUrl || !body.docFrontUrl || !body.addressDocUrl) {
+    return NextResponse.json({ error: "Some documents failed to upload. Please try again." }, { status: 400 });
+  }
+
   await upsertKyc({
     userId: user.id,
     step: body.step ?? 5,

@@ -36,6 +36,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "KYC already approved" }, { status: 400 });
   }
 
+  if (!body.selfieUrl || !body.docFrontUrl || !body.addressDocUrl) {
+    return NextResponse.json({ error: "Some documents failed to upload. Please try again." }, { status: 400 });
+  }
+
   await upsertKyc({
     userId: user.id,
     step: 5,
