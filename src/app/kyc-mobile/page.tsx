@@ -108,35 +108,63 @@ export default function KycMobilePage() {
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("t");
     if (!t) { setExpired(true); setValidating(false); return; }
-    setToken(t);
+
     fetch(`/api/kyc/mobile-link?token=${encodeURIComponent(t)}`)
       .then(r => r.json())
-      .then(d => { if (!d.valid) setExpired(true); })
+      .then(d => {
+        if (!d.valid) { setExpired(true); return; }
+
+        // 1. Base: pre-fill from user account (fullName, nationality from country)
+        setForm(prev => ({
+          ...prev,
+          fullName:    d.fullName    || prev.fullName,
+          nationality: d.nationality || prev.nationality,
+        }));
+
+        // 2. Override with localStorage draft if present (user may have typed different values)
+        try {
+          const saved = localStorage.getItem("kyc_mobile_" + t);
+          if (saved) {
+            const draft = JSON.parse(saved) as {
+              step?: number; fullName?: string; dob?: string;
+              nationality?: string; address?: string; docType?: string;
+            };
+            if (draft.step && draft.step > 1) setStep(Math.min(draft.step, 4));
+            setForm(prev => ({
+              ...prev,
+              fullName:    draft.fullName    || prev.fullName,
+              dob:         draft.dob         || prev.dob,
+              nationality: draft.nationality || prev.nationality,
+              address:     draft.address     || prev.address,
+              docType:     draft.docType     || prev.docType,
+            }));
+          }
+        } catch {}
+
+        setToken(t);
+      })
       .catch(() => setExpired(true))
       .finally(() => setValidating(false));
   }, []);
 
-  // Restore draft when token is confirmed
-  useEffect(() => {
-    if (!token) return;
-    try {
-      const saved = localStorage.getItem("kyc_mobile_" + token);
-      if (!saved) return;
-      const d = JSON.parse(saved) as {
-        step?: number; fullName?: string; dob?: string;
-        nationality?: string; address?: string; docType?: string;
+  const compressImage = (file: File, maxPx: number, quality: number): Promise<File> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+        const w = Math.round(img.width  * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+        canvas.toBlob(
+          blob => resolve(blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }) : file),
+          "image/jpeg", quality
+        );
       };
-      if (d.step && d.step > 1) setStep(Math.min(d.step, 4));
-      setForm(prev => ({
-        ...prev,
-        fullName:    d.fullName    || prev.fullName,
-        dob:         d.dob         || prev.dob,
-        nationality: d.nationality || prev.nationality,
-        address:     d.address     || prev.address,
-        docType:     d.docType     || prev.docType,
-      }));
-    } catch {}
-  }, [token]);
+      img.onerror = () => resolve(file);
+      img.src = URL.createObjectURL(file);
+    });
 
   const uploadFile = async (file: File, type: string): Promise<string | null> => {
     const fd = new FormData();
@@ -189,10 +217,10 @@ export default function KycMobilePage() {
     setLoading(true);
     try {
       const [selfieUrl, docFrontUrl, docBackUrl, addressDocUrl] = await Promise.all([
-        form.selfie     ? uploadFile(form.selfie,     "selfie")  : Promise.resolve(null),
-        form.docFront   ? uploadFile(form.docFront,   "front")   : Promise.resolve(null),
-        form.docBack    ? uploadFile(form.docBack,    "back")    : Promise.resolve(null),
-        form.addressDoc ? uploadFile(form.addressDoc, "address") : Promise.resolve(null),
+        form.selfie     ? compressImage(form.selfie,     1280, 0.88).then(f => uploadFile(f, "selfie"))  : Promise.resolve(null),
+        form.docFront   ? compressImage(form.docFront,   1920, 0.82).then(f => uploadFile(f, "front"))   : Promise.resolve(null),
+        form.docBack    ? compressImage(form.docBack,    1920, 0.82).then(f => uploadFile(f, "back"))    : Promise.resolve(null),
+        form.addressDoc ? compressImage(form.addressDoc, 1920, 0.82).then(f => uploadFile(f, "address")) : Promise.resolve(null),
       ]);
 
       const res = await fetch("/api/kyc/mobile-submit", {

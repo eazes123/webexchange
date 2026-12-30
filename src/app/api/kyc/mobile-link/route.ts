@@ -29,5 +29,10 @@ export async function GET(request: NextRequest) {
   const user = await getSessionUser(sessionToken);
   if (!user) return NextResponse.json({ valid: false, error: "Session invalid" }, { status: 401 });
 
-  return NextResponse.json({ valid: true, userName: user.fullName });
+  return NextResponse.json({
+    valid: true,
+    userName: user.fullName,
+    fullName: user.fullName ?? "",
+    nationality: user.country ?? "",
+  });
 }
