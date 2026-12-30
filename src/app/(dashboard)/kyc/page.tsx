@@ -616,21 +616,27 @@ export default function KycPage() {
         {/* ── Step 1: Personal Info ── */}
         {step === 1 && (
           <div className="space-y-4">
-            {([
-              { label: t("full_name_field"),  key: "fullName", type: "text", ph: t("full_name_placeholder") },
-              { label: t("dob_field"),        key: "dob",      type: "date", ph: "" },
-            ] as { label: string; key: string; type: string; ph: string }[]).map(f => (
-              <div key={f.key}>
-                <label className="text-sm font-semibold text-gray-300 block mb-2">{f.label} *</label>
-                <input
-                  className="ex-input"
-                  type={f.type}
-                  placeholder={f.ph}
-                  value={(formData as any)[f.key]}
-                  onChange={e => setFormData(d => ({ ...d, [f.key]: e.target.value }))}
-                />
-              </div>
-            ))}
+            <div>
+              <label className="text-sm font-semibold text-gray-300 block mb-2">{t("full_name_field")} *</label>
+              <input
+                className="ex-input"
+                type="text"
+                placeholder={t("full_name_placeholder")}
+                value={formData.fullName}
+                onChange={e => setFormData(d => ({ ...d, fullName: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-gray-300 block mb-2">{t("dob_field")} *</label>
+              <input
+                className="ex-input"
+                type="date"
+                min="1920-01-01"
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                value={formData.dob}
+                onChange={e => setFormData(d => ({ ...d, dob: e.target.value }))}
+              />
+            </div>
             <div>
               <label className="text-sm font-semibold text-gray-300 block mb-2">{t("nationality_field")} *</label>
               <select

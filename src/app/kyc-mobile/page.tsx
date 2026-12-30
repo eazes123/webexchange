@@ -338,21 +338,27 @@ export default function KycMobilePage() {
         {/* Step 1: Personal Info */}
         {step === 1 && (
           <div className="space-y-3">
-            {([
-              { label: "Full Name",     key: "fullName", type: "text", ph: "John Doe" },
-              { label: "Date of Birth", key: "dob",      type: "date", ph: "" },
-            ] as { label: string; key: string; type: string; ph: string }[]).map(f => (
-              <div key={f.key}>
-                <label className="text-sm font-semibold text-gray-300 block mb-1.5">{f.label} *</label>
-                <input
-                  type={f.type}
-                  placeholder={f.ph}
-                  value={(form as unknown as Record<string, string>)[f.key]}
-                  onChange={e => setForm(d => ({ ...d, [f.key]: e.target.value }))}
-                  className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
-                />
-              </div>
-            ))}
+            <div>
+              <label className="text-sm font-semibold text-gray-300 block mb-1.5">Full Name *</label>
+              <input
+                type="text"
+                placeholder="John Doe"
+                value={form.fullName}
+                onChange={e => setForm(d => ({ ...d, fullName: e.target.value }))}
+                className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white placeholder-gray-600 text-sm outline-none focus:border-[#f0b90b]/50"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-semibold text-gray-300 block mb-1.5">Date of Birth *</label>
+              <input
+                type="date"
+                min="1920-01-01"
+                max={new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().split("T")[0]}
+                value={form.dob}
+                onChange={e => setForm(d => ({ ...d, dob: e.target.value }))}
+                className="w-full px-4 py-3 rounded-xl bg-ex-card2 border border-ex-border text-white text-sm outline-none focus:border-[#f0b90b]/50"
+              />
+            </div>
             <div>
               <label className="text-sm font-semibold text-gray-300 block mb-1.5">Nationality *</label>
               <select
