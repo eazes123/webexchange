@@ -298,6 +298,8 @@ export default function AdminPage() {
   const [txTypeFilter, setTxTypeFilter] = useState("all");
   const [userKycFilter, setUserKycFilter] = useState("all");
   const [userStakeFilter, setUserStakeFilter] = useState("all");
+  const [userCountryFilter, setUserCountryFilter] = useState("all");
+  const [userSortOrder, setUserSortOrder] = useState<"desc" | "asc">("desc");
   const [wdStatusFilter, setWdStatusFilter] = useState("all");
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
   const [expandedKyc, setExpandedKyc]   = useState<string | null>(null);
@@ -850,14 +852,24 @@ export default function AdminPage() {
         k.email.toLowerCase().includes(kycSearch.toLowerCase()))
     : kycPendingList;
 
-  const filteredUsers = users.filter(u => {
-    const matchSearch = !search ||
-      u.fullName.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchKyc   = userKycFilter === "all" || u.kycStatus === userKycFilter;
-    const matchStake = userStakeFilter === "all" || u.stakeStatus === userStakeFilter;
-    return matchSearch && matchKyc && matchStake;
-  });
+  const userCountries = Array.from(new Set(users.map(u => u.country).filter(Boolean))).sort();
+
+  const filteredUsers = users
+    .filter(u => {
+      const q = search.toLowerCase();
+      const matchSearch = !search ||
+        u.fullName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.phone && u.phone.includes(search));
+      const matchKyc     = userKycFilter === "all" || u.kycStatus === userKycFilter;
+      const matchStake   = userStakeFilter === "all" || u.stakeStatus === userStakeFilter;
+      const matchCountry = userCountryFilter === "all" || u.country === userCountryFilter;
+      return matchSearch && matchKyc && matchStake && matchCountry;
+    })
+    .sort((a, b) => {
+      const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      return userSortOrder === "desc" ? -diff : diff;
+    });
 
   const filteredWithdrawals = withdrawals.filter(w =>
     wdStatusFilter === "all" || w.status === wdStatusFilter
@@ -1062,30 +1074,65 @@ export default function AdminPage() {
         {tab === "users" && (
           <div>
             {/* Filters */}
-            <div className="flex flex-wrap gap-3 mb-4">
-              <div className="relative flex-1 min-w-[200px] max-w-xs">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input className="ex-input pl-9 h-9 text-sm w-full" placeholder="Search name or email..."
-                  value={search} onChange={e => setSearch(e.target.value)} />
+            <div className="bg-ex-card border border-ex-border rounded-2xl p-3 mb-4 space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                  <input className="ex-input pl-9 h-9 text-sm w-full" placeholder="Search name, email or phone..."
+                    value={search} onChange={e => setSearch(e.target.value)} />
+                </div>
+                <select className="ex-input h-9 text-sm" value={userKycFilter}
+                  onChange={e => setUserKycFilter(e.target.value)}>
+                  <option value="all">All KYC</option>
+                  <option value="none">Not Submitted</option>
+                  <option value="under_review">Under Review</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <select className="ex-input h-9 text-sm" value={userStakeFilter}
+                  onChange={e => setUserStakeFilter(e.target.value)}>
+                  <option value="all">All Stake</option>
+                  <option value="none">Not Staked</option>
+                  <option value="active">Active</option>
+                  <option value="rewarded">Rewarded</option>
+                  <option value="unstaked">Unstaked</option>
+                </select>
+                <select className="ex-input h-9 text-sm" value={userCountryFilter}
+                  onChange={e => setUserCountryFilter(e.target.value)}>
+                  <option value="all">All Countries</option>
+                  {userCountries.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <button
+                  onClick={() => setUserSortOrder(o => o === "desc" ? "asc" : "desc")}
+                  className="h-9 px-3 rounded-xl bg-ex-card2 border border-ex-border text-xs font-semibold text-gray-300 hover:text-white hover:border-gray-500 transition-colors flex items-center gap-1.5 shrink-0"
+                >
+                  {userSortOrder === "desc" ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                  {userSortOrder === "desc" ? "Newest first" : "Oldest first"}
+                </button>
               </div>
-              <select className="ex-input h-9 text-sm w-auto" value={userKycFilter}
-                onChange={e => setUserKycFilter(e.target.value)}>
-                <option value="all">All KYC</option>
-                <option value="none">Not Submitted</option>
-                <option value="under_review">Under Review</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-              <select className="ex-input h-9 text-sm w-auto" value={userStakeFilter}
-                onChange={e => setUserStakeFilter(e.target.value)}>
-                <option value="all">All Stake</option>
-                <option value="none">Not Staked</option>
-                <option value="active">Active</option>
-                <option value="rewarded">Rewarded</option>
-                <option value="unstaked">Unstaked</option>
-              </select>
-              <div className="text-xs text-gray-500 flex items-center">
-                {filteredUsers.length} of {users.length} users
+              <div className="flex items-center gap-3 flex-wrap">
+                <span className="text-xs text-gray-500">
+                  <span className="text-white font-semibold">{filteredUsers.length}</span> of {users.length} users
+                </span>
+                {(search || userKycFilter !== "all" || userStakeFilter !== "all" || userCountryFilter !== "all") && (
+                  <button
+                    onClick={() => { setSearch(""); setUserKycFilter("all"); setUserStakeFilter("all"); setUserCountryFilter("all"); }}
+                    className="text-xs text-ex-red hover:underline"
+                  >
+                    Clear filters
+                  </button>
+                )}
+                <div className="flex gap-2 ml-auto">
+                  {[
+                    { label: "KYC approved", count: users.filter(u => u.kycStatus === "approved").length, color: "text-ex-green" },
+                    { label: "Under review", count: users.filter(u => u.kycStatus === "under_review").length, color: "text-blue-400" },
+                    { label: "Active stakers", count: users.filter(u => u.stakeStatus === "active").length, color: "text-ex-yellow" },
+                  ].map(s => (
+                    <span key={s.label} className="text-[11px] text-gray-500 hidden sm:inline">
+                      <span className={`font-semibold ${s.color}`}>{s.count}</span> {s.label}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1098,40 +1145,47 @@ export default function AdminPage() {
                 <table className="w-full exchange-table">
                   <thead>
                     <tr>
-                      <th className="text-left text-xs">#</th>
+                      <th className="text-left text-xs w-10">UID</th>
                       <th className="text-left">User</th>
-                      <th className="text-left hidden sm:table-cell">Country</th>
+                      <th className="text-left hidden md:table-cell">Country</th>
                       <th className="text-left">KYC</th>
-                      <th className="text-left">Stake</th>
-                      <th className="text-left hidden md:table-cell">Amount</th>
-                      <th className="text-left hidden lg:table-cell">Joined</th>
+                      <th className="text-left hidden sm:table-cell">Stake</th>
+                      <th className="text-left hidden lg:table-cell">Staked</th>
+                      <th className="text-left hidden xl:table-cell">Joined</th>
                       <th className="text-center w-8"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredUsers.map(u => (
                       <React.Fragment key={u.id}>
-                        <tr className="cursor-pointer" onClick={() => {
+                        <tr className="cursor-pointer hover:bg-white/[0.02] transition-colors" onClick={() => {
                           const next = expandedUser === u.id ? null : u.id;
                           setExpandedUser(next);
                           if (next && !userDetails[next]) fetchUserDetail(next);
                         }}>
-                          <td className="text-gray-500 text-xs font-mono">#{u.queuePosition}</td>
+                          <td className="text-gray-600 text-xs font-mono w-10">
+                            {u.uid ? <span className="text-gray-400">#{u.uid}</span> : <span className="text-gray-600">-</span>}
+                          </td>
                           <td>
-                            <div className="font-semibold text-sm">{u.fullName}</div>
-                            <div className="text-xs text-gray-500">{u.email}</div>
+                            <div className="font-semibold text-sm text-white leading-tight">{u.fullName}</div>
+                            <div className="text-xs text-gray-500 leading-tight">{u.email}</div>
+                            {u.phone && <div className="text-[11px] text-gray-600 leading-tight">{u.phone}</div>}
                           </td>
-                          <td className="text-gray-400 text-sm hidden sm:table-cell">{u.country || "-"}</td>
+                          <td className="hidden md:table-cell">
+                            <span className="text-xs text-gray-400">{u.country || <span className="text-gray-600">-</span>}</span>
+                          </td>
                           <td><Badge status={u.kycStatus || "none"} /></td>
-                          <td><Badge status={u.stakeStatus || "none"} /></td>
-                          <td className="font-num text-sm hidden md:table-cell">
-                            {u.stakeAmount > 0 ? `$${u.stakeAmount.toLocaleString()}` : "-"}
+                          <td className="hidden sm:table-cell"><Badge status={u.stakeStatus || "none"} /></td>
+                          <td className="font-num text-sm hidden lg:table-cell">
+                            {u.stakeAmount > 0
+                              ? <span className="text-ex-green font-semibold">${u.stakeAmount.toLocaleString()}</span>
+                              : <span className="text-gray-600">-</span>}
                           </td>
-                          <td className="text-gray-400 text-xs hidden lg:table-cell">
-                            {new Date(u.createdAt).toLocaleDateString()}
+                          <td className="text-gray-500 text-xs hidden xl:table-cell">
+                            {new Date(u.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                           </td>
-                          <td className="text-center text-gray-500">
-                            {expandedUser === u.id ? <ChevronUp className="w-4 h-4 mx-auto" /> : <ChevronDown className="w-4 h-4 mx-auto" />}
+                          <td className="text-center text-gray-600">
+                            {expandedUser === u.id ? <ChevronUp className="w-4 h-4 mx-auto text-ex-yellow" /> : <ChevronDown className="w-4 h-4 mx-auto" />}
                           </td>
                         </tr>
                         {expandedUser === u.id && (
