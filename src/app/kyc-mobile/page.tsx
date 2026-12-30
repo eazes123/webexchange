@@ -223,6 +223,10 @@ export default function KycMobilePage() {
         form.addressDoc ? compressImage(form.addressDoc, 1920, 0.82).then(f => uploadFile(f, "address")) : Promise.resolve(null),
       ]);
 
+      if (!selfieUrl)    { setErr("Selfie upload failed. Please go back and retake."); return; }
+      if (!docFrontUrl)  { setErr("ID document upload failed. Please go back and re-upload."); return; }
+      if (!addressDocUrl){ setErr("Address document upload failed. Please go back and re-upload."); return; }
+
       const res = await fetch("/api/kyc/mobile-submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

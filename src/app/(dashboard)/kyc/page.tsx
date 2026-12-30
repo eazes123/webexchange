@@ -33,7 +33,7 @@ const LivenessCheck = dynamic(() => import("@/components/kyc/LivenessCheck"), {
 const STEP_ICONS = [User, FileText, Camera, Home, CheckCircle];
 
 function UploadZone({
-  id, label, required = true, accepted = ".jpg,.jpeg,.png,.pdf",
+  id, label, required = true, accepted = ".jpg,.jpeg,.png",
   value, onChange, hint,
 }: {
   id: string; label: string; required?: boolean; accepted?: string;
@@ -784,7 +784,7 @@ export default function KycPage() {
               ))}
             </div>
             <UploadZone id="addressDoc" label={t("proof_of_address_doc_label")} value={formData.addressDoc}
-              onChange={f => setFormData(d => ({ ...d, addressDoc: f }))} hint="JPG, PNG, PDF up to 5MB" />
+              onChange={f => setFormData(d => ({ ...d, addressDoc: f }))} hint="JPG or PNG up to 10MB" />
           </div>
         )}
 
