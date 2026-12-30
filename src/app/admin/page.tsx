@@ -300,6 +300,11 @@ export default function AdminPage() {
   const [userStakeFilter, setUserStakeFilter] = useState("all");
   const [userCountryFilter, setUserCountryFilter] = useState("all");
   const [userSortOrder, setUserSortOrder] = useState<"desc" | "asc">("desc");
+  const [userDemoFilter, setUserDemoFilter] = useState<"all" | "demo" | "real">("all");
+  const [manualDemoIds, setManualDemoIds] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("admin_demo_ids") ?? "[]")); }
+    catch { return new Set(); }
+  });
   const [wdStatusFilter, setWdStatusFilter] = useState("all");
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
   const [expandedKyc, setExpandedKyc]   = useState<string | null>(null);
@@ -854,6 +859,21 @@ export default function AdminPage() {
 
   const userCountries = Array.from(new Set(users.map(u => u.country).filter(Boolean))).sort();
 
+  const isDemoAccount = (u: AdminUser) =>
+    manualDemoIds.has(u.id) ||
+    u.email.endsWith("@groxchange.com") ||
+    u.email.endsWith("@demo.webx.io") ||
+    /\d{2}@example\.com$/.test(u.email);
+
+  const toggleDemoMark = (userId: string) => {
+    setManualDemoIds(prev => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId); else next.add(userId);
+      try { localStorage.setItem("admin_demo_ids", JSON.stringify([...next])); } catch { /* noop */ }
+      return next;
+    });
+  };
+
   const filteredUsers = users
     .filter(u => {
       const q = search.toLowerCase();
@@ -864,7 +884,9 @@ export default function AdminPage() {
       const matchKyc     = userKycFilter === "all" || u.kycStatus === userKycFilter;
       const matchStake   = userStakeFilter === "all" || u.stakeStatus === userStakeFilter;
       const matchCountry = userCountryFilter === "all" || u.country === userCountryFilter;
-      return matchSearch && matchKyc && matchStake && matchCountry;
+      const demo = isDemoAccount(u);
+      const matchDemo    = userDemoFilter === "all" || (userDemoFilter === "demo" ? demo : !demo);
+      return matchSearch && matchKyc && matchStake && matchCountry && matchDemo;
     })
     .sort((a, b) => {
       const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
@@ -1102,6 +1124,12 @@ export default function AdminPage() {
                   <option value="all">All Countries</option>
                   {userCountries.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
+                <select className="ex-input h-9 text-sm" value={userDemoFilter}
+                  onChange={e => setUserDemoFilter(e.target.value as "all" | "demo" | "real")}>
+                  <option value="all">All Accounts</option>
+                  <option value="real">Real only</option>
+                  <option value="demo">Demo only</option>
+                </select>
                 <button
                   onClick={() => setUserSortOrder(o => o === "desc" ? "asc" : "desc")}
                   className="h-9 px-3 rounded-xl bg-ex-card2 border border-ex-border text-xs font-semibold text-gray-300 hover:text-white hover:border-gray-500 transition-colors flex items-center gap-1.5 shrink-0"
@@ -1114,9 +1142,9 @@ export default function AdminPage() {
                 <span className="text-xs text-gray-500">
                   <span className="text-white font-semibold">{filteredUsers.length}</span> of {users.length} users
                 </span>
-                {(search || userKycFilter !== "all" || userStakeFilter !== "all" || userCountryFilter !== "all") && (
+                {(search || userKycFilter !== "all" || userStakeFilter !== "all" || userCountryFilter !== "all" || userDemoFilter !== "all") && (
                   <button
-                    onClick={() => { setSearch(""); setUserKycFilter("all"); setUserStakeFilter("all"); setUserCountryFilter("all"); }}
+                    onClick={() => { setSearch(""); setUserKycFilter("all"); setUserStakeFilter("all"); setUserCountryFilter("all"); setUserDemoFilter("all"); }}
                     className="text-xs text-ex-red hover:underline"
                   >
                     Clear filters
@@ -1127,6 +1155,7 @@ export default function AdminPage() {
                     { label: "KYC approved", count: users.filter(u => u.kycStatus === "approved").length, color: "text-ex-green" },
                     { label: "Under review", count: users.filter(u => u.kycStatus === "under_review").length, color: "text-blue-400" },
                     { label: "Active stakers", count: users.filter(u => u.stakeStatus === "active").length, color: "text-ex-yellow" },
+                    { label: "Demo", count: users.filter(isDemoAccount).length, color: "text-purple-400" },
                   ].map(s => (
                     <span key={s.label} className="text-[11px] text-gray-500 hidden sm:inline">
                       <span className={`font-semibold ${s.color}`}>{s.count}</span> {s.label}
@@ -1167,7 +1196,12 @@ export default function AdminPage() {
                             {u.uid ? <span className="text-gray-400">#{u.uid}</span> : <span className="text-gray-600">-</span>}
                           </td>
                           <td>
-                            <div className="font-semibold text-sm text-white leading-tight">{u.fullName}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-sm text-white leading-tight">{u.fullName}</span>
+                              {isDemoAccount(u) && (
+                                <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30 leading-none">Demo</span>
+                              )}
+                            </div>
                             <div className="text-xs text-gray-500 leading-tight">{u.email}</div>
                             {u.phone && <div className="text-[11px] text-gray-600 leading-tight">{u.phone}</div>}
                           </td>
@@ -1191,6 +1225,23 @@ export default function AdminPage() {
                         {expandedUser === u.id && (
                           <tr key={u.id + "_expanded"}>
                             <td colSpan={8} className="bg-ex-bg/50 px-4 py-4 border-t border-ex-border">
+                              <div className="flex items-center justify-between mb-3">
+                                <div className="flex items-center gap-2">
+                                  {isDemoAccount(u) && (
+                                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg bg-purple-500/20 text-purple-400 border border-purple-500/30">Demo Account</span>
+                                  )}
+                                </div>
+                                <button
+                                  onClick={e => { e.stopPropagation(); toggleDemoMark(u.id); }}
+                                  className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                                    manualDemoIds.has(u.id)
+                                      ? "bg-purple-500/10 text-purple-400 border-purple-500/30 hover:bg-purple-500/20"
+                                      : "bg-ex-card2 text-gray-400 border-ex-border hover:text-purple-400 hover:border-purple-500/30"
+                                  }`}
+                                >
+                                  {manualDemoIds.has(u.id) ? "Unmark Demo" : "Mark as Demo"}
+                                </button>
+                              </div>
                               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
                                 {[
                                   { label: "Full ID",          value: u.id },
