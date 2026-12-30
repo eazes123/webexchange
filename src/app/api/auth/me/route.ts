@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
       stakedAt: user.stakedAt,
       rewardDistributed: user.rewardDistributed,
       totpEnabled: user.totpEnabled,
+      isOauth: user.passwordHash === "GOOGLE_OAUTH" || user.passwordHash === "TWITTER_OAUTH",
     },
     wallets,
     transactions,

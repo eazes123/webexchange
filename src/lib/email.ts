@@ -263,17 +263,23 @@ export function sendDepositConfirmedEmail(
 }
 
 // ── 6. Email OTP (registration / login verification) ───────────────────────
-export function sendOtpEmail(to: string, code: string, type: "verify" | "login" = "verify"): Promise<void> {
+export function sendOtpEmail(to: string, code: string, type: "verify" | "login" | "reset" = "verify"): Promise<void> {
   const isLogin = type === "login";
+  const isReset = type === "reset";
+  const subject = isReset ? "GROXchange Password Reset Code" : isLogin ? "GROXchange Login Code" : "GROXchange Email Verification Code";
+  const badgeText = isReset ? "Password Reset" : isLogin ? "Login Verification" : "Email Verification";
+  const bodyText = isReset
+    ? "Use this code to reset your password. It expires in 10 minutes."
+    : isLogin
+      ? "Use this code to complete your login. It expires in 10 minutes."
+      : "Use this code to verify your email address. It expires in 10 minutes.";
   return sendEmail({
     to,
-    subject: isLogin ? "GROXchange Login Code" : "GROXchange Email Verification Code",
+    subject,
     html: baseTemplate(`
-      ${badge(isLogin ? "Login Verification" : "Email Verification")}
+      ${badge(badgeText)}
       ${h1("Your Verification Code")}
-      ${p(isLogin
-        ? "Use this code to complete your login. It expires in 10 minutes."
-        : "Use this code to verify your email address. It expires in 10 minutes.")}
+      ${p(bodyText)}
       <div style="background:#0d0d0d;border:1px solid #2a2a2a;border-radius:16px;padding:32px;text-align:center;margin:24px 0;">
         <span style="font-size:40px;font-weight:900;color:#f0b90b;letter-spacing:0.5em;font-family:monospace;">${code}</span>
       </div>

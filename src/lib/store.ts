@@ -40,6 +40,7 @@ interface DemoUser {
   stakedAt: string | null;
   rewardDistributed: boolean;
   totpEnabled: boolean;
+  isOauth: boolean;
 }
 
 const DEFAULT_USER: DemoUser = {
@@ -62,6 +63,7 @@ const DEFAULT_USER: DemoUser = {
   stakedAt: null,
   rewardDistributed: false,
   totpEnabled: false,
+  isOauth: false,
 };
 
 const DEFAULT_BALANCES: Record<string, WalletBalance> = {
@@ -139,6 +141,7 @@ export const useStore = create<AppStore>((set, get) => ({
           stakedAt: user.stakedAt ?? null,
           rewardDistributed: user.rewardDistributed ?? false,
           totpEnabled: user.totpEnabled ?? false,
+          isOauth: user.isOauth ?? false,
         },
         walletBalances: balances,
         transactions: transactions.map((t: any) => ({

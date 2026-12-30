@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { User, Mail, Phone, Globe, Lock, CheckCircle, AlertCircle, ChevronDown, FileText, Clock, XCircle, ChevronRight } from "lucide-react";
+import { User, Mail, Phone, Globe, Lock, CheckCircle, AlertCircle, ChevronDown, FileText, Clock, XCircle, ChevronRight, Eye, EyeOff, Shield, RefreshCw } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { COUNTRIES, flagEmoji } from "@/lib/countries";
 import { toast } from "sonner";
@@ -19,6 +19,85 @@ export default function ProfilePage() {
   const [countryOpen, setCountryOpen] = useState(false);
   const [dialOpen, setDialOpen]       = useState(false);
   const [saving, setSaving]           = useState(false);
+
+  // Security / password
+  const [pwSection, setPwSection]     = useState<"idle" | "otp_sent" | "ready">("idle");
+  const [currentPw, setCurrentPw]     = useState("");
+  const [otp, setOtp]                 = useState("");
+  const [newPw, setNewPw]             = useState("");
+  const [confirmPw, setConfirmPw]     = useState("");
+  const [showPw, setShowPw]           = useState(false);
+  const [pwLoading, setPwLoading]     = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  const startCooldown = () => {
+    setResendCooldown(60);
+    const id = setInterval(() => setResendCooldown(c => { if (c <= 1) { clearInterval(id); return 0; } return c - 1; }), 1000);
+  };
+
+  const handleSendOtp = async () => {
+    setPwLoading(true);
+    try {
+      const res  = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send_otp" }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error ?? "Failed to send code"); return; }
+      startCooldown();
+      setPwSection("otp_sent");
+      toast.success("Verification code sent to your email");
+    } catch { toast.error("Network error"); }
+    finally { setPwLoading(false); }
+  };
+
+  const handleCreatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPw.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    if (newPw !== confirmPw) { toast.error("Passwords do not match"); return; }
+    if (!otp || otp.length !== 6) { toast.error("Enter the 6-digit code"); return; }
+    setPwLoading(true);
+    try {
+      const res  = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", code: otp, newPassword: newPw }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to set password");
+        if (data.error?.includes("expired") || data.error?.includes("attempts")) {
+          setPwSection("idle"); setOtp("");
+        }
+        return;
+      }
+      toast.success("Password created! You can now log in with email and password.");
+      setPwSection("idle"); setOtp(""); setNewPw(""); setConfirmPw("");
+      await hydrate();
+    } catch { toast.error("Network error"); }
+    finally { setPwLoading(false); }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPw) { toast.error("Enter your current password"); return; }
+    if (newPw.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    if (newPw !== confirmPw) { toast.error("Passwords do not match"); return; }
+    setPwLoading(true);
+    try {
+      const res  = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "change", currentPassword: currentPw, newPassword: newPw }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast.error(data.error ?? "Failed to change password"); return; }
+      toast.success("Password changed successfully!");
+      setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwSection("idle");
+    } catch { toast.error("Network error"); }
+    finally { setPwLoading(false); }
+  };
 
   useEffect(() => {
     if (demoUser.name) {
@@ -290,6 +369,126 @@ export default function ProfilePage() {
             </div>
             <ChevronRight className="w-4 h-4 text-gray-600 group-hover:text-gray-400 group-hover:translate-x-0.5 transition-all shrink-0" />
           </Link>
+        )}
+      </div>
+
+      {/* Security / password section */}
+      <div className="mt-5 bg-ex-card border border-ex-border rounded-2xl p-5">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Security</h2>
+
+        {demoUser.isOauth ? (
+          /* OAuth user: Create Password flow */
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-9 h-9 rounded-full bg-ex-yellow/10 border border-ex-yellow/20 flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4 text-ex-yellow" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-white">Create a Password</p>
+                <p className="text-xs text-gray-500">Set a password so you can also log in with email</p>
+              </div>
+            </div>
+
+            {pwSection === "idle" && (
+              <button
+                onClick={handleSendOtp}
+                disabled={pwLoading}
+                className="w-full py-2.5 bg-ex-yellow/10 border border-ex-yellow/30 text-ex-yellow text-sm font-semibold rounded-xl hover:bg-ex-yellow/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {pwLoading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Sending...</> : <><Shield className="w-4 h-4" /> Send Verification Code</>}
+              </button>
+            )}
+
+            {pwSection === "otp_sent" && (
+              <form onSubmit={handleCreatePassword} className="space-y-3 mt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Verification Code (sent to {demoUser.email})</label>
+                  <input
+                    className="ex-input text-center text-xl font-num tracking-[0.3em] font-bold w-full"
+                    type="text" inputMode="numeric" maxLength={6} placeholder="● ● ● ● ● ●"
+                    value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} autoFocus required
+                  />
+                  <div className="text-right mt-1">
+                    <button type="button" onClick={handleSendOtp} disabled={resendCooldown > 0 || pwLoading}
+                      className="text-xs text-ex-yellow hover:underline disabled:opacity-40 disabled:cursor-not-allowed">
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">New Password</label>
+                  <div className="relative">
+                    <input className="ex-input w-full pr-10" type={showPw ? "text" : "password"}
+                      placeholder="Min. 8 characters" minLength={8}
+                      value={newPw} onChange={e => setNewPw(e.target.value)} required />
+                    <button type="button" onClick={() => setShowPw(s => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white">
+                      {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-400 mb-1.5">Confirm Password</label>
+                  <input className="ex-input w-full" type={showPw ? "text" : "password"}
+                    placeholder="Repeat new password" minLength={8}
+                    value={confirmPw} onChange={e => setConfirmPw(e.target.value)} required />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button type="button" onClick={() => { setPwSection("idle"); setOtp(""); setNewPw(""); setConfirmPw(""); }}
+                    className="flex-1 py-2.5 bg-white/5 border border-ex-border text-sm text-gray-400 font-semibold rounded-xl hover:bg-white/10 transition-colors">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={pwLoading}
+                    className="flex-1 py-2.5 btn-primary font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+                    {pwLoading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Setting...</> : "Create Password"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        ) : (
+          /* Regular user: Change Password flow */
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-9 h-9 rounded-full bg-white/5 border border-ex-border flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4 text-gray-400" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-white">Change Password</p>
+                <p className="text-xs text-gray-500">Update your login password</p>
+              </div>
+            </div>
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1.5">Current Password</label>
+                <div className="relative">
+                  <input className="ex-input w-full pr-10" type={showPw ? "text" : "password"}
+                    placeholder="Your current password"
+                    value={currentPw} onChange={e => setCurrentPw(e.target.value)} required />
+                  <button type="button" onClick={() => setShowPw(s => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white">
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1.5">New Password</label>
+                <input className="ex-input w-full" type={showPw ? "text" : "password"}
+                  placeholder="Min. 8 characters" minLength={8}
+                  value={newPw} onChange={e => setNewPw(e.target.value)} required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1.5">Confirm New Password</label>
+                <input className="ex-input w-full" type={showPw ? "text" : "password"}
+                  placeholder="Repeat new password" minLength={8}
+                  value={confirmPw} onChange={e => setConfirmPw(e.target.value)} required />
+              </div>
+              <button type="submit" disabled={pwLoading}
+                className="w-full py-2.5 btn-primary font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50">
+                {pwLoading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Updating...</> : "Update Password"}
+              </button>
+            </form>
+          </div>
         )}
       </div>
 

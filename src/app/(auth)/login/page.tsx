@@ -280,6 +280,11 @@ export default function LoginPage() {
             <button type="submit" className="btn-primary w-full py-3 flex items-center justify-center gap-2" disabled={loading}>
               {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> {t("signing_in")}</> : <>{t("login_button")} <ArrowRight className="w-4 h-4" /></>}
             </button>
+            <div className="text-right">
+              <Link href="/forgot-password" className="text-xs text-gray-500 hover:text-ex-yellow transition-colors">
+                Forgot password?
+              </Link>
+            </div>
           </form>
 
           <p className="text-center text-sm text-gray-400 mt-6">
